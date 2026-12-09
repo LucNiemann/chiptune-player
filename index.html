@@ -1,0 +1,431 @@
+<!doctype html>
+<!--
+  Chiptune Player — página de apresentação
+  Copyright (C) 2026 Luc Niemann — https://github.com/LucNiemann/chiptune-player
+  SPDX-License-Identifier: GPL-3.0-or-later
+  Licença GPL 3 com termos adicionais de crédito (seção 7): veja ADDITIONAL-TERMS.md no repositório.
+  GPL 3 license with additional attribution terms (section 7): see ADDITIONAL-TERMS.md in the repository.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// links com música ou busca (?..., #...) abrem direto o Player
+(function () { var q = location.search.replace(/[?&]lang=[a-z]+/, '').replace(/^&/, '?'); if ((q && q !== '?') || location.hash.length > 1) location.replace('app/' + location.search + location.hash); })();
+</script>
+<title>Chiptune Player — música de videogame com o som do chip original</title>
+<meta name="description" content="Chiptune Player: toque música de videogame no navegador com o som do chip original. VGM, NSF, SPC, PSF, GSF, SID, módulos de tracker, MIDI e áudio. Grátis e de código aberto.">
+<meta property="og:title" content="Chiptune Player">
+<meta property="og:description" content="Música de videogame no navegador, com o som do chip original.">
+<meta property="og:image" content="https://lucniemann.github.io/chiptune-player/img/play-pt.webp">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#070d07">
+<link rel="icon" href="/registro-gamer/chiptune-player/icones/player.svg" type="image/svg+xml">
+<link rel="icon" href="img/player-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="img/player-180.png">
+<link rel="manifest" href="/chiptune-player/manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Oxanium:wght@500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #050a05;
+    --bg2: #0a120a;
+    --card: #0d170d;
+    --card2: #122012;
+    --line: #1b2e1b;
+    --text: #e6f5e6;
+    --muted: #8fb08f;
+    --g: #39ff14;
+    --g2: #00cc44;
+    --gdk: #0d3a0d;
+    --amber: #ffb000;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body { font-family: "Inter", "Segoe UI", system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; z-index: -1;
+    background:
+      radial-gradient(900px 520px at 85% -10%, rgba(57,255,20,.13), transparent 60%),
+      radial-gradient(700px 420px at -10% 40%, rgba(0,204,68,.07), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(57,255,20,.018) 0 1px, transparent 1px 3px);
+  }
+  a { color: var(--g); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 22px; }
+  h1, h2, h3, .logo, .btn, .num { font-family: "Oxanium", "Inter", sans-serif; }
+  .mono { font-family: "Share Tech Mono", ui-monospace, monospace; }
+
+  header { position: sticky; top: 0; z-index: 20; background: rgba(5,10,5,.84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 19px; letter-spacing: 2px; text-decoration: none; color: var(--g); text-transform: uppercase; text-shadow: 0 0 14px rgba(57,255,20,.35); }
+  .logo img { width: 34px; height: 34px; }
+  .logo span { color: var(--text); text-shadow: none; }
+  .topo-dir { display: flex; align-items: center; gap: 22px; }
+  header nav a { color: var(--muted); text-decoration: none; font-size: 15px; margin-left: 22px; }
+  header nav a:hover { color: var(--text); }
+  .lang-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 8px; font: 600 13px "Inter", sans-serif; cursor: pointer; }
+  .lang-btn:hover { border-color: var(--g2); }
+  .lang-btn svg { width: 16px; height: 16px; color: var(--g); }
+  .btn-mini { padding: 8px 16px; border-radius: 9px; font: 700 14px "Oxanium", sans-serif; text-decoration: none; color: #031a03; background: var(--g); }
+  .btn-mini:hover { filter: brightness(1.1); }
+
+  .idioma { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center; background: rgba(2,6,2,.82); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); padding: 20px; }
+  .idioma.aberto { display: flex; animation: fade .2s ease; }
+  @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+  .idioma-card { width: 100%; max-width: 420px; background: var(--bg2); border: 1px solid var(--line); border-radius: 18px; padding: 32px 28px 26px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+  .idioma-card img { width: 72px; height: 72px; margin-bottom: 14px; }
+  .idioma-card h2 { font-size: 22px; margin-bottom: 4px; }
+  .idioma-card p { color: var(--muted); font-size: 14px; margin-bottom: 22px; }
+  .opcoes { display: grid; gap: 10px; }
+  .opcao { display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px; text-align: left; cursor: pointer; background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 11px; font: 600 16px "Inter", sans-serif; transition: border-color .15s, background .15s; }
+  .opcao:hover, .opcao:focus-visible { border-color: var(--g2); background: var(--card2); outline: none; }
+  .opcao.sugerido { border-color: rgba(57,255,20,.5); }
+  .opcao .sigla { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; flex: none; background: linear-gradient(135deg, #1a5a1a, var(--gdk)); color: var(--g); font-size: 14px; font-weight: 800; border: 1px solid var(--g2); }
+  .opcao small { display: block; color: var(--muted); font-weight: 400; font-size: 13px; }
+
+  .hero { display: grid; grid-template-columns: 1.1fr .9fr; gap: 56px; align-items: center; padding: 64px 0 80px; }
+  .badge { display: inline-block; font: 600 13px "Share Tech Mono", monospace; color: var(--g); background: rgba(57,255,20,.07); border: 1px solid rgba(57,255,20,.3); padding: 4px 13px; border-radius: 99px; margin-bottom: 18px; letter-spacing: 1px; }
+  h1 { font-size: clamp(38px, 5.2vw, 60px); line-height: 1.05; letter-spacing: -.5px; font-weight: 800; }
+  h1 em { font-style: normal; color: var(--g); text-shadow: 0 0 28px rgba(57,255,20,.45); }
+  .lead { color: var(--muted); font-size: 18px; margin: 22px 0 32px; max-width: 520px; }
+  .acoes { display: flex; flex-wrap: wrap; gap: 12px; }
+  .btn { display: inline-flex; align-items: center; gap: 11px; text-decoration: none; font-weight: 700; font-size: 17px; padding: 14px 24px; border-radius: 12px; transition: filter .15s, transform .15s, border-color .15s; }
+  .btn svg { width: 22px; height: 22px; }
+  .btn.pri { color: #031a03; background: var(--g); box-shadow: 0 10px 40px rgba(57,255,20,.3); }
+  .btn.sec { color: var(--text); background: var(--card); border: 1px solid var(--line); }
+  .btn:hover { filter: brightness(1.08); transform: translateY(-2px); }
+  .btn.sec:hover { border-color: var(--g2); }
+  .meta { margin-top: 16px; font-size: 14px; color: var(--muted); }
+  .formatos-hero { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 26px; max-width: 520px; }
+  .formatos-hero span { font: 13px "Share Tech Mono", monospace; color: var(--g2); border: 1px solid var(--line); border-radius: 5px; padding: 1px 7px; }
+
+  .tela { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--bg2); box-shadow: 0 30px 90px rgba(0,0,0,.6), 0 0 60px rgba(57,255,20,.08); }
+  .tela img { display: block; width: 100%; height: auto; aspect-ratio: 912 / 960; }
+  .hero .tela { max-width: 470px; margin-left: auto; }
+
+  section { padding: 84px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 3.4vw, 38px); letter-spacing: -.2px; margin-bottom: 8px; line-height: 1.15; }
+  h2 em { font-style: normal; color: var(--g); }
+  .sub { color: var(--muted); margin-bottom: 38px; max-width: 680px; font-size: 17px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  .card h3 { font-size: 18px; margin-bottom: 8px; }
+  .card p { color: var(--muted); font-size: 15px; }
+  .ico { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px; background: rgba(57,255,20,.1); color: var(--g); border: 1px solid rgba(57,255,20,.2); }
+  .ico svg { width: 21px; height: 21px; }
+  .num { color: var(--g); font-size: 15px; font-weight: 700; margin-bottom: 10px; letter-spacing: 1px; }
+
+  .tour { display: grid; grid-template-columns: .9fr 1.1fr; gap: 48px; align-items: center; }
+  .abas { display: grid; gap: 10px; }
+  .aba { text-align: left; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; color: var(--text); font: inherit; transition: border-color .15s, background .15s; }
+  .aba b { display: block; font: 700 16px "Oxanium", sans-serif; margin-bottom: 3px; }
+  .aba span { color: var(--muted); font-size: 14px; }
+  .aba:hover { border-color: rgba(57,255,20,.4); }
+  .aba.on { border-color: var(--g2); background: linear-gradient(160deg, rgba(57,255,20,.1), rgba(57,255,20,.02)); box-shadow: 0 0 0 1px var(--g2) inset; }
+  .aba.on b { color: var(--g); }
+  .tour .tela { max-width: 520px; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { font: 500 14px "Inter", sans-serif; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; }
+  .tags.fmt .tag { font: 14px "Share Tech Mono", monospace; color: var(--g); }
+  .bloco + .bloco { margin-top: 30px; }
+  .bloco h3 { font: 600 15px "Share Tech Mono", monospace; margin-bottom: 12px; color: var(--muted); letter-spacing: 2px; }
+
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 10px; }
+  summary { cursor: pointer; font-weight: 600; }
+  details p { color: var(--muted); margin-top: 10px; }
+
+  .final { text-align: center; padding: 90px 0; }
+  .final img { width: 96px; height: 96px; margin-bottom: 18px; filter: drop-shadow(0 12px 40px rgba(57,255,20,.4)); }
+  .final .acoes { justify-content: center; margin-top: 28px; }
+
+  footer { border-top: 1px solid var(--line); padding: 30px 0 40px; color: var(--muted); font-size: 14px; text-align: center; }
+  footer p + p { margin-top: 8px; }
+  footer .priv { font-size: 12px; opacity: .8; max-width: 760px; margin-left: auto; margin-right: auto; }
+
+  @media (max-width: 920px) {
+    .hero, .tour { grid-template-columns: 1fr; gap: 40px; }
+    .hero { padding: 44px 0 60px; }
+    .hero .tela, .tour .tela { margin: 0 auto; }
+    .grid3 { grid-template-columns: 1fr; }
+    header nav { display: none; }
+  }
+  @media (max-width: 560px) { .btn-mini { display: none; } }
+</style>
+</head>
+<body>
+
+<div class="idioma" id="idioma" role="dialog" aria-modal="true" aria-labelledby="idioma-titulo">
+  <div class="idioma-card">
+    <img src="/registro-gamer/chiptune-player/icones/player.svg" alt="">
+    <h2 id="idioma-titulo">Escolha o idioma</h2>
+    <p>Choose your language</p>
+    <div class="opcoes">
+      <button class="opcao" data-lang="pt"><span class="sigla">PT</span><span>Português<small>Brasil</small></span></button>
+      <button class="opcao" data-lang="en"><span class="sigla">EN</span><span>English<small>United States</small></span></button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="#"><img src="/registro-gamer/chiptune-player/icones/player.svg" alt="">Chiptune<span>Player</span></a>
+    <div class="topo-dir">
+      <nav>
+        <a href="#recursos" data-i18n="nav_recursos">Recursos</a>
+        <a href="#formatos" data-i18n="nav_formatos">Formatos</a>
+        <a href="#perguntas" data-i18n="nav_perguntas">Perguntas</a>
+      </nav>
+      <button class="lang-btn" id="lang-btn" title="Idioma / Language">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span id="lang-atual">PT</span>
+      </button>
+      <a class="btn-mini" href="app/" data-i18n="abrir_curto">Abrir</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <span class="badge" data-i18n="badge">GRÁTIS · NO NAVEGADOR · SEM INSTALAR</span>
+      <h1 data-i18n="h1">Música de videogame<br>com o <em>som do chip original.</em></h1>
+      <p class="lead" data-i18n="lead">O Chiptune Player toca as trilhas dos consoles do jeito que elas saíam do aparelho: emulando o chip de som de cada um, nota por nota. Milhares de músicas prontas para ouvir, ou os seus próprios arquivos.</p>
+      <div class="acoes">
+        <a class="btn pri" href="app/">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>
+          <span data-i18n="abrir">Abrir o Chiptune Player</span>
+        </a>
+        <a class="btn sec" href="/chiptune-studio/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M7 6v8M12 6v8M17 6v8"/></svg>
+          <span data-i18n="studio">Conheça o Chiptune Studio</span>
+        </a>
+      </div>
+      <p class="meta" data-i18n="meta">Computador, celular, tablet e TV · código aberto</p>
+      <div class="formatos-hero"><span>VGM</span><span>NSF</span><span>SPC</span><span>GBS</span><span>PSF</span><span>GSF</span><span>2SF</span><span>SID</span><span>KSS</span><span>HES</span><span>SAP</span><span>MOD</span><span>XM</span><span>IT</span><span>FUR</span><span>FTM</span><span>MIDI</span><span>MP3</span><span>FLAC</span><span>…</span></div>
+    </div>
+    <div class="tela"><img id="hero-img" src="img/play-pt.webp" alt="" width="912" height="960"></div>
+  </div>
+</main>
+
+<section id="recursos">
+  <div class="wrap">
+    <h2 data-i18n="rec_titulo">Feito para quem ama <em>chiptune</em></h2>
+    <p class="sub" data-i18n="rec_sub">Um player de verdade, com tudo o que uma coleção de trilhas de videogame pede.</p>
+    <div class="grid3">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 7h6M9 11h6M9 15h3"/><path d="M2 8h3M2 12h3M2 16h3M19 8h3M19 12h3M19 16h3"/></svg></div>
+        <h3 data-i18n="r1_t">O som do chip, não uma gravação</h3>
+        <p data-i18n="r1_p">Cada formato toca no emulador do chip de som original: YM2612, SN76489, 2A03, SPC700, SPU do PlayStation, SID e dezenas de outros.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+        <h3 data-i18n="r2_t">Acervo pronto</h3>
+        <p data-i18n="r2_p">Milhares de músicas organizadas por console e jogo, módulos de artistas de chiptune e a playlist Top 100 VGM, com busca avançada.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg></div>
+        <h3 data-i18n="r3_t">Seus arquivos, suas pastas</h3>
+        <p data-i18n="r3_p">Na aba Local, abra arquivos ou pastas inteiras do aparelho, com subpastas. Toca chiptune, módulos e também áudio gravado: MP3, FLAC, WAV, OGG, M4A e outros.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18V9M8 18V5M12 18v-7M16 18V8M20 18v-4"/></svg></div>
+        <h3 data-i18n="r4_t">Canais e visualizador</h3>
+        <p data-i18n="r4_p">Osciloscópio e espectro ao vivo. Abra os canais do chip e deixe cada um mudo ou sozinho para ouvir o baixo, a melodia ou a bateria.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div>
+        <h3 data-i18n="r5_t">Volume igualado</h3>
+        <p data-i18n="r5_p">Cada faixa tem o volume medido antes, para você não levar susto de uma música para a outra, sem esmagar a dinâmica.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.1l4 4-4 4"/><path d="M3 12.2v-2a4 4 0 0 1 4-4h14M7 21.9l-4-4 4-4"/><path d="M21 11.8v2a4 4 0 0 1-4 4H3"/></svg></div>
+        <h3 data-i18n="r6_t">Loops e playlists</h3>
+        <p data-i18n="r6_p">O loop de cada música é detectado no ponto exato; escolha quantas voltas ouvir. Monte playlists, salve num arquivo e controle pelas teclas de mídia.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap tour">
+    <div>
+      <h2 data-i18n="tour_titulo">Por dentro do <em>Player</em></h2>
+      <p class="sub" data-i18n="tour_sub">Telas reais, com Green Hill Zone (Sonic the Hedgehog) tocando.</p>
+      <div class="abas" id="abas">
+        <button class="aba on" data-tela="play"><b data-i18n="a1_t">Tocando</b><span data-i18n="a1_p">Música, jogo, osciloscópio, espectro e o loop da faixa.</span></button>
+        <button class="aba" data-tela="canais"><b data-i18n="a2_t">Canais</b><span data-i18n="a2_p">Os canais do chip, com mudo e solo em cada um.</span></button>
+        <button class="aba" data-tela="playlists"><b data-i18n="a3_t">Playlists</b><span data-i18n="a3_p">A fila atual, o Top 100 VGM e as suas playlists.</span></button>
+      </div>
+    </div>
+    <div class="tela"><img id="tour-img" src="img/play-pt.webp" alt="" width="912" height="960" loading="lazy"></div>
+  </div>
+</section>
+
+<section id="formatos">
+  <div class="wrap">
+    <h2 data-i18n="fmt_titulo">Formatos</h2>
+    <p class="sub" data-i18n="fmt_sub">Do Atari ao Saturn, do tracker de Amiga ao MP3.</p>
+    <div class="bloco">
+      <h3 data-i18n="fmt_chips">CHIPTUNE (LOG OU PROGRAMA DO CONSOLE)</h3>
+      <div class="tags fmt"><span class="tag">VGM</span><span class="tag">VGZ</span><span class="tag">GYM</span><span class="tag">NSF</span><span class="tag">NSFE</span><span class="tag">SPC</span><span class="tag">GBS</span><span class="tag">GSF</span><span class="tag">2SF</span><span class="tag">SNSF</span><span class="tag">PSF</span><span class="tag">PSF2</span><span class="tag">SSF</span><span class="tag">USF</span><span class="tag">HES</span><span class="tag">KSS</span><span class="tag">AY</span><span class="tag">SAP</span><span class="tag">SID</span><span class="tag">MDX</span></div>
+    </div>
+    <div class="bloco">
+      <h3 data-i18n="fmt_mod">MÓDULOS DE TRACKER</h3>
+      <div class="tags fmt"><span class="tag">MOD</span><span class="tag">S3M</span><span class="tag">XM</span><span class="tag">IT</span><span class="tag">MPTM</span><span class="tag">AHX</span><span class="tag">FUR</span><span class="tag">DMF</span><span class="tag">FTM</span><span class="tag">0CC</span><span class="tag">DNM</span><span class="tag">TFE</span><span class="tag">VGE</span><span class="tag">BTM</span><span class="tag">V2M</span><span class="tag">MIDI</span></div>
+    </div>
+    <div class="bloco">
+      <h3 data-i18n="fmt_audio">ÁUDIO GRAVADO</h3>
+      <div class="tags fmt"><span class="tag">MP3</span><span class="tag">FLAC</span><span class="tag">WAV</span><span class="tag">OGG</span><span class="tag">OPUS</span><span class="tag">M4A</span><span class="tag">AAC</span><span class="tag">WMA</span><span class="tag">APE</span><span class="tag">WV</span><span class="tag">AIFF</span><span class="tag" data-i18n="fmt_mais">e mais</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="perguntas">
+  <div class="wrap">
+    <h2 data-i18n="faq_titulo">Perguntas</h2>
+    <p class="sub" data-i18n="faq_sub">As dúvidas mais comuns.</p>
+    <details><summary data-i18n="f1_q">Precisa instalar alguma coisa?</summary><p data-i18n="f1_a">Não. O Chiptune Player roda no navegador, no computador, no celular e na TV.</p></details>
+    <details><summary data-i18n="f2_q">Qual a diferença para um MP3 da trilha?</summary><p data-i18n="f2_a">Um MP3 é uma gravação. Aqui o Player recebe as instruções que o jogo mandava para o chip de som e emula o chip, então o som é gerado na hora, como no console. Por isso dá para calar canais, repetir o loop exato e os arquivos são minúsculos.</p></details>
+    <details><summary data-i18n="f3_q">Minhas músicas são enviadas para algum lugar?</summary><p data-i18n="f3_a">Não. Os arquivos que você abre em Local tocam no seu próprio navegador e não saem do aparelho.</p></details>
+    <details><summary data-i18n="f4_q">Também existe dentro do blog?</summary><p data-i18n="f4_a">Sim. O Chiptune Player nasceu como gadget do blog <a href="https://lucniemanngames.blogspot.com">Registro Gamer</a>, onde continua tocando enquanto você navega pelos posts. Este endereço é a versão fora do blog.</p></details>
+    <details><summary data-i18n="f5_q">É grátis? Tem código aberto?</summary><p data-i18n="f5_a">Grátis, sem propaganda e de código aberto (licença GPL 3 com crédito ao autor). O código está em <a href="https://github.com/LucNiemann/chiptune-player">github.com/LucNiemann/chiptune-player</a>; os emuladores de terceiros mantêm as próprias licenças.</p></details>
+  </div>
+</section>
+
+<section class="final">
+  <div class="wrap">
+    <img src="/registro-gamer/chiptune-player/icones/player.svg" alt="">
+    <h2 data-i18n="fim_titulo">Aperte o play.</h2>
+    <div class="acoes">
+      <a class="btn pri" href="app/"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg><span data-i18n="abrir">Abrir o Chiptune Player</span></a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><span data-i18n="rodape">Chiptune Player, de Luc Niemann · feito para o blog</span> <a href="https://lucniemanngames.blogspot.com">Registro Gamer</a> · <a href="/chiptune-studio/">Chiptune Studio</a> · <a href="https://github.com/LucNiemann/chiptune-player" data-i18n="codigo">código-fonte</a></p>
+    <p class="priv" data-i18n="priv">Este site conta as visitas (página, país, aparelho e tempo na página) só para estatística do próprio site; nada é vendido nem compartilhado. Contato: luciano_333_games@hotmail.com</p>
+  </div>
+</footer>
+
+<script>
+  var TEXTOS = {
+    pt: {
+      _title: "Chiptune Player — música de videogame com o som do chip original",
+      _desc: "Chiptune Player: toque música de videogame no navegador com o som do chip original. VGM, NSF, SPC, PSF, GSF, SID, módulos de tracker, MIDI e áudio. Grátis e de código aberto.",
+      _htmlLang: "pt-BR",
+      nav_recursos: "Recursos", nav_formatos: "Formatos", nav_perguntas: "Perguntas", abrir_curto: "Abrir",
+      badge: "GRÁTIS · NO NAVEGADOR · SEM INSTALAR",
+      h1: "Música de videogame<br>com o <em>som do chip original.</em>",
+      lead: "O Chiptune Player toca as trilhas dos consoles do jeito que elas saíam do aparelho: emulando o chip de som de cada um, nota por nota. Milhares de músicas prontas para ouvir, ou os seus próprios arquivos.",
+      abrir: "Abrir o Chiptune Player", studio: "Conheça o Chiptune Studio",
+      meta: "Computador, celular, tablet e TV · código aberto",
+      rec_titulo: "Feito para quem ama <em>chiptune</em>",
+      rec_sub: "Um player de verdade, com tudo o que uma coleção de trilhas de videogame pede.",
+      r1_t: "O som do chip, não uma gravação", r1_p: "Cada formato toca no emulador do chip de som original: YM2612, SN76489, 2A03, SPC700, SPU do PlayStation, SID e dezenas de outros.",
+      r2_t: "Acervo pronto", r2_p: "Milhares de músicas organizadas por console e jogo, módulos de artistas de chiptune e a playlist Top 100 VGM, com busca avançada.",
+      r3_t: "Seus arquivos, suas pastas", r3_p: "Na aba Local, abra arquivos ou pastas inteiras do aparelho, com subpastas. Toca chiptune, módulos e também áudio gravado: MP3, FLAC, WAV, OGG, M4A e outros.",
+      r4_t: "Canais e visualizador", r4_p: "Osciloscópio e espectro ao vivo. Abra os canais do chip e deixe cada um mudo ou sozinho para ouvir o baixo, a melodia ou a bateria.",
+      r5_t: "Volume igualado", r5_p: "Cada faixa tem o volume medido antes, para você não levar susto de uma música para a outra, sem esmagar a dinâmica.",
+      r6_t: "Loops e playlists", r6_p: "O loop de cada música é detectado no ponto exato; escolha quantas voltas ouvir. Monte playlists, salve num arquivo e controle pelas teclas de mídia.",
+      tour_titulo: "Por dentro do <em>Player</em>", tour_sub: "Telas reais, com Green Hill Zone (Sonic the Hedgehog) tocando.",
+      a1_t: "Tocando", a1_p: "Música, jogo, osciloscópio, espectro e o loop da faixa.",
+      a2_t: "Canais", a2_p: "Os canais do chip, com mudo e solo em cada um.",
+      a3_t: "Playlists", a3_p: "A fila atual, o Top 100 VGM e as suas playlists.",
+      fmt_titulo: "Formatos", fmt_sub: "Do Atari ao Saturn, do tracker de Amiga ao MP3.",
+      fmt_chips: "CHIPTUNE (LOG OU PROGRAMA DO CONSOLE)", fmt_mod: "MÓDULOS DE TRACKER", fmt_audio: "ÁUDIO GRAVADO", fmt_mais: "e mais",
+      faq_titulo: "Perguntas", faq_sub: "As dúvidas mais comuns.",
+      f1_q: "Precisa instalar alguma coisa?", f1_a: "Não. O Chiptune Player roda no navegador, no computador, no celular e na TV.",
+      f2_q: "Qual a diferença para um MP3 da trilha?", f2_a: "Um MP3 é uma gravação. Aqui o Player recebe as instruções que o jogo mandava para o chip de som e emula o chip, então o som é gerado na hora, como no console. Por isso dá para calar canais, repetir o loop exato e os arquivos são minúsculos.",
+      f3_q: "Minhas músicas são enviadas para algum lugar?", f3_a: "Não. Os arquivos que você abre em Local tocam no seu próprio navegador e não saem do aparelho.",
+      f4_q: "Também existe dentro do blog?", f4_a: "Sim. O Chiptune Player nasceu como gadget do blog <a href=\"https://lucniemanngames.blogspot.com\">Registro Gamer</a>, onde continua tocando enquanto você navega pelos posts. Este endereço é a versão fora do blog.",
+      f5_q: "É grátis? Tem código aberto?", f5_a: "Grátis, sem propaganda e de código aberto (licença GPL 3 com crédito ao autor). O código está em <a href=\"https://github.com/LucNiemann/chiptune-player\">github.com/LucNiemann/chiptune-player</a>; os emuladores de terceiros mantêm as próprias licenças.",
+      fim_titulo: "Aperte o play.",
+      rodape: "Chiptune Player, de Luc Niemann · feito para o blog", codigo: "código-fonte",
+      priv: "Este site conta as visitas (página, país, aparelho e tempo na página) só para estatística do próprio site; nada é vendido nem compartilhado. Contato: luciano_333_games@hotmail.com"
+    },
+    en: {
+      _title: "Chiptune Player — video game music with the original chip sound",
+      _desc: "Chiptune Player: play video game music in your browser with the original chip sound. VGM, NSF, SPC, PSF, GSF, SID, tracker modules, MIDI and audio. Free and open source.",
+      _htmlLang: "en",
+      nav_recursos: "Features", nav_formatos: "Formats", nav_perguntas: "FAQ", abrir_curto: "Open",
+      badge: "FREE · IN THE BROWSER · NO INSTALL",
+      h1: "Video game music<br>with the <em>original chip sound.</em>",
+      lead: "Chiptune Player plays console soundtracks the way they came out of the hardware: by emulating each machine's sound chip, note by note. Thousands of songs ready to play, or your own files.",
+      abrir: "Open Chiptune Player", studio: "Meet Chiptune Studio",
+      meta: "Computer, phone, tablet and TV · open source",
+      rec_titulo: "Made for <em>chiptune</em> lovers",
+      rec_sub: "A real player, with everything a video game music collection needs.",
+      r1_t: "The chip's sound, not a recording", r1_p: "Every format plays on an emulation of the original sound chip: YM2612, SN76489, 2A03, SPC700, the PlayStation SPU, SID and dozens more.",
+      r2_t: "A library ready to play", r2_p: "Thousands of songs organized by console and game, chiptune artists' modules and the Top 100 VGM playlist, with advanced search.",
+      r3_t: "Your files, your folders", r3_p: "In the Local tab, open files or whole folders from your device, subfolders included. Plays chiptune, modules and recorded audio too: MP3, FLAC, WAV, OGG, M4A and more.",
+      r4_t: "Channels and visualizer", r4_p: "Live oscilloscope and spectrum. Open the chip's channels and mute or solo each one to hear the bass, the lead or the drums.",
+      r5_t: "Matched loudness", r5_p: "Every track's loudness is measured ahead of time, so no song jumps out at you, without crushing the dynamics.",
+      r6_t: "Loops and playlists", r6_p: "Each song's loop is found at the exact point; pick how many times to hear it. Build playlists, save them to a file and use your media keys.",
+      tour_titulo: "Inside the <em>Player</em>", tour_sub: "Real screens, with Green Hill Zone (Sonic the Hedgehog) playing.",
+      a1_t: "Now playing", a1_p: "Song, game, oscilloscope, spectrum and the track's loop.",
+      a2_t: "Channels", a2_p: "The chip's channels, with mute and solo on each.",
+      a3_t: "Playlists", a3_p: "The current queue, the Top 100 VGM and your playlists.",
+      fmt_titulo: "Formats", fmt_sub: "From Atari to Saturn, from Amiga trackers to MP3.",
+      fmt_chips: "CHIPTUNE (CONSOLE LOG OR PROGRAM)", fmt_mod: "TRACKER MODULES", fmt_audio: "RECORDED AUDIO", fmt_mais: "and more",
+      faq_titulo: "FAQ", faq_sub: "The most common questions.",
+      f1_q: "Do I need to install anything?", f1_a: "No. Chiptune Player runs in the browser, on computers, phones and TVs.",
+      f2_q: "How is this different from an MP3 of the soundtrack?", f2_a: "An MP3 is a recording. Here the Player gets the instructions the game sent to the sound chip and emulates the chip, so the sound is generated live, like on the console. That's why you can mute channels, repeat the exact loop, and the files are tiny.",
+      f3_q: "Are my songs uploaded anywhere?", f3_a: "No. Files you open in Local play in your own browser and never leave your device.",
+      f4_q: "Is it also on the blog?", f4_a: "Yes. Chiptune Player started as a gadget on the <a href=\"https://lucniemanngames.blogspot.com\">Registro Gamer</a> blog, where it keeps playing while you browse posts. This address is the standalone version.",
+      f5_q: "Is it free? Is it open source?", f5_a: "Free, no ads and open source (GPL 3 with author attribution). The code is at <a href=\"https://github.com/LucNiemann/chiptune-player\">github.com/LucNiemann/chiptune-player</a>; third-party emulators keep their own licenses.",
+      fim_titulo: "Press play.",
+      rodape: "Chiptune Player by Luc Niemann · made for the blog", codigo: "source code",
+      priv: "This site counts visits (page, country, device and time on page) only for its own statistics; nothing is sold or shared. Contact: luciano_333_games@hotmail.com"
+    }
+  };
+  var LANG = "pt", tela = "play";
+  function T(k) { return (TEXTOS[LANG] && TEXTOS[LANG][k] !== undefined) ? TEXTOS[LANG][k] : TEXTOS.pt[k]; }
+  function guarda(l) { try { localStorage.setItem("chiptune-player-idioma", l); } catch (e) {} }
+  function guardado() { try { return localStorage.getItem("chiptune-player-idioma"); } catch (e) { return null; } }
+  function telas() {
+    document.getElementById("hero-img").src = "img/play-" + LANG + ".webp";
+    document.getElementById("tour-img").src = "img/" + tela + "-" + LANG + ".webp";
+    document.querySelectorAll('a[href="app/"]').forEach(function (a) { a.href = "app/"; });
+  }
+  function aplica(l) {
+    LANG = TEXTOS[l] ? l : "pt";
+    document.documentElement.lang = T("_htmlLang");
+    document.title = T("_title");
+    document.querySelector('meta[name="description"]').setAttribute("content", T("_desc"));
+    document.querySelectorAll("[data-i18n]").forEach(function (el) { var v = TEXTOS[LANG][el.getAttribute("data-i18n")]; if (typeof v === "string") el.innerHTML = v; });
+    document.getElementById("lang-atual").textContent = LANG.toUpperCase();
+    // o Player abre no mesmo idioma
+    document.querySelectorAll('.btn.pri, .btn-mini').forEach(function (a) { a.href = "app/?lang=" + LANG; });
+    telas();
+  }
+  (function () {
+    var t = document.getElementById("idioma");
+    var p = new URLSearchParams(location.search).get("lang"), g = guardado();
+    var s = (navigator.language || "pt").toLowerCase().indexOf("pt") === 0 ? "pt" : "en";
+    function abre() {
+      t.classList.add("aberto");
+      t.querySelectorAll(".opcao").forEach(function (b) { b.classList.toggle("sugerido", b.getAttribute("data-lang") === (g || s)); });
+      var f = t.querySelector('.opcao[data-lang="' + (g || s) + '"]'); if (f) f.focus();
+    }
+    function fecha() { t.classList.remove("aberto"); }
+    t.querySelectorAll(".opcao").forEach(function (b) { b.addEventListener("click", function () { var l = b.getAttribute("data-lang"); g = l; guarda(l); aplica(l); fecha(); }); });
+    t.addEventListener("click", function (e) { if (e.target === t && guardado()) fecha(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && guardado()) fecha(); });
+    document.getElementById("lang-btn").addEventListener("click", abre);
+    if (p && TEXTOS[p]) { guarda(p); aplica(p); } else if (g) aplica(g); else { aplica(s); abre(); }
+  })();
+  document.querySelectorAll(".aba").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".aba").forEach(function (x) { x.classList.toggle("on", x === b); });
+      tela = b.getAttribute("data-tela"); telas();
+    });
+  });
+</script>
+<script src="/registro-gamer/chiptune-player/rg-stats.js" data-site="blog" async></script>
+</body>
+</html>
