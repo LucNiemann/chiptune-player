@@ -78,6 +78,9 @@ set(MX ${L}/mdxmini/src)
 add_library(rg_mdx STATIC ${MX}/mdx2151.c ${MX}/mdxfile.c ${MX}/mdxmini.c ${MX}/mdxmml_ym2151.c ${MX}/pcm8.c
   ${MX}/pdxfile.c ${MX}/ym2151.c ${LG}/rgm_mdx.c)
 target_include_directories(rg_mdx PRIVATE ${C} ${MX})
+if(MSVC)
+  target_compile_definitions(rg_mdx PRIVATE strcasecmp=_stricmp strncasecmp=_strnicmp)
+endif()
 
 # ── V2 (Farbrausch) ──
 set(V2 ${L}/v2m-player/src)

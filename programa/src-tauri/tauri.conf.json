@@ -29,7 +29,7 @@
     "targets": "all",
     "publisher": "Luc Niemann",
     "copyright": "Copyright (C) 2026 Luc Niemann",
-    "category": "Audio",
+    "category": "Music",
     "shortDescription": "Player de música de videogame (chiptune) com o som do chip original",
     "longDescription": "Chiptune Player: toca VGM, NSF, SPC, GBS, SID, PSF, MOD e dezenas de outros formatos de música de videogame e computadores antigos, com o som do chip original, osciloscópio por canal, notas, equalizador, playlists e conversão para MP3/FLAC.",
     "icon": [
