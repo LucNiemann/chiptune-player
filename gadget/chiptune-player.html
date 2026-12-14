@@ -2794,7 +2794,7 @@
       if(scMode==='ch'&&!n&&pb.state().item) txt=scInfo.why==='formato'?rgT('Este formato ainda n\u00e3o separa os canais: mostrando o som misturado','This format does not split channels yet: showing the mixed sound'):(scInfo.why==='erro'?rgT('N\u00e3o deu para separar os canais desta m\u00fasica: mostrando o som misturado','Could not split this song\u2019s channels: showing the mixed sound'):'');
       if(msg.textContent!==txt) msg.textContent=txt;
     }
-    if(tit){ var tt=porCanal?(n<nTot?rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' DE '+nTot+' CANAIS (S\u00d3 OS QUE TOCAM)','OSCILLOSCOPES \u00b7 '+n+' OF '+nTot+' CHANNELS (ONLY THE ONES THAT PLAY)'):rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' CHANNELS')):rgT('OSCILOSC\u00d3PIO \u00b7 SOM MISTURADO','OSCILLOSCOPE \u00b7 MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }
+    if(tit){ var tt=porCanal?(n<nTot?rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' DE '+nTot+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' OF '+nTot+' CHANNELS'):rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' CHANNELS')):rgT('OSCILOSC\u00d3PIO \u00b7 SOM MISTURADO','OSCILLOSCOPE \u00b7 MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }
     var c=cv.getContext('2d'), W=cv.width, H=cv.height, k=esc;
     if(!porCanal){
       // misturado: o som final, grande (s\u00f3 quando chega quadro novo)
