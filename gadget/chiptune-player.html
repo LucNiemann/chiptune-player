@@ -648,6 +648,7 @@
         case 'visdata': agc.frame(d.osc||[]); emit('vis',d); break;
         case 'scopeinfo': emit('scopeinfo',d); break;
         case 'scopedata': emit('scopedata',d); break;
+        case 'scopeactive': emit('scopeactive',d); break;
         case 'ended': onEnded(); break;
         case 'error': onError(d.msg,d.known); break;
         case 'ms-action':
@@ -1669,7 +1670,7 @@
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
   var pb=RGPlayback({
-    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:14,
+    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:15,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
     stripExt:stripExt, gameOf:function(it){ return folderOf(it.path); }
   });
@@ -2684,6 +2685,9 @@
   // O player manda, ~30 vezes por segundo, a janela de cada canal que est\u00e1 saindo na caixa de som agora
   // (scopedata). Cada canal tem a sua escala autom\u00e1tica: canal baixinho aparece do mesmo tamanho dos outros.
   var scMode='ch', scInfo={n:0,names:[],chips:[],why:''}, scData=null, scPico=[];
+  // canais que tocam na m\u00fasica (o player passa a m\u00fasica inteira num Worker \u00e0 parte e vai avisando);
+  // os que nunca tocam n\u00e3o aparecem. scVivo: o que acendeu tocando (garante que nenhum canal que toca suma)
+  var scAtivos=null, scVivo=[];
   try{ if(localStorage.getItem('rgScopeModo')==='mix') scMode='mix'; }catch(e){}
   (function(){
     var bx=g('rsc-modes'); if(!bx) return;
@@ -2696,12 +2700,13 @@
       pb.setScopes(expLargo&&scMode==='ch');
     });
   })();
-  pb.on('scopeinfo',function(d){ scInfo=d||{n:0}; scData=null; scPico=[]; });
+  pb.on('scopeinfo',function(d){ scInfo=d||{n:0}; scData=null; scPico=[]; scAtivos=null; scVivo=[]; });
+  pb.on('scopeactive',function(d){ if(d&&d.active&&d.active.length===(scInfo.n|0)) scAtivos=d.active; });
   // clique num quadro: cala ou solta o canal; com o bot\u00e3o direito (ou Shift): solo
   (function(){
     var cv=g('rsc-cv'); if(!cv) return;
     function canal(e){
-      var n=scInfo.n|0; if(scMode!=='ch'||!n) return -1;
+      var n=_scVis.length; if(scMode!=='ch'||!n) return -1;
       var r=cv.getBoundingClientRect(), gr=scGrade(n,r.width,r.height);
       var c=Math.floor((e.clientX-r.left)/(r.width/gr.c)), l=Math.floor((e.clientY-r.top)/(r.height/gr.r)), i=l*gr.c+c;
       return i>=0&&i<n&&c<gr.c?scCanal(i):-1;
@@ -2718,7 +2723,7 @@
     cv.title=rgT('Clique: calar/soltar o canal \u00b7 bot\u00e3o direito ou Shift+clique: solo','Click: mute/unmute the channel \u00b7 right-click or Shift+click: solo');
   })();
   pb.on('scopedata',function(d){ scData=d; });
-  pb.on('track',function(){ scInfo={n:0,names:[],chips:[],why:''}; scData=null; scPico=[]; });
+  pb.on('track',function(){ scInfo={n:0,names:[],chips:[],why:''}; scData=null; scPico=[]; scAtivos=null; scVivo=[]; });
   // quantas colunas: a que deixa cada quadro maior, com propor\u00e7\u00e3o perto de 2:1
   function scGrade(n,W,H){
     var best=1,score=-1;
@@ -2726,7 +2731,15 @@
     return {c:best,r:Math.ceil(n/best)};
   }
   // ordem dos quadros: a dos grupos do player (FM/PCM primeiro, PSG por \u00faltimo); j = posi\u00e7\u00e3o, devolve o canal
-  function scCanal(j){ var o=scInfo.order; return o&&o.length===(scInfo.n|0)?o[j]:j; }
+  function scOrdem(){ var n=scInfo.n|0, o=scInfo.order, a=[]; for(var j=0;j<n;j++) a.push(o&&o.length===n?o[j]:j); return a; }
+  // os quadros que aparecem: s\u00f3 os canais que tocam (enquanto a an\u00e1lise n\u00e3o achou nenhum, todos)
+  var _scVis=[];
+  function scVisiveis(){
+    var t=scOrdem();
+    if(scAtivos){ var f=t.filter(function(i){ return scAtivos[i]||scVivo[i]; }); if(f.length) t=f; }
+    _scVis=t; return t;
+  }
+  function scCanal(j){ return _scVis.length?_scVis[j]:j; }
   function scRotulo(j){
     var i=scCanal(j), nm=(scInfo.names&&scInfo.names[i])||('Ch '+(i+1)), chip=(scInfo.chips&&scInfo.chips[i])||'';
     var antes=j>0?(scInfo.chips&&scInfo.chips[scCanal(j-1)]):null;
@@ -2737,20 +2750,20 @@
     ajustaCanvas(cv,esc);
     var c=cv.getContext('2d'), W=cv.width, H=cv.height, k=esc;
     c.clearRect(0,0,W,H); c.fillStyle='#020602'; c.fillRect(0,0,W,H);
-    var msg=g('rsc-msg'), n=scInfo.n|0, porCanal=scMode==='ch'&&n>0;
+    var msg=g('rsc-msg'), nTot=scInfo.n|0, porCanal=scMode==='ch'&&nTot>0, vis=porCanal?scVisiveis():[], n=vis.length;
     var tit=g('rsc-t');
     if(msg){
       var txt='';
       if(scMode==='ch'&&!n&&pb.state().item) txt=scInfo.why==='formato'?rgT('Este formato ainda n\u00e3o separa os canais: mostrando o som misturado','This format does not split channels yet: showing the mixed sound'):(scInfo.why==='erro'?rgT('N\u00e3o deu para separar os canais desta m\u00fasica: mostrando o som misturado','Could not split this song\u2019s channels: showing the mixed sound'):'');
       if(msg.textContent!==txt) msg.textContent=txt;
     }
-    if(tit){ var tt=porCanal?rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' CHANNELS'):rgT('OSCILOSC\u00d3PIO \u00b7 SOM MISTURADO','OSCILLOSCOPE \u00b7 MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }
+    if(tit){ var tt=porCanal?(n<nTot?rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' DE '+nTot+' CANAIS (S\u00d3 OS QUE TOCAM)','OSCILLOSCOPES \u00b7 '+n+' OF '+nTot+' CHANNELS (ONLY THE ONES THAT PLAY)'):rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' CHANNELS')):rgT('OSCILOSC\u00d3PIO \u00b7 SOM MISTURADO','OSCILLOSCOPE \u00b7 MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }
     if(!porCanal){
       // misturado: o som final, grande
       if(visData.osc) drawOsc(c,visData.osc,W,H);
       return;
     }
-    var gr=scGrade(n,W,H), cw=W/gr.c, chh=H/gr.r, dados=scData&&scData.n===n?scData:null, w=dados?dados.w:0;
+    var gr=scGrade(n,W,H), cw=W/gr.c, chh=H/gr.r, dados=scData&&scData.n===nTot?scData:null, w=dados?dados.w:0;
     c.font=Math.round(10*k)+'px "Share Tech Mono",monospace'; c.textBaseline='top';
     for(var jj=0;jj<n;jj++){
       var i=scCanal(jj), x0=(jj%gr.c)*cw, y0=Math.floor(jj/gr.c)*chh, mid=y0+chh/2;
@@ -2760,7 +2773,7 @@
       if(dados){
         var o=i*w; for(var j=0;j<w;j++){ var a=dados.data[o+j]; if(a<0) a=-a; if(a>pico) pico=a; }
         var pp=scPico[i]||0; pp=Math.max(pico,pp*0.96); scPico[i]=pp;
-        ativo=pico>0.0015;
+        ativo=pico>0.0015; if(ativo) scVivo[i]=true;
         var esc2=(chh*0.42)/Math.max(pp,0.02), sx=(cw-8)/(w-1);
         c.beginPath();
         for(var j2=0;j2<w;j2++){ var y=mid-dados.data[o+j2]*esc2; if(y<y0+2) y=y0+2; else if(y>y0+chh-2) y=y0+chh-2; if(j2===0) c.moveTo(x0+4,y); else c.lineTo(x0+4+j2*sx,y); }
