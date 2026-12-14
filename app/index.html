@@ -274,6 +274,11 @@ body>#rgcp{max-width:420px}
 .rsc-modes button:hover{border-color:var(--g2);color:var(--tx)}
 .rsc-modes button.on{background:rgba(57,255,20,.12);border-color:var(--g);color:var(--g)}
 .rsc-box{position:relative;flex:1 1 auto;min-height:0}
+.rsc-full{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex:none}
+.rsc-full:hover{border-color:var(--g2);color:var(--g)}
+.rsc-full svg{width:11px;height:11px}
+/* oscilosc&#243;pios em tela cheia: o painel cobre a tela inteira */
+#rexp.scfull .rexp-sc{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:100001;border-left:0}
 .rsc-box canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
 .rsc-msg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:10px;letter-spacing:1px;color:#2a5a2a;pointer-events:none;padding:0 14px}
 </style>
@@ -451,6 +456,7 @@ body>#rgcp{max-width:420px}
       <div class="rsc-head">
         <span class="rsc-t" id="rsc-t" data-en="OSCILLOSCOPES">OSCILOSC&#211;PIOS</span>
         <div class="rsc-modes" id="rsc-modes"><button data-m="ch" class="on" data-en="PER CHANNEL">POR CANAL</button><button data-m="mix" data-en="MIXED">MISTURADO</button></div>
+        <button class="rsc-full" id="rsc-full"></button>
       </div>
       <div class="rsc-box" id="rsc-box"><canvas id="rsc-cv"></canvas><div class="rsc-msg" id="rsc-msg"></div></div>
     </div>
@@ -1694,7 +1700,7 @@ body>#rgcp{max-width:420px}
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
   var pb=RGPlayback({
-    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:15,
+    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:16,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
     stripExt:stripExt, gameOf:function(it){ return folderOf(it.path); }
   });
@@ -2602,6 +2608,7 @@ body>#rgcp{max-width:420px}
       pn.appendChild(expCols);
       expEl.classList.add('wide');
     } else {
+      if(scCheia) scTelaCheia(false);
       expEl.classList.remove('wide');
       // tudo volta para a ordem original da coluna \u00fanica
       var ctl=pn.querySelector('.rexp-ctl'), busca2=pn.querySelector('.rexp-ctl-search');
@@ -2620,7 +2627,7 @@ body>#rgcp{max-width:420px}
     syncExp(); _visW=0; _lwH=0; expPanel.scrollTop=0; fitExpList(); expPanel.scrollTop=0;
     setTimeout(function(){ fitExpList(); var on=g('rexp-list').querySelector('li.on'); if(on) rgShowInList(on); },120);
   });
-  function closeExp(){ expOpen=false; expWide(0); expEl.classList.remove('open'); document.body.style.overflow=''; }
+  function closeExp(){ if(scCheia) scTelaCheia(false); expOpen=false; expWide(0); expEl.classList.remove('open'); document.body.style.overflow=''; }
   g('rexp-close').addEventListener('click',closeExp);
   expEl.addEventListener('click',function(e){ if(e.target===expEl) closeExp(); });
   expPP.addEventListener('click',function(){ pb.toggle(); });
@@ -2725,6 +2732,23 @@ body>#rgcp{max-width:420px}
     });
   })();
   pb.on('scopeinfo',function(d){ scInfo=d||{n:0}; scData=null; scPico=[]; scAtivos=null; scVivo=[]; });
+  // tela cheia dos oscilosc\u00f3pios: o painel cobre a tela (e, se o navegador deixar, a tela do aparelho tamb\u00e9m); Esc ou o bot\u00e3o reduzem
+  var scCheia=false;
+  var SVG_AMPLIA='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="10,1 15,1 15,6"/><polyline points="6,15 1,15 1,10"/><line x1="15" y1="1" x2="9" y2="7"/><line x1="1" y1="15" x2="7" y2="9"/></svg>';
+  var SVG_REDUZ='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,7 15,7 15,1"/><polyline points="7,9 1,9 1,15"/><line x1="9" y1="7" x2="15" y2="1"/><line x1="7" y1="9" x2="1" y2="15"/></svg>';
+  function scPintaCheia(){ var b=g('rsc-full'); if(!b) return; b.innerHTML=(scCheia?SVG_REDUZ+rgT('REDUZIR','REDUCE'):SVG_AMPLIA+rgT('TELA CHEIA','FULL SCREEN')); b.title=scCheia?rgT('Voltar ao player (Esc)','Back to the player (Esc)'):rgT('Oscilosc\u00f3pios em tela cheia','Oscilloscopes in full screen'); }
+  function scTelaCheia(on){
+    on=!!on; if(on===scCheia) return; scCheia=on;
+    expEl.classList.toggle('scfull',on); scPintaCheia();
+    try{
+      if(on){ var sc=g('rexp-sc'); if(sc&&sc.requestFullscreen&&!document.fullscreenElement) sc.requestFullscreen().catch(function(){}); }
+      else if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(function(){});
+    }catch(e){}
+  }
+  scPintaCheia();
+  if(g('rsc-full')) g('rsc-full').addEventListener('click',function(){ scTelaCheia(!scCheia); });
+  document.addEventListener('fullscreenchange',function(){ if(!document.fullscreenElement&&scCheia) scTelaCheia(false); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&scCheia){ e.preventDefault(); scTelaCheia(false); } });
   pb.on('scopeactive',function(d){ if(d&&d.active&&d.active.length===(scInfo.n|0)) scAtivos=d.active; });
   // clique num quadro: cala ou solta o canal; com o bot\u00e3o direito (ou Shift): solo
   (function(){
