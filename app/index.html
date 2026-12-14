@@ -2839,6 +2839,38 @@ body>#rgcp{max-width:420px}
     document.addEventListener('fullscreenchange',function(){ if(el&&el.parentNode){ var host=document.fullscreenElement||document.body; if(el.parentNode!==host) host.appendChild(el); } });
     return E;
   }
+  // \u2500\u2500 Converter a faixa em \u00e1udio (MP3 CBR/VBR, M4A, OGG, Opus, FLAC, WAV, AIFF): o conversor do Studio
+  // (audio.html), aberto por cima do player. Vai com "como est\u00e1 tocando": canais calados, voltas do loop, auto
+  // volume e equalizador (d\u00e1 para desligar l\u00e1). O mesmo c\u00f3digo no gadget do celular. \u2500\u2500
+  // pede(): {url | buf+libs, nome, sub, como: {mask, agcDb, eq, loops}} da faixa que est\u00e1 tocando
+  function rgConvMake(base,pede){
+    var C={}, ov=null, fr=null, pronto=false, fila=[];
+    function manda(m){ if(pronto&&fr) fr.contentWindow.postMessage(m,'*'); else fila.push(m); }
+    window.addEventListener('message',function(e){
+      if(!fr||e.source!==fr.contentWindow||!e.data) return;
+      if(e.data.type==='rg-audio-ready'){ pronto=true; fila.splice(0).forEach(function(m){ fr.contentWindow.postMessage(m,'*'); }); }
+      else if(e.data.type==='rg-audio-close') C.fecha();
+    });
+    C.fecha=function(){ if(ov) ov.style.display='none'; };
+    C.abre=function(){
+      var p=pede(); if(!p) return;
+      if(!ov){
+        ov=document.createElement('div');
+        ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100008;background:rgba(0,0,0,.65);display:flex;padding:3vh 3vw';
+        fr=document.createElement('iframe'); fr.allow='autoplay';
+        fr.src=base+'audio.html?v=2&lang='+(window.rgI18n&&rgI18n.lang||'pt');
+        fr.style.cssText='flex:1;border:1px solid #1f4a1f;border-radius:10px;background:#0c0a14;min-width:0';
+        ov.appendChild(fr);
+        ov.addEventListener('click',function(e){ if(e.target===ov) C.fecha(); });
+        document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&ov&&ov.style.display!=='none'){ e.stopPropagation(); C.fecha(); } },true);
+        if(window.matchMedia&&matchMedia('(max-width:600px)').matches) ov.style.padding='0';
+      }
+      (document.fullscreenElement||document.body).appendChild(ov);
+      ov.style.display='flex';
+      manda({type:'rg-audio-add',name:p.nome,url:p.url,buf:p.buf,libs:p.libs||[],sub:p.sub||0,como:p.como||null});
+    };
+    return C;
+  }
   // \u2500\u2500 Tags do arquivo (o mesmo c\u00f3digo no gadget do celular) \u2500\u2500
   // L\u00ea as informa\u00e7\u00f5es guardadas dentro do arquivo de cada formato, mostra todas e deixa editar as que o formato
   // guarda em texto; "Baixar com as tags" grava um arquivo novo (o original n\u00e3o muda).
@@ -3158,14 +3190,16 @@ body>#rgcp{max-width:420px}
     return T;
   }
   var rgTags=rgTagsMake({loops:PLAYER+'loops.json',subs:PLAYER+'subfaixas.json'});
-  var rgWav=rgWavMake(PLAYER,RG_PLAYER_VERSAO,function(){
+  var rgConv=rgConvMake(PLAYER,function(){
     var p=pb.faixa(); if(!p) return null;
     // canais: com solo, s\u00f3 os do solo; sem solo, todos menos os calados
-    var so=Object.keys(soloSet).length; p.mask=voiceMask.length?voiceMask.map(function(v,i){ return so?!!soloSet[i]:v!==false; }):null;
-    p.eq=rgEq.st.on?{on:true,pre:0,bands:[]}:null;
-    if(rgEq.st.on){ var cap=null; rgEqMake(function(m){ cap=m; }).envia(); p.eq=cap; }
-    return p;
+    var so=Object.keys(soloSet).length, cap=null;
+    if(rgEq.st.on) rgEqMake(function(m){ cap=m; }).envia();
+    var r={nome:p.nome,sub:p.sub,como:{mask:voiceMask.length?voiceMask.map(function(v,i){ return so?!!soloSet[i]:v!==false; }):null,agcDb:p.agcDb,eq:cap,loops:p.loops}};
+    if(p.files&&p.files.length){ r.buf=p.files[0].buf; r.libs=p.files.slice(1); r.nome=p.files[0].name||p.nome; } else r.url=p.url;
+    return r;
   });
+
   var rgEq=rgEqMake(function(m){ pb.setEq(m); });
   rgEq.envia();
   // bot\u00e3o EQ: ao lado do AUTO (janela pequena) e do volume (janela expandida, que tamb\u00e9m vai para a tela cheia)
@@ -3180,10 +3214,10 @@ body>#rgcp{max-width:420px}
     var bs=[botao('ragc-btn','req-btn'),botao('rexp-vol-pct','req-btn req-exp')].filter(Boolean);
     // bot\u00e3o TAGS (logo depois do EQ): as informa\u00e7\u00f5es guardadas no arquivo que est\u00e1 tocando
     bs.forEach(function(eq){
-      // bot\u00e3o WAV: baixa a faixa em WAV, como est\u00e1 tocando
-      var w=document.createElement('button'); w.type='button'; w.className='req-btn rwav-btn'; w.textContent='WAV';
-      w.title=rgT('Baixar esta faixa em WAV (como est\u00e1 tocando: canais, loops, volume e EQ)','Download this track as WAV (as it plays: channels, loops, volume and EQ)');
-      eq.parentNode.insertBefore(w,eq.nextSibling); w.addEventListener('click',function(e){ e.stopPropagation(); rgWav.exporta(); });
+      // bot\u00e3o \u00c1UDIO: converte a faixa (MP3, M4A, OGG, Opus, FLAC, WAV, AIFF), como est\u00e1 tocando
+      var w=document.createElement('button'); w.type='button'; w.className='req-btn rwav-btn'; w.innerHTML='&#193;UDIO';
+      w.title=rgT('Converter esta faixa em MP3, M4A, OGG, Opus, FLAC, WAV ou AIFF (como est\u00e1 tocando: canais, loops, volume e EQ)','Convert this track to MP3, M4A, OGG, Opus, FLAC, WAV or AIFF (as it plays: channels, loops, volume and EQ)');
+      eq.parentNode.insertBefore(w,eq.nextSibling); w.addEventListener('click',function(e){ e.stopPropagation(); rgConv.abre(); });
       var t=document.createElement('button'); t.type='button'; t.className='req-btn rtg-btn'; t.textContent='TAGS';
       t.title=rgT('Informa\u00e7\u00f5es do arquivo (tags): ver, editar e baixar','File information (tags): view, edit and download');
       eq.parentNode.insertBefore(t,eq.nextSibling);
