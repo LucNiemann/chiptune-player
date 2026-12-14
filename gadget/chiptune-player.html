@@ -1,8 +1,8 @@
 <!--
-  Chiptune Player — gadget do blog Registro Gamer (Blogger)
-  Copyright (C) 2026 Luc Niemann — https://github.com/LucNiemann/chiptune-player
+  Chiptune Player &#8212; gadget do blog Registro Gamer (Blogger)
+  Copyright (C) 2026 Luc Niemann &#8212; https://github.com/LucNiemann/chiptune-player
   SPDX-License-Identifier: GPL-3.0-or-later
-  Licença GPL 3 com termos adicionais de crédito (seção 7): veja ADDITIONAL-TERMS.md no repositório.
+  Licen&#231;a GPL 3 com termos adicionais de cr&#233;dito (se&#231;&#227;o 7): veja ADDITIONAL-TERMS.md no reposit&#243;rio.
   GPL 3 license with additional attribution terms (section 7): see ADDITIONAL-TERMS.md in the repository.
 -->
 <!-- GADGET CHIPTUNE - Registro Gamer (v3: player &#250;nico + playlists) -->
@@ -2777,9 +2777,9 @@
     var antes=j>0?(scInfo.chips&&scInfo.chips[scCanal(j-1)]):null;
     return chip&&(j===0||antes!==chip)?chip+' \u00b7 '+nm:nm;
   }
-  // Desenho leve: só redesenha quando chega janela nova (~30 por segundo), a grade fica pronta numa imagem
-  // à parte, e todas as ondas vão num caminho só, traçado duas vezes (brilho largo e fino + linha) em vez
-  // de sombra (a sombra do canvas é o que mais pesa). A fração de amostra do gatilho deixa a onda parada.
+  // Desenho leve: s\u00f3 redesenha quando chega janela nova (~30 por segundo), a grade fica pronta numa imagem
+  // \u00e0 parte, e todas as ondas v\u00e3o num caminho s\u00f3, tra\u00e7ado duas vezes (brilho largo e fino + linha) em vez
+  // de sombra (a sombra do canvas \u00e9 o que mais pesa). A fra\u00e7\u00e3o de amostra do gatilho deixa a onda parada.
   var _scUlt=null, _scGrade=null, _scGradeK='', _scMed={};
   function scMedir(c,t){ var m=_scMed[t]; if(m===undefined){ m=_scMed[t]=c.measureText(t).width; } return m; }
   function drawScopes(esc){
@@ -2791,22 +2791,22 @@
     var tit=g('rsc-t');
     if(msg){
       var txt='';
-      if(scMode==='ch'&&!n&&pb.state().item) txt=scInfo.why==='formato'?rgT('Este formato ainda não separa os canais: mostrando o som misturado','This format does not split channels yet: showing the mixed sound'):(scInfo.why==='erro'?rgT('Não deu para separar os canais desta música: mostrando o som misturado','Could not split this song’s channels: showing the mixed sound'):'');
+      if(scMode==='ch'&&!n&&pb.state().item) txt=scInfo.why==='formato'?rgT('Este formato ainda n\u00e3o separa os canais: mostrando o som misturado','This format does not split channels yet: showing the mixed sound'):(scInfo.why==='erro'?rgT('N\u00e3o deu para separar os canais desta m\u00fasica: mostrando o som misturado','Could not split this song\u2019s channels: showing the mixed sound'):'');
       if(msg.textContent!==txt) msg.textContent=txt;
     }
-    if(tit){ var tt=porCanal?(n<nTot?rgT('OSCILOSCÓPIOS · '+n+' DE '+nTot+' CANAIS (SÓ OS QUE TOCAM)','OSCILLOSCOPES · '+n+' OF '+nTot+' CHANNELS (ONLY THE ONES THAT PLAY)'):rgT('OSCILOSCÓPIOS · '+n+' CANAIS','OSCILLOSCOPES · '+n+' CHANNELS')):rgT('OSCILOSCÓPIO · SOM MISTURADO','OSCILLOSCOPE · MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }
+    if(tit){ var tt=porCanal?(n<nTot?rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' DE '+nTot+' CANAIS (S\u00d3 OS QUE TOCAM)','OSCILLOSCOPES \u00b7 '+n+' OF '+nTot+' CHANNELS (ONLY THE ONES THAT PLAY)'):rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' CHANNELS')):rgT('OSCILOSC\u00d3PIO \u00b7 SOM MISTURADO','OSCILLOSCOPE \u00b7 MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }
     var c=cv.getContext('2d'), W=cv.width, H=cv.height, k=esc;
     if(!porCanal){
-      // misturado: o som final, grande (só quando chega quadro novo)
+      // misturado: o som final, grande (s\u00f3 quando chega quadro novo)
       if(visData.osc&&(visData.osc!==_scUlt||mudou)){ _scUlt=visData.osc; drawOsc(c,visData.osc,W,H); }
       return;
     }
     var dados=scData&&scData.n===nTot?scData:null;
     var estado=n+'|'+vis.join(',')+'|'+voiceMask.join('')+'|'+Object.keys(soloSet).join(',');
-    if(dados===_scUlt&&!mudou&&estado===drawScopes._e) return;          // nada novo: não redesenha
+    if(dados===_scUlt&&!mudou&&estado===drawScopes._e) return;          // nada novo: n\u00e3o redesenha
     _scUlt=dados; drawScopes._e=estado;
     var gr=scGrade(n,W,H), cw=W/gr.c, chh=H/gr.r, w=dados?dados.w:0;
-    // grade (fundo, molduras e linha do meio) pronta numa imagem: só refaz se mudar o tamanho ou os canais
+    // grade (fundo, molduras e linha do meio) pronta numa imagem: s\u00f3 refaz se mudar o tamanho ou os canais
     var gk=W+'x'+H+'|'+n+'|'+gr.c;
     if(gk!==_scGradeK){
       _scGradeK=gk; _scGrade=document.createElement('canvas'); _scGrade.width=W; _scGrade.height=H;
@@ -2838,7 +2838,7 @@
           if(j2===0) P.moveTo(xa,y); else if(x<=x0+cw-4) P.lineTo(x,y);
         }
       }
-      rot.push([scRotulo(jj)+(mudo?rgT('  · MUDO','  · MUTED'):so?'  · SOLO':''),x0,y0,mudo?'#e05050':(so?'#39ff14':(ativo?'#7fdc7f':'#2a5a2a'))]);
+      rot.push([scRotulo(jj)+(mudo?rgT('  \u00b7 MUDO','  \u00b7 MUTED'):so?'  \u00b7 SOLO':''),x0,y0,mudo?'#e05050':(so?'#39ff14':(ativo?'#7fdc7f':'#2a5a2a'))]);
     }
     c.lineJoin='round';
     if(temQ){ c.strokeStyle='#1d4a1d'; c.lineWidth=Math.max(1,1.2*k); c.stroke(pQuieto); }
