@@ -250,6 +250,16 @@
 .rsc-modes button:hover{border-color:var(--g2);color:var(--tx)}
 .rsc-modes button.on{background:rgba(57,255,20,.12);border-color:var(--g);color:var(--g)}
 .rsc-box{position:relative;flex:1 1 auto;min-height:0}
+/* expandido largo: o espectro cresce e preenche a coluna do meio (bot&#227;o aumentar/reduzir); tempo um pouco abaixo */
+.rexp-vis{position:relative}
+.rvis-tam{display:none;position:absolute;right:8px;top:8px;z-index:2;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:3px 8px;background:rgba(2,8,2,.75);border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer;align-items:center;gap:5px}
+.rvis-tam:hover{border-color:var(--g2);color:var(--g)}
+.rvis-tam svg{width:10px;height:10px}
+#rexp.wide .rvis-tam{display:inline-flex}
+#rexp.wide .rexp-mid .rexp-vis.grande{flex:1 1 auto;min-height:220px}
+#rexp.wide .rexp-mid .rexp-vis.grande .rexp-vis-osc{height:120px;flex:none}
+#rexp.wide .rexp-mid .rexp-vis.grande .rexp-vis-fft{flex:1 1 0;height:0;min-height:90px}
+#rexp.wide .rexp-mid .rexp-seek{padding-top:12px}
 .rsc-full{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex:none}
 .rsc-full:hover{border-color:var(--g2);color:var(--g)}
 .rsc-full svg{width:11px;height:11px}
@@ -371,6 +381,7 @@
       <div class="rexp-info" id="rexp-info"></div>
     </div>
     <div class="rexp-vis" id="rexp-vis">
+      <button class="rvis-tam" id="rexp-vis-tam"></button>
       <canvas class="rexp-vis-osc" id="rexp-vis-osc"></canvas>
       <div class="rexp-vis-div"></div>
       <canvas class="rexp-vis-fft" id="rexp-vis-fft"></canvas>
@@ -2565,6 +2576,16 @@
   // As partes da janela s\u00e3o as mesmas da coluna \u00fanica: aqui elas s\u00f3 mudam de lugar (e voltam ao fechar ou
   // quando a tela fica estreita), ent\u00e3o todos os bot\u00f5es continuam funcionando igual.
   var expLargo=false, EXP_LARGO_MIN=1100, expCols=null, expOrdem=null;
+  // espectro grande no expandido largo (preenche a coluna do meio); a escolha fica guardada
+  (function(){
+    var vis=g('rexp-vis'), b=g('rexp-vis-tam'); if(!vis||!b) return;
+    var grande=true; try{ grande=localStorage.getItem('rgVisGrande')!=='0'; }catch(e){}
+    var UP='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="10,1 15,1 15,6"/><polyline points="6,15 1,15 1,10"/><line x1="15" y1="1" x2="9" y2="7"/><line x1="1" y1="15" x2="7" y2="9"/></svg>';
+    var DN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,7 15,7 15,1"/><polyline points="7,9 1,9 1,15"/><line x1="9" y1="7" x2="15" y2="1"/><line x1="7" y1="9" x2="1" y2="15"/></svg>';
+    function pinta(){ vis.classList.toggle('grande',grande); b.innerHTML=grande?DN+rgT('REDUZIR','REDUCE'):UP+rgT('AUMENTAR','ENLARGE'); b.title=grande?rgT('Espectro menor','Smaller spectrum'):rgT('Espectro grande, preenchendo a coluna','Big spectrum, filling the column'); _visW=0; }
+    b.addEventListener('click',function(e){ e.stopPropagation(); grande=!grande; try{ localStorage.setItem('rgVisGrande',grande?'1':'0'); }catch(x){} pinta(); });
+    pinta();
+  })();
   function expWide(vw){
     var quer=expOpen&&vw>=EXP_LARGO_MIN;
     if(quer===expLargo) return;
