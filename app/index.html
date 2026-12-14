@@ -299,6 +299,9 @@ body>#rgcp{max-width:420px}
 /* bot&#227;o do equalizador */
 .req-btn{font-size:9px;font-weight:800;letter-spacing:.8px;padding:3px 8px;border-radius:99px;border:1.5px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.3);cursor:pointer;font-family:Oxanium,sans-serif;transition:all .2s;margin-left:6px}
 .req-btn:hover{color:rgba(255,255,255,.6)}
+.req-btn{white-space:nowrap;flex-shrink:0}
+.rvol-extra{display:flex;justify-content:center;gap:6px;padding:0 10px 7px;background:var(--bg2);border:1px solid var(--bd);border-top:none}
+.rvol-extra .req-btn{margin-left:0}
 .req-btn.on{color:#00cc44;border-color:rgba(0,204,68,0.5);background:rgba(0,204,68,0.08)}
 .rfs-ctl .rexp-ctl{justify-content:center;gap:18px}
 .rfs-ctl .rexp-ctl-vol{flex:0 0 auto}
@@ -3207,7 +3210,9 @@ body>#rgcp{max-width:420px}
     function botao(depoisDe,cls){
       var a=g(depoisDe); if(!a) return null;
       var b=document.createElement('button'); b.type='button'; b.className=cls; b.textContent='EQ';
-      a.parentNode.insertBefore(b,a.nextSibling);
+      // no player pequeno n\u00e3o cabe ao lado do volume: EQ, TAGS e \u00c1UDIO ganham uma linha s\u00f3 deles, logo abaixo
+      if(depoisDe==='ragc-btn'){ var vol=a.closest('.rvol'), lin=document.createElement('div'); lin.className='rvol-extra'; vol.parentNode.insertBefore(lin,vol.nextSibling); lin.appendChild(b); }
+      else a.parentNode.insertBefore(b,a.nextSibling);
       b.addEventListener('click',function(e){ e.stopPropagation(); rgEq.alterna(); pinta(); });
       return b;
     }
