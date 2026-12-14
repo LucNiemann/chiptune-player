@@ -40,7 +40,8 @@ fn main() {
     for n in &nomes { println!("cargo:rustc-link-lib=static={}", n); }
     if gnu { println!("cargo:rustc-link-arg=-Wl,--end-group"); }
     if alvo.contains("linux") && !alvo.contains("android") { println!("cargo:rustc-link-lib=dylib=stdc++"); }
-    if alvo.contains("android") { println!("cargo:rustc-link-lib=static=c++_static"); println!("cargo:rustc-link-lib=static=c++abi"); }
+    // Android: a biblioteca C++ estática do NDK (o clang do NDK acha ela sozinho no sysroot)
+    if alvo.contains("android") { println!("cargo:rustc-link-arg=-lc++_static"); println!("cargo:rustc-link-arg=-lc++abi"); }
     if alvo.contains("apple") { println!("cargo:rustc-link-lib=dylib=c++"); }
     println!("cargo:rerun-if-changed=../motor/CMakeLists.txt");
     println!("cargo:rerun-if-changed=../motor/ligacoes");
