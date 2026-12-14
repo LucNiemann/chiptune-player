@@ -1,0 +1,116 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Chiptune Player",
+  "version": "0.1.0",
+  "identifier": "io.github.lucniemann.chiptuneplayer",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Chiptune Player",
+        "width": 1360,
+        "height": 860,
+        "minWidth": 380,
+        "minHeight": 560,
+        "backgroundColor": "#070d07",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "Luc Niemann",
+    "copyright": "Copyright (C) 2026 Luc Niemann",
+    "category": "Audio",
+    "shortDescription": "Player de música de videogame (chiptune) com o som do chip original",
+    "longDescription": "Chiptune Player: toca VGM, NSF, SPC, GBS, SID, PSF, MOD e dezenas de outros formatos de música de videogame e computadores antigos, com o som do chip original, osciloscópio por canal, notas, equalizador, playlists e conversão para MP3/FLAC.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "../ui/player/soundfonts/gmgsx-plus.sf2": "soundfonts/gmgsx-plus.sf2"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "PortugueseBR",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "license": "GPL-3.0-or-later",
+    "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": [
+          "vgm",
+          "vgz",
+          "nsf",
+          "nsfe",
+          "spc",
+          "gbs",
+          "sid",
+          "hes",
+          "ay",
+          "kss",
+          "sap",
+          "s98",
+          "gym",
+          "mod",
+          "xm",
+          "s3m",
+          "it",
+          "mdx",
+          "v2m",
+          "psf",
+          "minipsf",
+          "psf2",
+          "minipsf2",
+          "gsf",
+          "minigsf",
+          "2sf",
+          "mini2sf",
+          "usf",
+          "miniusf",
+          "ssf",
+          "minissf",
+          "snsf",
+          "minisnsf",
+          "fur",
+          "ahx",
+          "dmf",
+          "ftm",
+          "mid"
+        ],
+        "name": "Chiptune",
+        "description": "Música de chiptune",
+        "role": "Viewer"
+      }
+    ]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEU5Qjk3RkQxNDlEMzQ1RDMKUldUVFJkTkowWCs1NmNXbU1VOG1US3hjS2l5TmlnaE5aU21XalFVeGV6OTZpTkViaFEwYW9BNTEK",
+      "endpoints": [
+        "https://github.com/LucNiemann/chiptune-player/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}

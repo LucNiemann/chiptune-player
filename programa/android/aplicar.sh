@@ -1,0 +1,44 @@
+#!/bin/sh
+# Chiptune Player (programa para Android) — completa o projeto que o "tauri android init" gera:
+# serviço de som em primeiro plano, permissões, Android 8+ e a assinatura do APK (keystore.properties).
+# Uso: sh programa/android/aplicar.sh programa/src-tauri/gen/android
+set -e
+AQUI=$(cd "$(dirname "$0")" && pwd)
+G="$1"
+K="$G/app/src/main/java/io/github/lucniemann/chiptuneplayer"
+mkdir -p "$K"
+cp "$AQUI/MainActivity.kt" "$AQUI/TocandoService.kt" "$K/"
+python3 - "$G" <<'PY'
+import re, sys, os
+g = sys.argv[1]
+m = os.path.join(g, 'app/src/main/AndroidManifest.xml')
+s = open(m).read()
+perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+         'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.INTERNET']
+for p in perms:
+    if p not in s: s = s.replace('<application', '<uses-permission android:name="%s" />\n    <application' % p, 1)
+if 'TocandoService' not in s:
+    s = s.replace('</application>', '    <service android:name=".TocandoService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
+open(m, 'w').write(s)
+b = os.path.join(g, 'app/build.gradle.kts')
+s = open(b).read()
+s = re.sub(r'minSdk\s*=\s*\d+', 'minSdk = 26', s)
+if 'keystore.properties' not in s:
+    s = s.replace('android {', '''android {
+    signingConfigs {
+        create("release") {
+            val kp = java.util.Properties()
+            val kf = rootProject.file("keystore.properties")
+            if (kf.exists()) {
+                kp.load(java.io.FileInputStream(kf))
+                storeFile = file(kp["storeFile"] as String)
+                storePassword = kp["storePassword"] as String
+                keyAlias = kp["keyAlias"] as String
+                keyPassword = kp["keyPassword"] as String
+            }
+        }
+    }''', 1)
+    s = re.sub(r'(getByName\("release"\)\s*\{)', r'\1\n            if (rootProject.file("keystore.properties").exists()) signingConfig = signingConfigs.getByName("release")', s, 1)
+open(b, 'w').write(s)
+print('android: projeto completado')
+PY

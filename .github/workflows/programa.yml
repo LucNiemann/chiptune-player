@@ -1,0 +1,123 @@
+# Chiptune Player (programa) — compila para Windows (64 bits), Linux (AppImage e .deb) e Android (APK 32+64 bits)
+# e publica em Releases. Roda ao criar uma tag v* (ex.: v0.2.0) ou à mão (Actions → Programa → Run workflow).
+# O programa instalado procura a versão nova em Releases (latest.json) e se atualiza.
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   TAURI_SIGNING_PRIVATE_KEY          chave que assina as atualizações (sem ela o programa não aceita a versão nova)
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD senha da chave (vazia)
+#   ANDROID_KEYSTORE_BASE64            o .jks do Android em base64 (a mesma chave sempre: o celular só atualiza assim)
+#   ANDROID_KEYSTORE_PASSWORD          senha do .jks
+name: Programa
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  pc:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: programa/src-tauri }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Bibliotecas do Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Bibliotecas de som (mesmas versões do player web)
+        shell: bash
+        run: sh programa/motor/baixar.sh
+      - name: Interface
+        run: python programa/gerar-ui.py
+      - name: Ferramentas
+        working-directory: programa
+        run: npm install
+      - name: Compilar e publicar
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: programa
+          tauriScript: npx tauri
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'teste' }}
+          releaseName: 'Chiptune Player ${{ github.ref_type == ''tag'' && github.ref_name || ''(teste)'' }}'
+          releaseBody: 'Baixe o instalador do seu sistema abaixo. Quem já tem o programa recebe a atualização sozinho ao abrir.'
+          releaseDraft: ${{ github.ref_type != 'tag' }}
+          prerelease: false
+          includeUpdaterJson: true
+          # sem a chave de assinatura (segredo ainda não cadastrado): compila sem os arquivos de atualização
+          args: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY == '' && '--config programa/sem-atualizacao.json' || '' }}
+
+  android:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: programa/src-tauri }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - name: NDK
+        run: |
+          sdkmanager --install "ndk;27.2.12479018" "platforms;android-34" "build-tools;34.0.0"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> $GITHUB_ENV
+      - name: Bibliotecas de som e interface
+        run: |
+          sh programa/motor/baixar.sh
+          python3 programa/gerar-ui.py
+      - name: Ferramentas
+        working-directory: programa
+        run: npm install
+      - name: Projeto Android
+        working-directory: programa
+        run: |
+          npx tauri android init --ci
+          sh android/aplicar.sh src-tauri/gen/android
+      - name: Chave do Android
+        if: env.KS != ''
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KS" | base64 -d > $RUNNER_TEMP/chave.jks
+          cat > programa/src-tauri/gen/android/keystore.properties <<EOF
+          storeFile=$RUNNER_TEMP/chave.jks
+          storePassword=$KSP
+          keyAlias=chiptuneplayer
+          keyPassword=$KSP
+          EOF
+      - name: Compilar o APK
+        working-directory: programa
+        run: npx tauri android build --apk
+      - name: Juntar o APK
+        run: |
+          mkdir -p saida
+          find programa/src-tauri/gen/android -name "*.apk" -path "*release*" -exec cp {} saida/ \;
+          ls -la saida
+          for f in saida/*.apk; do mv "$f" "saida/Chiptune-Player-Android.apk"; break; done
+      - uses: actions/upload-artifact@v4
+        with: { name: chiptune-player-android, path: saida/*.apk }
+      - name: Publicar o APK
+        if: github.ref_type == 'tag'
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: gh release upload "${{ github.ref_name }}" saida/Chiptune-Player-Android.apk --clobber -R ${{ github.repository }}

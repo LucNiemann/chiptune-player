@@ -1730,6 +1730,8 @@
     }
     _pcIn.value=''; _pcIn.click();
   }
+  // programa (Chiptune Player para Windows/Linux): arquivos abertos com duplo clique entram aqui
+  window.rgReceberLocais=receberLocais;
   function irLocais(){
     loadIndex(function(){
       if(indexRoot.indexOf(LOCAL_DIR)<0) indexRoot.unshift(LOCAL_DIR);

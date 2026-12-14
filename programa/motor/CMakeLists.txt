@@ -1,0 +1,130 @@
+# Chiptune Player (programa) — motor de som nativo (o mesmo rg-motor do player web, compilado em C/C++)
+# VGM/VGZ/GYM/S98/DRO (libvgm), SPC/NSF/NSFE/GBS/AY/HES (Game Music Emu), MOD/S3M/XM/IT (libxmp),
+# SID/MUS (libsidplayfp + reSIDfp), MDX (mdxmini), V2M (Farbrausch V2) e MIDI (FluidLite).
+# As bibliotecas ficam em libs/ (baixar.sh). As ligações (ligacoes/) são do Registro Gamer.
+cmake_minimum_required(VERSION 3.16)
+project(rgmotor C CXX)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_C_STANDARD 99)
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+set(L ${CMAKE_CURRENT_SOURCE_DIR}/libs)
+set(C ${CMAKE_CURRENT_SOURCE_DIR}/compat)
+set(G ${CMAKE_CURRENT_SOURCE_DIR}/gerado)
+set(LG ${CMAKE_CURRENT_SOURCE_DIR}/ligacoes)
+if(MSVC)
+  add_compile_options(/W0 /utf-8 /MP)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS _USE_MATH_DEFINES NOMINMAX)
+else()
+  add_compile_options(-w)
+endif()
+
+# ── zlib (para .vgz) ──
+file(GLOB ZSRC ${L}/zlib/adler32.c ${L}/zlib/crc32.c ${L}/zlib/deflate.c ${L}/zlib/infback.c ${L}/zlib/inffast.c
+  ${L}/zlib/inflate.c ${L}/zlib/inftrees.c ${L}/zlib/trees.c ${L}/zlib/zutil.c ${L}/zlib/compress.c ${L}/zlib/uncompr.c
+  ${L}/zlib/gzclose.c ${L}/zlib/gzlib.c ${L}/zlib/gzread.c ${L}/zlib/gzwrite.c)
+add_library(rg_z STATIC ${ZSRC})
+target_include_directories(rg_z PUBLIC ${L}/zlib)
+if(NOT WIN32)
+  target_compile_definitions(rg_z PRIVATE HAVE_UNISTD_H)
+endif()
+
+# ── libvgm ──
+set(V ${L}/libvgm)
+file(GLOB VSRC ${V}/emu/*.c ${V}/emu/cores/*.c ${V}/player/*.c ${V}/player/*.cpp)
+list(FILTER VSRC EXCLUDE REGEX "(_inc\\.c|scsplfo\\.c)$")
+list(APPEND VSRC ${V}/emu/cores/ymfmintf.cpp ${V}/emu/cores/ymfm/ymfm_opz.cpp
+  ${V}/utils/DataLoader.c ${V}/utils/MemoryLoader.c ${C}/cpconv.c ${LG}/rgm_vgm.cpp)
+if(WIN32)
+  list(APPEND VSRC ${V}/utils/OSMutex_Win.c)
+else()
+  list(APPEND VSRC ${V}/utils/OSMutex_POSIX.c)
+endif()
+add_library(rg_vgm STATIC ${VSRC})
+target_include_directories(rg_vgm PRIVATE ${C} ${V} ${L}/zlib)
+target_compile_definitions(rg_vgm PRIVATE NDEBUG VGM_LITTLE_ENDIAN HAVE_STDINT_H)
+set_source_files_properties(${V}/emu/cores/ymfmintf.cpp ${V}/emu/cores/ymfm/ymfm_opz.cpp PROPERTIES COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/std:c++14>")
+target_link_libraries(rg_vgm PRIVATE rg_z)
+set_target_properties(rg_vgm PROPERTIES CXX_STANDARD 14)
+
+# ── Game Music Emu ──
+set(GME_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(GME_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(GME_ZLIB OFF CACHE BOOL "" FORCE)
+set(GME_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(GME_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+foreach(o VGM GYM KSS SAP SP2)
+  set(USE_GME_${o} OFF CACHE BOOL "" FORCE)
+endforeach()
+set(GME_SPC_ISOLATED_ECHO_BUFFER ON CACHE BOOL "" FORCE)
+add_subdirectory(${L}/game-music-emu ${CMAKE_BINARY_DIR}/gme EXCLUDE_FROM_ALL)
+add_library(rg_gme STATIC ${LG}/rgm_gme.c)
+target_include_directories(rg_gme PRIVATE ${C} ${L}/game-music-emu/gme)
+target_link_libraries(rg_gme PUBLIC gme_static)
+
+# ── libxmp ──
+set(BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(WITH_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${L}/libxmp ${CMAKE_BINARY_DIR}/xmp EXCLUDE_FROM_ALL)
+add_library(rg_xmp STATIC ${LG}/rgm_xmp.c)
+target_include_directories(rg_xmp PRIVATE ${C} ${L}/libxmp/include)
+target_compile_definitions(rg_xmp PRIVATE LIBXMP_STATIC)
+target_link_libraries(rg_xmp PUBLIC xmp_static)
+
+# ── mdxmini (com a alteração para calar vozes) ──
+set(MX ${L}/mdxmini/src)
+add_library(rg_mdx STATIC ${MX}/mdx2151.c ${MX}/mdxfile.c ${MX}/mdxmini.c ${MX}/mdxmml_ym2151.c ${MX}/pcm8.c
+  ${MX}/pdxfile.c ${MX}/ym2151.c ${LG}/rgm_mdx.c)
+target_include_directories(rg_mdx PRIVATE ${C} ${MX})
+
+# ── V2 (Farbrausch) ──
+set(V2 ${L}/v2m-player/src)
+add_library(rg_v2m STATIC ${V2}/ronan.cpp ${V2}/sounddef.cpp ${V2}/synth_core.cpp ${V2}/v2mconv.cpp ${V2}/v2mplayer.cpp ${LG}/rgm_v2m.cpp)
+target_include_directories(rg_v2m PRIVATE ${C} ${V2})
+target_compile_definitions(rg_v2m PRIVATE RONAN)
+
+# ── libsidplayfp + reSIDfp ──
+set(SP ${L}/libsidplayfp/src)
+set(RF ${SP}/builders/residfp-builder/residfp)
+set(SPSRC
+  ${SP}/EventScheduler.cpp ${SP}/mixer.cpp ${SP}/player.cpp ${SP}/psiddrv.cpp ${SP}/reloc65.cpp ${SP}/sidemu.cpp
+  ${SP}/simpleMixer.cpp ${SP}/c64/c64.cpp ${SP}/c64/mmu.cpp ${SP}/c64/CIA/SerialPort.cpp ${SP}/c64/CIA/interrupt.cpp
+  ${SP}/c64/CIA/mos652x.cpp ${SP}/c64/CIA/timer.cpp ${SP}/c64/CIA/tod.cpp ${SP}/c64/CPU/mos6510.cpp
+  ${SP}/c64/VIC_II/mos656x.cpp ${SP}/sidplayfp/SidConfig.cpp ${SP}/sidplayfp/SidInfo.cpp ${SP}/sidplayfp/SidTune.cpp
+  ${SP}/sidplayfp/SidTuneInfo.cpp ${SP}/sidplayfp/sidbuilder.cpp ${SP}/sidplayfp/sidplayfp.cpp ${SP}/sidtune/MUS.cpp
+  ${SP}/sidtune/PSID.cpp ${SP}/sidtune/SidTuneBase.cpp ${SP}/sidtune/SidTuneTools.cpp ${SP}/sidtune/p00.cpp
+  ${SP}/sidtune/prg.cpp ${SP}/utils/MD5/MD5.cpp ${SP}/utils/md5Factory.cpp
+  ${SP}/builders/residfp-builder/residfp-builder.cpp ${SP}/builders/residfp-builder/residfp-emu.cpp
+  ${RF}/Dac.cpp ${RF}/EnvelopeGenerator.cpp ${RF}/ExternalFilter.cpp ${RF}/Filter.cpp ${RF}/Filter6581.cpp
+  ${RF}/Filter8580.cpp ${RF}/FilterModelConfig.cpp ${RF}/FilterModelConfig6581.cpp ${RF}/FilterModelConfig8580.cpp
+  ${RF}/Integrator6581.cpp ${RF}/Integrator8580.cpp ${RF}/OpAmp.cpp ${RF}/SID.cpp ${RF}/Spline.cpp
+  ${RF}/WaveformCalculator.cpp ${RF}/WaveformGenerator.cpp ${RF}/resample/SincResampler.cpp ${RF}/version.cc
+  ${LG}/rgm_sid.cpp)
+add_library(rg_sid STATIC ${SPSRC})
+# gerado/: o que o ./configure e o montador xa65 produziriam (driver do PSID, player do MUS, versão)
+target_include_directories(rg_sid PRIVATE ${C} ${C}/sidplayfp ${G}/sidplayfp ${G}/sidplayfp/residfp ${G}/sidplayfp/sidtune ${SP} ${SP}/builders/residfp-builder ${RF})
+target_compile_definitions(rg_sid PRIVATE HAVE_CONFIG_H)
+set_target_properties(rg_sid PROPERTIES CXX_STANDARD 20)
+
+# ── FluidLite (MIDI) ──
+set(FLUIDLITE_BUILD_SHARED OFF CACHE BOOL "" FORCE)
+set(FLUIDLITE_BUILD_STATIC ON CACHE BOOL "" FORCE)
+set(ENABLE_SF3 OFF CACHE BOOL "" FORCE)
+add_subdirectory(${L}/FluidLite ${CMAKE_BINARY_DIR}/fluidlite EXCLUDE_FROM_ALL)
+add_library(rg_midi STATIC ${LG}/rgm_midi.c)
+target_include_directories(rg_midi PRIVATE ${C} ${L}/FluidLite/include ${CMAKE_BINARY_DIR}/fluidlite)
+target_link_libraries(rg_midi PUBLIC fluidlite-static)
+
+# ── tudo junto ──
+add_library(rgmotor INTERFACE)
+target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_z)
+
+# teste: renderiza uma música em WAV (rgwav arquivo saida.wav [faixa] [segundos])
+add_executable(rgwav teste/rgwav.cpp)
+target_include_directories(rgwav PRIVATE ${C})
+target_link_libraries(rgwav PRIVATE rgmotor)
+
+# alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_z gme_static xmp_static fluidlite-static)

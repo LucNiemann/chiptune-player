@@ -1,0 +1,43 @@
+[package]
+name = "chiptune-player"
+version = "0.1.0"
+description = "Chiptune Player — o player de música de videogame com o som do chip original"
+authors = ["Luc Niemann"]
+license = "GPL-3.0-or-later"
+repository = "https://github.com/LucNiemann/chiptune-player"
+edition = "2021"
+
+[lib]
+name = "chiptune_player_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "chiptune-player"
+path = "src/main.rs"
+
+[[bin]]
+name = "rg-teste"
+path = "src/teste.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+cmake = "0.1"
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.15"
+miniz_oxide = "0.8"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-process = "2"
+tauri-plugin-single-instance = "2"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
