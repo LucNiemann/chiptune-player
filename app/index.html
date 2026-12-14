@@ -280,7 +280,7 @@ body>#rgcp{max-width:420px}
 .rvis-tam:hover{border-color:var(--g2);color:var(--g)}
 .rvis-tam svg{width:10px;height:10px}
 #rexp.wide .rvis-tam{display:inline-flex}
-/* modos do espectro (expandido largo): barras, cascata e notas (piano em p&#233;) */
+/* modos do espectro (expandido largo): barras e notas (piano em p&#233;) */
 .rvis-modos{display:none;position:absolute;left:8px;top:100px;z-index:2;gap:4px}
 #rexp.wide .rvis-modos{display:flex}
 .rvis-modos button{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:3px 8px;background:rgba(2,8,2,.75);border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer}
@@ -426,7 +426,7 @@ body>#rgcp{max-width:420px}
     </div>
     <div class="rexp-vis" id="rexp-vis">
       <button class="rvis-tam" id="rexp-vis-tam"></button>
-      <div class="rvis-modos" id="rvis-modos"><button data-m="bars">BARRAS</button><button data-m="spectro">CASCATA</button><button data-m="notes">NOTAS</button></div>
+      <div class="rvis-modos" id="rvis-modos"><button data-m="bars">BARRAS</button><button data-m="notes">NOTAS</button></div>
       <canvas class="rexp-vis-osc" id="rexp-vis-osc"></canvas>
       <div class="rexp-vis-div"></div>
       <canvas class="rexp-vis-fft" id="rexp-vis-fft"></canvas>
@@ -1741,7 +1741,7 @@ body>#rgcp{max-width:420px}
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
   var pb=RGPlayback({
-    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:19,
+    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:20,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
     stripExt:stripExt, gameOf:function(it){ return folderOf(it.path); }
   });
@@ -2752,58 +2752,22 @@ body>#rgcp{max-width:420px}
       ctx.strokeStyle='#39ff14'; ctx.lineWidth=Math.max(1,1.5*k); linha();
     }
   }
-  // \u2500\u2500 Visualiza\u00e7\u00f5es do espectro: CASCATA e NOTAS (piano em p\u00e9). O mesmo c\u00f3digo no gadget do celular. \u2500\u2500
-  // CASCATA: o espectro (de 30 Hz a 16 kHz, em escala de notas) correndo da direita para a esquerda.
-  // NOTAS: cada canal vira uma cor; as notas descem at\u00e9 o teclado e acendem a tecla na hora em que tocam
-  // (o player mede a nota de cada canal ~1 s adiante: notedata). Formato que n\u00e3o separa os canais: as teclas
-  // acendem pelo som misturado e o rastro sobe a partir do teclado.
+  // \u2500\u2500 NOTAS (piano em p\u00e9) do espectro. O mesmo c\u00f3digo no gadget do celular. \u2500\u2500
+  // Cada canal vira uma cor; as notas descem at\u00e9 o teclado e acendem a tecla na hora em que tocam (o player
+  // mede a nota de cada canal ~1 s adiante: notedata). Como no Studio, nota com efeito (slide, vibrato, bend)
+  // fica com a tecla da nota apagada e, por cima, a altura de verdade bloco a bloco, com uma linha no meio.
+  // Formato que n\u00e3o separa os canais: as teclas acendem pelo som misturado e o rastro sobe a partir do teclado.
   function rgVisMake(){
-    var V={legY:6,nd:null,ndT:0,info:{n:0},mask:null,kh:[],range:null,spec:null,specNovo:false,off:null,oc:null,kb:null,kbId:'',FUT:1.15};
-    var LUT=null;
-    function lut(){
-      if(LUT) return LUT; LUT=[];
-      var p=[[0,2,7,2],[0.25,4,40,10],[0.5,20,150,20],[0.72,57,255,20],[0.88,230,255,60],[1,255,255,230]];
-      for(var i=0;i<256;i++){ var v=i/255,j=1; while(j<p.length-1&&v>p[j][0]) j++; var a=p[j-1],b=p[j],t=(v-a[0])/((b[0]-a[0])||1);
-        LUT.push([Math.round(a[1]+(b[1]-a[1])*t),Math.round(a[2]+(b[2]-a[2])*t),Math.round(a[3]+(b[3]-a[3])*t)]); }
-      return LUT;
-    }
+    var V={legY:6,nd:null,ndT:0,info:{n:0},mask:null,kh:[],range:null,kb:null,kbId:'',FUT:1.15};
     V.reset=function(info){ V.info=info||{n:0}; V.nd=null; V.range=null; V.kh=[]; V.kbId=''; };
     V.notedata=function(d){ V.nd=d; V.ndT=performance.now(); };
     V.vis=function(d){
-      if(d.spec){ V.spec=d.spec; V.specNovo=true; }
       if(d.keys){ V.kh.push({t:performance.now(),k:d.keys}); while(V.kh.length>80) V.kh.shift(); }
     };
     // cor de cada canal pela posi\u00e7\u00e3o na lista (as cores ficam bem separadas umas das outras)
     function cor(i,a){ var hue=(i*137.508+95)%360; return 'hsla('+hue.toFixed(0)+',90%,'+(a>1?72:60)+'%,'+(a>1?1:a)+')'; }
     V.cor=cor;
-    // \u2500\u2500 cascata \u2500\u2500
-    var LO=30, HI=16000;
-    function yFreq(f,h){ return (1-Math.log(f/LO)/Math.log(HI/LO))*h; }
-    V.cascata=function(c,w,h,k){
-      if(!V.off||V.off.width!==w||V.off.height!==h){ V.off=document.createElement('canvas'); V.off.width=w; V.off.height=h; V.oc=V.off.getContext('2d'); V.oc.fillStyle='#020702'; V.oc.fillRect(0,0,w,h); }
-      if(V.specNovo&&V.spec){
-        V.specNovo=false;
-        var o=V.oc, sp=V.spec, N=sp.length, st=Math.max(1,Math.round(2*k)), L=lut();
-        o.drawImage(V.off,-st,0);
-        var img=o.createImageData(st,h), dd=img.data;
-        for(var y=0;y<h;y++){
-          var f=(1-(y+0.5)/h)*N, i=Math.min(N-1,Math.max(0,Math.floor(f))), db=sp[i];
-          var v=Math.max(0,Math.min(1,(db+95)/75)); v=v*v*(3-2*v);
-          var cc=L[Math.round(v*255)];
-          for(var x=0;x<st;x++){ var p=(y*st+x)*4; dd[p]=cc[0]; dd[p+1]=cc[1]; dd[p+2]=cc[2]; dd[p+3]=255; }
-        }
-        o.putImageData(img,w-st,0);
-      }
-      c.drawImage(V.off,0,0);
-      // linhas das oitavas (D\u00f3 de cada oitava)
-      c.font=Math.round(9*k)+'px monospace'; c.textBaseline='middle';
-      for(var oc=1;oc<=9;oc++){
-        var fr=440*Math.pow(2,(12*oc+12-69)/12), yy=Math.round(yFreq(fr,h))+0.5;
-        if(yy<8*k||yy>h-4*k) continue;
-        c.fillStyle='rgba(57,255,20,.10)'; c.fillRect(0,yy,w,1);
-        c.fillStyle='rgba(120,200,120,.55)'; c.fillText('C'+oc,4*k,yy-6*k);
-      }
-    };
+
     // \u2500\u2500 notas \u2500\u2500
     var PRETA=[0,1,0,1,0,0,1,0,1,0,1,0];
     function teclas(lo,hi,w){
@@ -2821,6 +2785,25 @@ body>#rgcp{max-width:420px}
       if(m<V.range.lo) V.range.lo=Math.max(21,m-m%12);
       if(m>V.range.hi) V.range.hi=Math.min(108,m-m%12+11);
     }
+    // x do meio de uma altura com fra\u00e7\u00e3o (entre o meio de uma tecla e o da pr\u00f3xima)
+    function xDe(pos,m){ var m0=Math.floor(m), f=m-m0, a=pos[m0], b=pos[m0+1]; if(!a&&!b) return null; if(!b) return a.x+a.w/2; if(!a) return b.x+b.w/2; return (a.x+a.w/2)*(1-f)+(b.x+b.w/2)*f; }
+    // que efeito \u00e9 (o mesmo crit\u00e9rio do Studio): vibrato sobe e desce em volta da nota; slide termina longe dela
+    function efeito(alt,nota){
+      var prev=alt[0]-nota, rev=0, dir=0, mn=prev, mx=prev;
+      for(var i=1;i<alt.length;i++){ var d=alt[i]-nota, dd=d-prev, sg=dd>0.05?1:(dd<-0.05?-1:0); if(sg&&dir&&sg!==dir) rev++; if(sg) dir=sg; if(d<mn) mn=d; if(d>mx) mx=d; prev=d; }
+      if(mx-mn<=2.5&&rev>=2) return 'vibrato';
+      if(prev>0.3) return 'slide \u2191';
+      if(prev<-0.3) return 'slide \u2193';
+      return 'bend';
+    }
+    // o canal est\u00e1 soando? com solo ligado, s\u00f3 os do solo; sem solo, todos menos os calados
+    // (V.solo: Set ou objeto com os canais em solo; V.mask: false = calado)
+    function ouvido(ch){
+      var so=V.solo, n=so?(so.size!=null?so.size:Object.keys(so).length):0;
+      if(n) return so.has?so.has(ch):!!so[ch];
+      return !(V.mask&&V.mask.length>ch&&V.mask[ch]===false);
+    }
+    var BATERIA=/noise|ru\u00eddo|dpcm|dac|drum|bateria|rhythm|ritmo|\b(BD|SD|HH|TOM|CYM|TOP|RIM)\b/i;
     function rr(c,x,y,w,h,r){ r=Math.min(r,w/2,h/2); c.beginPath(); c.moveTo(x+r,y); c.lineTo(x+w-r,y); c.quadraticCurveTo(x+w,y,x+w,y+r); c.lineTo(x+w,y+h-r); c.quadraticCurveTo(x+w,y+h,x+w-r,y+h); c.lineTo(x+r,y+h); c.quadraticCurveTo(x,y+h,x,y+h-r); c.lineTo(x,y+r); c.quadraticCurveTo(x,y,x+r,y); c.closePath(); }
     V.notas=function(c,w,h,k,msgSem){
       var agora=performance.now(), nd=V.nd, info=V.info||{n:0};
@@ -2828,7 +2811,7 @@ body>#rgcp{max-width:420px}
       if(!V.range) V.range={lo:48,hi:83};
       var j,ch,oi,m;
       // as notas que v\u00e3o aparecer alargam o teclado (nunca encolhe durante a m\u00fasica)
-      if(porCanal){ for(j=0;j<nd.nt.length;j++){ m=nd.nt[j]; if(m>=0) cresce(m); } }
+      if(porCanal){ for(j=0;j<nd.nt.length;j++){ m=nd.nt[j]; if(m>=0){ cresce(m); if(nd.pf) cresce(Math.round(nd.pf[j]/32)); } } }
       var kbH=Math.round(Math.max(28*k,Math.min(h*0.17,72*k))), top=h-kbH, T=teclas(V.range.lo,V.range.hi,w), pos=T.pos;
       c.fillStyle='#020702'; c.fillRect(0,0,w,h);
       // guias: uma linha em cada D\u00f3 e uma mais fraca em cada F\u00e1
@@ -2840,26 +2823,53 @@ body>#rgcp{max-width:420px}
         var ordem=(info.order&&info.order.length===info.n)?info.order:null;
         for(oi=0;oi<info.n;oi++){
           ch=ordem?ordem[oi]:oi;
-          if(V.mask&&V.mask.length>ch&&V.mask[ch]===false) continue;
-          var nt=nd.nt, lv=nd.lv, b0=ch*K, a=-1, nota=-1, soma=0, usou=false;
-          for(j=0;j<=K;j++){
-            var n2=j<K?nt[b0+j]:-1, v2=j<K?lv[b0+j]:0;
-            // nota nova: outra nota, sil\u00eancio, ou a mesma nota atacada de novo (volume pula para cima)
-            var nova=n2!==nota||(n2>=0&&j>0&&v2>lv[b0+j-1]*1.8+12);
-            if(nova&&nota>=0&&a>=0){
-              var tA=nd.h0+a-now, tB=nd.h0+j-now, yb=top-tA*px, yt=top-tB*px;
-              if(yt<top&&yb>0&&pos[nota]){
-                var P=pos[nota], vol=soma/((j-a)*255), y1=Math.max(0,yt), y2=Math.min(top,yb)-1;
-                if(y2-y1>=1){
-                  var ativo=tA<=0.5&&tB>0;
-                  c.fillStyle=cor(oi,0.35+0.65*Math.sqrt(vol)); rr(c,P.x+1.5*k,y1,Math.max(2,P.w-3*k),y2-y1,3*k); c.fill();
-                  if(ativo){ c.strokeStyle=cor(oi,2); c.lineWidth=1.5*k; c.stroke(); aceso[nota]=oi; }
-                  usou=true;
-                }
+          if(!ouvido(ch)) continue;          // canal calado (ou fora do solo): as notas dele somem
+          var nt=nd.nt, lv=nd.lv, pf=nd.pf, ns=nd.ns, b0=ch*K, usou=false;
+          // canal de bateria (ru\u00eddo, DPCM, DAC...): o tom do sample cai sozinho, n\u00e3o \u00e9 slide; vira nota simples
+          var bat=BATERIA.test((info.names&&info.names[ch])||'');
+          for(j=0;j<K;){
+            var nota=nt[b0+j]; if(nota<0){ j++; continue; }
+            // a nota vai at\u00e9 a pr\u00f3xima nota nova (ns), sil\u00eancio ou troca de tecla
+            var a=j; j++;
+            while(j<K&&nt[b0+j]===nota&&!(ns&&ns[b0+j])) j++;
+            var tA=nd.h0+a-now, tB=nd.h0+j-now, yb=top-tA*px, yt=top-tB*px;
+            if(!(yt<top&&yb>0&&pos[nota])) continue;
+            var P=pos[nota], soma=0, dv=0, q2, alt=[];
+            for(q2=a;q2<j;q2++){ soma+=lv[b0+q2]; var pq=pf?pf[b0+q2]/32:nota; alt.push(pq); if(Math.abs(pq-nota)>dv) dv=Math.abs(pq-nota); }
+            var vol=soma/((j-a)*255), al=0.35+0.65*Math.sqrt(vol), y1=Math.max(0,yt), y2=Math.min(top,yb)-1;
+            if(y2-y1<1) continue;
+            var ativo=tA<=0.5&&tB>0, bx=P.x+1.5*k, bw=Math.max(2,P.w-3*k);
+            if(dv<0.3||bat){
+              c.fillStyle=cor(oi,al); rr(c,bx,y1,bw,y2-y1,3*k); c.fill();
+              if(ativo){ c.strokeStyle=cor(oi,2); c.lineWidth=1.5*k; c.stroke(); aceso[nota]=oi; }
+            } else {
+              // nota com efeito: a tecla da nota fica de contorno apagado; por cima, a altura de verdade
+              c.fillStyle=cor(oi,al*0.22); rr(c,bx,y1,bw,y2-y1,3*k); c.fill();
+              c.strokeStyle=cor(oi,al*0.6); c.lineWidth=1*k; c.stroke();
+              var fw=Math.max(2,T.ww*0.55), lin=[];
+              c.fillStyle=cor(oi,al);
+              for(q2=0;q2<alt.length;q2++){
+                var ya=top-(nd.h0+a+q2+1-now)*px, yz=top-(nd.h0+a+q2-now)*px;
+                if(yz<=0||ya>=top) continue;
+                ya=Math.max(0,ya); yz=Math.min(top,yz);
+                var xc=xDe(pos,alt[q2]); if(xc==null) continue;
+                c.fillRect(xc-fw/2,ya,fw,yz-ya+0.7); lin.push(xc,(ya+yz)/2);
+              }
+              if(lin.length>2){
+                c.strokeStyle=ativo?'#ffffff':'rgba(240,255,240,.75)'; c.lineWidth=(ativo?1.6:1)*k; c.beginPath(); c.moveTo(lin[0],lin[1]);
+                for(q2=2;q2<lin.length;q2+=2) c.lineTo(lin[q2],lin[q2+1]); c.stroke();
+              }
+              // nome do efeito no come\u00e7o da nota (em cima), se couber
+              if(y2-y1>16*k&&yt>0){
+                var ef=efeito(alt,nota);
+                if(ef){ c.font=Math.round(8*k)+'px monospace'; c.textBaseline='top'; c.fillStyle=cor(oi,2); c.fillText(ef,bx+bw+3*k,yt+2*k); }
+              }
+              if(ativo){
+                var qa=Math.min(alt.length-1,Math.max(0,Math.floor(now-(nd.h0+a))));
+                var ka=Math.round(alt[qa]); if(pos[ka]) aceso[ka]=oi;
               }
             }
-            if(nova){ a=j; nota=n2; soma=0; }
-            if(n2>=0) soma+=v2;
+            usou=true;
           }
           if(usou) legenda.push(oi);
         }
@@ -2915,23 +2925,23 @@ body>#rgcp{max-width:420px}
           c.fillStyle=cor(io,2); c.fillRect(lx-tw-12*k,ly+1*k,7*k,7*k); c.fillStyle='#8fbf8f'; c.fillText(nm,lx-tw,ly); ly+=13*k;
         }
       }
-      if(!porCanal&&msgSem){ c.fillStyle='rgba(90,150,90,.8)'; c.textBaseline='top'; c.textAlign='right'; c.fillText(msgSem,w-6*k,6*k); c.textAlign='left'; }
+      if(!porCanal&&msgSem){ var mw=c.measureText(msgSem).width; c.fillStyle='rgba(2,7,2,.8)'; c.fillRect(4*k,top-17*k,mw+6*k,13*k); c.fillStyle='rgba(110,170,110,.9)'; c.textBaseline='top'; c.fillText(msgSem,7*k,top-15*k); }
     };
     return V;
   }
   var rgV=rgVisMake(), visModo='bars';
   rgV.legY=34;   // a legenda fica abaixo do bot\u00e3o REDUZIR da tela cheia
-  try{ var _vm0=localStorage.getItem('rgVisModo'); if(_vm0==='spectro'||_vm0==='notes') visModo=_vm0; }catch(e){}
+  try{ var _vm0=localStorage.getItem('rgVisModo'); if(_vm0==='notes') visModo=_vm0; }catch(e){}
   // o modo vale no expandido largo (e no espectro em tela cheia); fora dele \u00e9 sempre o de barras
   function visEf(){ return expOpen&&expLargo?visModo:'bars'; }
-  function visPede(){ var ef=visEf(); pb.setNotes(ef==='notes'); pb.setSpec(ef!=='bars'); }
+  function visPede(){ var ef=visEf(); pb.setNotes(ef==='notes'); pb.setSpec(ef==='notes'); }
   pb.on('notedata',function(d){ rgV.notedata(d); });
   pb.on('scopeinfo',function(d){ rgV.reset(d||{n:0}); });
   (function(){
     var bx=g('rvis-modos'); if(!bx) return;
     function pinta(){
       bx.querySelectorAll('button').forEach(function(b){ var m=b.getAttribute('data-m'); b.classList.toggle('on',m===visModo);
-        b.textContent=m==='bars'?rgT('BARRAS','BARS'):(m==='spectro'?rgT('CASCATA','WATERFALL'):rgT('NOTAS','NOTES')); });
+        b.textContent=m==='bars'?rgT('BARRAS','BARS'):rgT('NOTAS','NOTES'); });
     }
     pinta(); rgI18n.on(pinta);
     bx.addEventListener('click',function(e){
@@ -2979,10 +2989,9 @@ body>#rgcp{max-width:420px}
       if((novo||r2)&&!scCheia){
         if(visData.osc&&oe&&oe.width>0) drawOsc(oe.getContext('2d'),visData.osc,oe.width,oe.height);
         if(visData.fft&&fe&&fe.width>0&&ef==='bars') drawFFT(fe.getContext('2d'),visData.fft,fe.width,fe.height);
-        else if(ef==='spectro'&&fe&&fe.width>0) rgV.cascata(fe.getContext('2d'),fe.width,fe.height,esc);
       }
       // notas: redesenha a cada quadro da tela (as notas descem lisas entre um pacote e outro do player)
-      if(ef==='notes'&&!scCheia&&fe&&fe.width>0){ rgV.mask=voiceMask; rgV.notas(fe.getContext('2d'),fe.width,fe.height,esc,rgT('notas do som misturado (este formato ainda n\u00e3o separa os canais)','notes from the mixed sound (this format does not split channels yet)')); }
+      if(ef==='notes'&&!scCheia&&fe&&fe.width>0){ rgV.mask=voiceMask; rgV.solo=soloSet; rgV.notas(fe.getContext('2d'),fe.width,fe.height,esc,rgT('notas do som misturado (este formato ainda n\u00e3o separa os canais)','notes from the mixed sound (this format does not split channels yet)')); }
       var md=g('rvis-modos'); if(md&&fe&&expLargo){ var tp=(fe.offsetTop+6)+'px'; if(md.style.top!==tp) md.style.top=tp; }
       if(expLargo&&!scMin) drawScopes(esc);
     }
