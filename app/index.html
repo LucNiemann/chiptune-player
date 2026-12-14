@@ -292,6 +292,8 @@ body>#rgcp{max-width:420px}
 /* espectro em tela cheia (o oscilosc&#243;pio de cima fica do mesmo tamanho) */
 #rexp.visfull .rexp-vis{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:100001;display:flex;flex-direction:column}
 #rexp.visfull .rexp-vis .rexp-vis-fft{flex:1 1 0;height:0}
+/* em tela cheia s&#243; o espectro: o oscilosc&#243;pio de cima &#233; enfeite da janela expandida */
+#rexp.visfull .rexp-vis .rexp-vis-osc,#rexp.visfull .rexp-vis .rexp-vis-div{display:none}
 #rexp.wide .rexp-mid .rexp-seek{padding-top:12px}
 /* oscilosc&#243;pios minimizados: s&#243; uma faixa estreita com o bot&#227;o de voltar */
 .rsc-min{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer;flex:none}
@@ -1739,7 +1741,7 @@ body>#rgcp{max-width:420px}
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
   var pb=RGPlayback({
-    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:18,
+    playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:19,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
     stripExt:stripExt, gameOf:function(it){ return folderOf(it.path); }
   });
@@ -2756,7 +2758,7 @@ body>#rgcp{max-width:420px}
   // (o player mede a nota de cada canal ~1 s adiante: notedata). Formato que n\u00e3o separa os canais: as teclas
   // acendem pelo som misturado e o rastro sobe a partir do teclado.
   function rgVisMake(){
-    var V={nd:null,ndT:0,info:{n:0},mask:null,kh:[],range:null,spec:null,specNovo:false,off:null,oc:null,kb:null,kbId:'',FUT:1.15};
+    var V={legY:6,nd:null,ndT:0,info:{n:0},mask:null,kh:[],range:null,spec:null,specNovo:false,off:null,oc:null,kb:null,kbId:'',FUT:1.15};
     var LUT=null;
     function lut(){
       if(LUT) return LUT; LUT=[];
@@ -2906,7 +2908,7 @@ body>#rgcp{max-width:420px}
       // legenda: os canais que aparecem agora, com a cor de cada um
       c.font=Math.round(9*k)+'px monospace'; c.textBaseline='top';
       if(porCanal&&legenda.length){
-        var lx=w-6*k, ly=6*k;
+        var lx=w-6*k, ly=V.legY*k;
         for(var li=0;li<legenda.length&&li<16;li++){
           var io=legenda[li], chi=(info.order&&info.order.length===info.n)?info.order[io]:io, nm=(info.names&&info.names[chi])||('Ch '+(chi+1));
           var tw=c.measureText(nm).width; c.fillStyle='rgba(2,7,2,.75)'; c.fillRect(lx-tw-16*k,ly-2*k,tw+18*k,13*k);
@@ -2918,6 +2920,7 @@ body>#rgcp{max-width:420px}
     return V;
   }
   var rgV=rgVisMake(), visModo='bars';
+  rgV.legY=34;   // a legenda fica abaixo do bot\u00e3o REDUZIR da tela cheia
   try{ var _vm0=localStorage.getItem('rgVisModo'); if(_vm0==='spectro'||_vm0==='notes') visModo=_vm0; }catch(e){}
   // o modo vale no expandido largo (e no espectro em tela cheia); fora dele \u00e9 sempre o de barras
   function visEf(){ return expOpen&&expLargo?visModo:'bars'; }
@@ -2971,7 +2974,7 @@ body>#rgcp{max-width:420px}
         if(visData.fft&&fm&&fm.width>0) drawFFT(fm.getContext('2d'),visData.fft,fm.width,fm.height);
       }
     } else {
-      var r2=false; if(oe&&oe.offsetWidth>0){ r2=ajustaCanvas(oe,esc); if(fe) r2=ajustaCanvas(fe,esc)||r2; }
+      var r2=false; if(oe&&oe.offsetWidth>0) r2=ajustaCanvas(oe,esc); if(fe&&fe.offsetWidth>0) r2=ajustaCanvas(fe,esc)||r2;   // (em tela cheia o de cima some)
       var ef=visEf();
       if((novo||r2)&&!scCheia){
         if(visData.osc&&oe&&oe.width>0) drawOsc(oe.getContext('2d'),visData.osc,oe.width,oe.height);
