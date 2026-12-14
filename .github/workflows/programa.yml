@@ -60,7 +60,7 @@ jobs:
           prerelease: false
           includeUpdaterJson: true
           # sem a chave de assinatura (segredo ainda não cadastrado): compila sem os arquivos de atualização
-          args: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY == '' && '--config programa/sem-atualizacao.json' || '' }}
+          args: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY == '' && '--config sem-atualizacao.json' || '' }}
 
   android:
     runs-on: ubuntu-22.04
