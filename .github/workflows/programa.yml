@@ -107,7 +107,7 @@ jobs:
           EOF
       - name: Compilar o APK
         working-directory: programa
-        run: npx tauri android build --apk
+        run: npx tauri android build --apk --target aarch64 --target armv7   # celulares de 64 e de 32 bits
       - name: Juntar o APK
         run: |
           mkdir -p saida
