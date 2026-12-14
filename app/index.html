@@ -265,6 +265,10 @@ body>#rgcp{max-width:420px}
 .rexp-left .rexp-lw{min-height:0}
 .rexp-mid{flex:1 1 0;min-width:430px;max-width:620px;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:var(--dim) transparent}
 .rexp-mid .rexp-ctl{flex-wrap:wrap;justify-content:center}
+/* divis&#243;rias arrast&#225;veis entre as colunas */
+.rexp-div{flex:none;width:7px;margin:0 -3px;position:relative;z-index:3;cursor:col-resize;touch-action:none}
+.rexp-div::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:1px;background:transparent;transition:background .15s}
+.rexp-div:hover::after,.rexp-div.on::after{background:var(--g);box-shadow:0 0 6px var(--g)}
 .rexp-mid .rexp-ctl-vol{flex:none}
 #rexp.wide .rexp-sc{display:flex;flex:1.35 1 0;min-width:0;flex-direction:column;border-left:1px solid #152515;background:#020602}
 .rsc-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #152515;flex:none}
@@ -1766,7 +1770,7 @@ body>#rgcp{max-width:420px}
   var expTC=g('rexp-tc'), expTD=g('rexp-td'), expFill=g('rexp-fill'), expThumb=g('rexp-thumb'), expBar=g('rexp-bar');
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
-  var RG_PLAYER_VERSAO=26;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
+  var RG_PLAYER_VERSAO=27;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
   var pb=RGPlayback({
     playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:RG_PLAYER_VERSAO,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
@@ -3123,7 +3127,7 @@ body>#rgcp{max-width:420px}
       if(!T.el){
         var st=document.createElement('style'); st.textContent=css; document.head.appendChild(st);
         T.el=document.createElement('div'); T.el.className='rgtg';
-        T.el.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; e.stopPropagation(); var a=b.getAttribute('data-a'); if(a==='x') T.fecha(); else if(a==='baixa') baixa(); else if(a==='dur') baixaDur(); });
+        T.el.addEventListener('click',function(e){ var b=e.target.closest('button'); if(!b) return; e.stopPropagation(); var a=b.getAttribute('data-a'); if(a==='x') T.fecha(); else if(a==='baixa') baixa(); else if(a==='dur') baixaDur(); else if(a==='audio'){ T.fecha(); cfg.audio(); } });
         document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&T.el&&T.el.parentNode){ e.stopPropagation(); T.fecha(); } },true);
         document.addEventListener('pointerdown',function(e){ if(T.el&&T.el.parentNode&&!T.el.contains(e.target)&&!(e.target.closest&&e.target.closest('.rtg-btn,#ct-tags'))) T.fecha(); },true);
       }
@@ -3132,6 +3136,8 @@ body>#rgcp{max-width:420px}
       T.el.innerHTML='<div class="rgtg-top"><span class="rgtg-tt">'+esc(nomeAtual)+'</span><button data-a="x">&#10005;</button></div><div class="rgtg-msg">'+esc(L('Lendo o arquivo...','Reading the file...'))+'</div>';
       (typeof url==='string'?fetch(url).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.arrayBuffer(); }):Promise.resolve(url)).then(function(a){ bufAtual=a; return T.ler(a,nomeAtual); }).then(function(lt){
         leitor=lt; var h='<div class="rgtg-top"><span class="rgtg-tt">'+esc(nomeAtual)+'</span><span class="rgtg-fmt">'+esc(lt.fmt)+'</span><button data-a="x">&#10005;</button></div>';
+        // download em audio (MP3, M4A, OGG, Opus, FLAC, WAV, AIFF): o conversor, com a faixa como esta tocando
+        if(cfg.audio) h+='<div class="rgtg-pe" style="justify-content:flex-start;margin:0 0 6px"><button class="ok" data-a="audio">'+esc(L('\u266b BAIXAR EM \u00c1UDIO (MP3, M4A, FLAC, WAV...)','\u266b DOWNLOAD AS AUDIO (MP3, M4A, FLAC, WAV...)'))+'</button></div><label>'+esc(L('O arquivo original (com as tags)','The original file (with its tags)'))+'</label>';
         if(!lt.campos.length) h+='<div class="rgtg-msg">'+esc(L('Este formato n\u00e3o guarda informa\u00e7\u00f5es (tags) dentro do arquivo.','This format does not store information (tags) inside the file.'))+'</div>';
         lt.campos.forEach(function(c,i){
           h+='<label>'+esc(c.label)+(c.max?' <span style="opacity:.6">('+L('at\u00e9 ','up to ')+c.max+')</span>':'')+'</label>';
@@ -3192,7 +3198,7 @@ body>#rgcp{max-width:420px}
     }
     return T;
   }
-  var rgTags=rgTagsMake({loops:PLAYER+'loops.json',subs:PLAYER+'subfaixas.json'});
+  var rgTags=rgTagsMake({loops:PLAYER+'loops.json',subs:PLAYER+'subfaixas.json',audio:function(){ rgConv.abre(); }});
   var rgConv=rgConvMake(PLAYER,function(){
     var p=pb.faixa(); if(!p) return null;
     // canais: com solo, s\u00f3 os do solo; sem solo, todos menos os calados
@@ -3223,8 +3229,8 @@ body>#rgcp{max-width:420px}
       var w=document.createElement('button'); w.type='button'; w.className='req-btn rwav-btn'; w.innerHTML='&#193;UDIO';
       w.title=rgT('Converter esta faixa em MP3, M4A, OGG, Opus, FLAC, WAV ou AIFF (como est\u00e1 tocando: canais, loops, volume e EQ)','Convert this track to MP3, M4A, OGG, Opus, FLAC, WAV or AIFF (as it plays: channels, loops, volume and EQ)');
       eq.parentNode.insertBefore(w,eq.nextSibling); w.addEventListener('click',function(e){ e.stopPropagation(); rgConv.abre(); });
-      var t=document.createElement('button'); t.type='button'; t.className='req-btn rtg-btn'; t.textContent='TAGS';
-      t.title=rgT('Informa\u00e7\u00f5es do arquivo (tags): ver, editar e baixar','File information (tags): view, edit and download');
+      var t=document.createElement('button'); t.type='button'; t.className='req-btn rtg-btn'; t.textContent='DOWNLOAD';
+      t.title=rgT('Download: o arquivo (com as tags, que d\u00e1 para editar), as dura\u00e7\u00f5es pelo loop e o \u00e1udio (MP3, M4A, FLAC...)','Download: the file (with editable tags), the loop lengths and the audio (MP3, M4A, FLAC...)');
       eq.parentNode.insertBefore(t,eq.nextSibling);
       t.addEventListener('click',function(e){ e.stopPropagation(); var f=pb.fonte(); if(!f) return; if(rgTags.el&&rgTags.el.parentNode){ rgTags.fecha(); return; } rgTags.abre(f.url||f.buf,f.nome,f.rel); }); });
     function pinta(){ bs.forEach(function(b){ b.classList.toggle('on',!!rgEq.st.on); b.title=rgT('Equalizador','Equalizer')+(rgEq.st.on?rgT(' (ligado)',' (on)'):''); }); }
@@ -3339,6 +3345,38 @@ body>#rgcp{max-width:420px}
   expEl.classList.toggle('scmin',scMin);
   if(g('rsc-min')) g('rsc-min').addEventListener('click',function(){ scMinimiza(true); });
   if(g('rsc-volta')) g('rsc-volta').addEventListener('click',function(){ scMinimiza(false); });
+  // \u2500\u2500 colunas da janela larga: as divis\u00f3rias entre lista, player e oscilosc\u00f3pios arrastam para os lados
+  // (a largura fica guardada; dois cliques na divis\u00f3ria voltam ao tamanho de f\u00e1brica)
+  var colW={e:0,m:0}; try{ var _cw=JSON.parse(localStorage.getItem('rgColunas')||'{}'); colW.e=+_cw.e||0; colW.m=+_cw.m||0; }catch(e){}
+  function colunasAplica(){
+    if(!expCols) return;
+    var L=expCols.querySelector('.rexp-left'), Mi=expCols.querySelector('.rexp-mid');
+    L.style.width=colW.e?colW.e+'px':''; 
+    if(colW.m){ Mi.style.flex='0 0 '+colW.m+'px'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; } else { Mi.style.flex=''; Mi.style.maxWidth=''; Mi.style.minWidth=''; }
+    _visW=0; _lwH=0;
+  }
+  function colunasArrasto(){
+    expCols.querySelectorAll('.rexp-div').forEach(function(h){
+      h.title=rgT('Arraste para os lados (dois cliques: tamanho original)','Drag sideways (double click: original size)');
+      h.addEventListener('pointerdown',function(e){
+        e.preventDefault(); try{ h.setPointerCapture(e.pointerId); }catch(x){}
+        var lado=h.getAttribute('data-h'), x0=e.clientX, L=expCols.querySelector('.rexp-left'), Mi=expCols.querySelector('.rexp-mid');
+        var w0=lado==='e'?L.offsetWidth:Mi.offsetWidth, tot=expCols.offsetWidth;
+        h.classList.add('on'); document.body.style.cursor='col-resize';
+        function mv(ev){
+          var w=w0+(ev.clientX-x0);
+          if(lado==='e') colW.e=Math.round(Math.max(200,Math.min(tot*0.45,w)));
+          else colW.m=Math.round(Math.max(300,Math.min(tot-L.offsetWidth-140,w)));
+          colunasAplica();
+        }
+        function up(){ h.removeEventListener('pointermove',mv); h.removeEventListener('pointerup',up); h.removeEventListener('pointercancel',up); h.classList.remove('on'); document.body.style.cursor='';
+          try{ localStorage.setItem('rgColunas',JSON.stringify(colW)); }catch(x){} }
+        h.addEventListener('pointermove',mv); h.addEventListener('pointerup',up); h.addEventListener('pointercancel',up);
+      });
+      h.addEventListener('dblclick',function(){ if(h.getAttribute('data-h')==='e') colW.e=0; else colW.m=0; colunasAplica(); try{ localStorage.setItem('rgColunas',JSON.stringify(colW)); }catch(x){} });
+    });
+    colunasAplica();
+  }
   function expWide(vw){
     var quer=expOpen&&vw>=EXP_LARGO_MIN;
     if(quer===expLargo) return;
@@ -3348,9 +3386,10 @@ body>#rgcp{max-width:420px}
     if(quer){
       if(!expCols){
         expCols=document.createElement('div'); expCols.className='rexp-cols';
-        expCols.innerHTML='<div class="rexp-left"></div><div class="rexp-mid"></div>';
+        expCols.innerHTML='<div class="rexp-left"></div><div class="rexp-div" data-h="e"></div><div class="rexp-mid"></div><div class="rexp-div" data-h="d"></div>';
+        colunasArrasto();
       }
-      var L=expCols.children[0], Mi=expCols.children[1];
+      var L=expCols.querySelector('.rexp-left'), Mi=expCols.querySelector('.rexp-mid');
       var busca=q('.rexp-ctl-search'); if(busca) L.appendChild(busca);
       ['#rexp-tabs','.rexp-crumb','.rexp-lw'].forEach(function(sel){ var e=q(sel); if(e) L.appendChild(e); });
       ['.rexp-stage','.rexp-vis','.rexp-seek','.rexp-loops','.rexp-ctl','.rexp-ch'].forEach(function(sel){ var e=q(sel); if(e) Mi.appendChild(e); });
