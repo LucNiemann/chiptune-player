@@ -256,10 +256,22 @@
 .rvis-tam:hover{border-color:var(--g2);color:var(--g)}
 .rvis-tam svg{width:10px;height:10px}
 #rexp.wide .rvis-tam{display:inline-flex}
-#rexp.wide .rexp-mid .rexp-vis.grande{flex:1 1 auto;min-height:220px}
-#rexp.wide .rexp-mid .rexp-vis.grande .rexp-vis-osc{height:120px;flex:none}
-#rexp.wide .rexp-mid .rexp-vis.grande .rexp-vis-fft{flex:1 1 0;height:0;min-height:90px}
+#rexp.wide .rexp-mid .rexp-vis{flex:1 1 auto;min-height:220px}
+#rexp.wide .rexp-mid .rexp-vis .rexp-vis-osc{flex:none}
+#rexp.wide .rexp-mid .rexp-vis .rexp-vis-fft{flex:1 1 0;height:0;min-height:90px}
+/* espectro em tela cheia (o oscilosc&#243;pio de cima fica do mesmo tamanho) */
+#rexp.visfull .rexp-vis{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:100001;display:flex;flex-direction:column}
+#rexp.visfull .rexp-vis .rexp-vis-fft{flex:1 1 0;height:0}
 #rexp.wide .rexp-mid .rexp-seek{padding-top:12px}
+/* oscilosc&#243;pios minimizados: s&#243; uma faixa estreita com o bot&#227;o de voltar */
+.rsc-min{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer;flex:none}
+.rsc-min:hover{border-color:var(--g2);color:var(--g)}
+.rsc-volta{display:none;flex:1;align-items:center;justify-content:flex-start;padding-top:14px;background:transparent;border:0;color:#2a6a2a;cursor:pointer;font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:2px;writing-mode:vertical-rl}
+.rsc-volta:hover{color:var(--g);background:rgba(57,255,20,.04)}
+#rexp.wide.scmin .rexp-sc{flex:0 0 34px}
+#rexp.wide.scmin .rexp-sc .rsc-head,#rexp.wide.scmin .rexp-sc .rsc-box{display:none}
+#rexp.wide.scmin .rexp-sc .rsc-volta{display:flex}
+#rexp.wide.scmin .rexp-mid{max-width:none}
 .rsc-full{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer;display:inline-flex;align-items:center;gap:5px;flex:none}
 .rsc-full:hover{border-color:var(--g2);color:var(--g)}
 .rsc-full svg{width:11px;height:11px}
@@ -444,8 +456,10 @@
         <span class="rsc-t" id="rsc-t" data-en="OSCILLOSCOPES">OSCILOSC&#211;PIOS</span>
         <div class="rsc-modes" id="rsc-modes"><button data-m="ch" class="on" data-en="PER CHANNEL">POR CANAL</button><button data-m="mix" data-en="MIXED">MISTURADO</button></div>
         <button class="rsc-full" id="rsc-full"></button>
+        <button class="rsc-min" id="rsc-min" title="Minimizar os oscilosc&#243;pios" data-en="&#8212; MINIMIZE">&#8212; MINIMIZAR</button>
       </div>
       <div class="rsc-box" id="rsc-box"><canvas id="rsc-cv"></canvas><div class="rsc-msg" id="rsc-msg"></div></div>
+      <button class="rsc-volta" id="rsc-volta" title="Mostrar os oscilosc&#243;pios" data-en="OSCILLOSCOPES &#9656;">OSCILOSC&#211;PIOS &#9656;</button>
     </div>
   </div>
 </div>
@@ -2576,16 +2590,38 @@
   // As partes da janela s\u00e3o as mesmas da coluna \u00fanica: aqui elas s\u00f3 mudam de lugar (e voltam ao fechar ou
   // quando a tela fica estreita), ent\u00e3o todos os bot\u00f5es continuam funcionando igual.
   var expLargo=false, EXP_LARGO_MIN=1100, expCols=null, expOrdem=null;
-  // espectro grande no expandido largo (preenche a coluna do meio); a escolha fica guardada
-  (function(){
-    var vis=g('rexp-vis'), b=g('rexp-vis-tam'); if(!vis||!b) return;
-    var grande=true; try{ grande=localStorage.getItem('rgVisGrande')!=='0'; }catch(e){}
+  // espectro: no expandido largo ele preenche a coluna do meio; o bot\u00e3o p\u00f5e o espectro em tela cheia (Esc ou REDUZIR voltam)
+  var visCheia=false;
+  function visTelaCheia(on){
+    on=!!on; if(on===visCheia) return; visCheia=on;
+    var b=g('rexp-vis-tam'); expEl.classList.toggle('visfull',on); _visW=0;
     var UP='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="10,1 15,1 15,6"/><polyline points="6,15 1,15 1,10"/><line x1="15" y1="1" x2="9" y2="7"/><line x1="1" y1="15" x2="7" y2="9"/></svg>';
     var DN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,7 15,7 15,1"/><polyline points="7,9 1,9 1,15"/><line x1="9" y1="7" x2="15" y2="1"/><line x1="7" y1="9" x2="1" y2="15"/></svg>';
-    function pinta(){ vis.classList.toggle('grande',grande); b.innerHTML=grande?DN+rgT('REDUZIR','REDUCE'):UP+rgT('AUMENTAR','ENLARGE'); b.title=grande?rgT('Espectro menor','Smaller spectrum'):rgT('Espectro grande, preenchendo a coluna','Big spectrum, filling the column'); _visW=0; }
-    b.addEventListener('click',function(e){ e.stopPropagation(); grande=!grande; try{ localStorage.setItem('rgVisGrande',grande?'1':'0'); }catch(x){} pinta(); });
-    pinta();
+    if(b){ b.innerHTML=on?DN+rgT('REDUZIR','REDUCE'):UP+rgT('TELA CHEIA','FULL SCREEN'); b.title=on?rgT('Voltar ao player (Esc)','Back to the player (Esc)'):rgT('Espectro em tela cheia','Spectrum in full screen'); }
+    try{
+      if(on){ var v=g('rexp-vis'); if(v&&v.requestFullscreen&&!document.fullscreenElement) v.requestFullscreen().catch(function(){}); }
+      else if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(function(){});
+    }catch(e){}
+  }
+  (function(){
+    var b=g('rexp-vis-tam'); if(!b) return;
+    visCheia=true; visTelaCheia(false);      // desenha o bot\u00e3o no estado normal
+    b.addEventListener('click',function(e){ e.stopPropagation(); visTelaCheia(!visCheia); });
+    document.addEventListener('fullscreenchange',function(){ if(!document.fullscreenElement&&visCheia) visTelaCheia(false); });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&visCheia){ e.preventDefault(); visTelaCheia(false); } });
   })();
+  // oscilosc\u00f3pios minimizados: a coluna do meio ganha o espa\u00e7o e o player para de separar os canais
+  var scMin=false; try{ scMin=localStorage.getItem('rgScopeMin')==='1'; }catch(e){}
+  function scPede(){ pb.setScopes(expLargo&&scMode==='ch'&&!scMin); }
+  function scMinimiza(on){
+    scMin=!!on; expEl.classList.toggle('scmin',scMin);
+    try{ localStorage.setItem('rgScopeMin',scMin?'1':'0'); }catch(e){}
+    if(scMin&&scCheia) scTelaCheia(false);
+    _visW=0; _lwH=0; scPede();
+  }
+  expEl.classList.toggle('scmin',scMin);
+  if(g('rsc-min')) g('rsc-min').addEventListener('click',function(){ scMinimiza(true); });
+  if(g('rsc-volta')) g('rsc-volta').addEventListener('click',function(){ scMinimiza(false); });
   function expWide(vw){
     var quer=expOpen&&vw>=EXP_LARGO_MIN;
     if(quer===expLargo) return;
@@ -2606,6 +2642,7 @@
       expEl.classList.add('wide');
     } else {
       if(scCheia) scTelaCheia(false);
+      if(visCheia) visTelaCheia(false);
       expEl.classList.remove('wide');
       // tudo volta para a ordem original da coluna \u00fanica
       var ctl=pn.querySelector('.rexp-ctl'), busca2=pn.querySelector('.rexp-ctl-search');
@@ -2615,7 +2652,7 @@
       if(expCols&&expCols.parentNode) expCols.parentNode.removeChild(expCols);
     }
     _lwH=0; _visW=0;
-    pb.setScopes(expLargo&&scMode==='ch');
+    scPede();
   }
   g('rexpbtn').addEventListener('click',function(){
     expOpen=true; expEl.classList.add('open'); document.body.style.overflow='hidden';
@@ -2624,7 +2661,7 @@
     syncExp(); _visW=0; _lwH=0; expPanel.scrollTop=0; fitExpList(); expPanel.scrollTop=0;
     setTimeout(function(){ fitExpList(); var on=g('rexp-list').querySelector('li.on'); if(on) rgShowInList(on); },120);
   });
-  function closeExp(){ if(scCheia) scTelaCheia(false); expOpen=false; expWide(0); expEl.classList.remove('open'); document.body.style.overflow=''; }
+  function closeExp(){ if(visCheia) visTelaCheia(false); if(scCheia) scTelaCheia(false); expOpen=false; expWide(0); expEl.classList.remove('open'); document.body.style.overflow=''; }
   g('rexp-close').addEventListener('click',closeExp);
   expEl.addEventListener('click',function(e){ if(e.target===expEl) closeExp(); });
   expPP.addEventListener('click',function(){ pb.toggle(); });
@@ -2713,7 +2750,7 @@
         if(visData.osc&&oe&&oe.width>0) drawOsc(oe.getContext('2d'),visData.osc,oe.width,oe.height);
         if(visData.fft&&fe&&fe.width>0) drawFFT(fe.getContext('2d'),visData.fft,fe.width,fe.height);
       }
-      if(expLargo) drawScopes(esc);
+      if(expLargo&&!scMin) drawScopes(esc);
     }
     if(visData.osc||visData.fft) medirVis(ts);
   }
@@ -2733,7 +2770,7 @@
       var b=e.target.closest('button'); if(!b) return;
       scMode=b.getAttribute('data-m'); pinta();
       try{ localStorage.setItem('rgScopeModo',scMode); }catch(x){}
-      pb.setScopes(expLargo&&scMode==='ch');
+      scPede();
     });
   })();
   pb.on('scopeinfo',function(d){ scInfo=d||{n:0}; scData=null; scPico=[]; scAtivos=null; scVivo=[]; });
