@@ -24,13 +24,15 @@ b = os.path.join(g, 'app/build.gradle.kts')
 s = open(b).read()
 s = re.sub(r'minSdk\s*=\s*\d+', 'minSdk = 26', s)
 if 'keystore.properties' not in s:
+    for imp in ('import java.util.Properties', 'import java.io.FileInputStream'):
+        if imp not in s: s = imp + '\n' + s
     s = s.replace('android {', '''android {
     signingConfigs {
         create("release") {
-            val kp = java.util.Properties()
+            val kp = Properties()
             val kf = rootProject.file("keystore.properties")
             if (kf.exists()) {
-                kp.load(java.io.FileInputStream(kf))
+                kp.load(FileInputStream(kf))
                 storeFile = file(kp["storeFile"] as String)
                 storePassword = kp["storePassword"] as String
                 keyAlias = kp["keyAlias"] as String
