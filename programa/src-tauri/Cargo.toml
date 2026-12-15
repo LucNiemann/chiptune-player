@@ -24,7 +24,7 @@ tauri-build = { version = "2", features = [] }
 cmake = "0.1"
 
 [dependencies]
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 cpal = "0.15"
@@ -37,6 +37,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
+discord-rich-presence = "1.1"
 
 [profile.release]
 opt-level = 3

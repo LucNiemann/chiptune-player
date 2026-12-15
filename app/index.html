@@ -170,6 +170,10 @@ body>#rgcp{max-width:420px}
 .rexp-ctl-vol{display:flex;align-items:center;gap:5px;flex:1;min-width:0;justify-content:flex-end}
 .rexp-ctl-vol .rvol-segs{height:18px;flex:none;width:90px}
 .rexp-ctl-vol .rvol-pct{font-size:9px;color:#2a5a2a;min-width:28px;text-align:right;flex-shrink:0}
+/* coluna &#250;nica: o volume e os bot&#245;es EQ/DOWNLOAD/&#193;UDIO descem para a linha de baixo quando n&#227;o cabem ao lado do play */
+#rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;row-gap:8px}
+#rexp:not(.wide) .rexp-ctl-search{min-width:150px}
+#rexp:not(.wide) .rexp-ctl-vol{flex:1 0 auto;min-width:max-content;justify-content:center}
 /* tela estreita (celular, janela pequena): os controles em tr&#234;s linhas, sem se atropelar */
 @media (max-width:640px){
 #rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;justify-content:center;row-gap:8px;padding:8px 10px}
@@ -276,10 +280,10 @@ body>#rgcp{max-width:420px}
 .rexp-div{flex:none;width:7px;margin:0 -3px;position:relative;z-index:3;cursor:col-resize;touch-action:none}
 .rexp-div::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:1px;background:transparent;transition:background .15s}
 .rexp-div:hover::after,.rexp-div.on::after{background:var(--g);box-shadow:0 0 6px var(--g)}
-.rexp-mid .rexp-ctl-vol{flex:none}
+.rexp-mid .rexp-ctl-vol{flex:0 1 auto;max-width:100%;flex-wrap:wrap;justify-content:center;row-gap:6px}
 #rexp.wide .rexp-sc{display:flex;flex:1.35 1 0;min-width:0;flex-direction:column;border-left:1px solid #152515;background:#020602}
-.rsc-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #152515;flex:none}
-.rsc-t{font-size:10px;letter-spacing:2px;color:#2a6a2a;text-transform:uppercase;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsc-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 14px;border-bottom:1px solid #152515;flex:none}
+.rsc-t{font-size:10px;letter-spacing:2px;color:#2a6a2a;text-transform:uppercase;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rsc-modes{display:flex;gap:4px;flex:none}
 .rsc-modes button{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer}
 .rsc-modes button:hover{border-color:var(--g2);color:var(--tx)}
@@ -335,7 +339,7 @@ body>#rgcp{max-width:420px}
 /* oscilosc&#243;pios em tela cheia: o painel cobre a tela inteira */
 #rexp.scfull .rexp-sc{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:100001;border-left:0}
 .rsc-box canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
-.rsc-msg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:10px;letter-spacing:1px;color:#2a5a2a;pointer-events:none;padding:0 14px}
+.rsc-msg{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:10px;letter-spacing:1px;color:#2a5a2a;pointer-events:none;padding:0 14px}
 </style>
 
 <div id="rgcp">
@@ -708,6 +712,8 @@ body>#rgcp{max-width:420px}
     PB.setSpec=function(on){ on=!!on; if(on===specOn) return; specOn=on; if(ready) post({type:'spec',on:on}); };
     var eqMsg=null;   // equalizador: o \u00faltimo ajuste vai de novo quando o player recarrega
     PB.setEq=function(m){ eqMsg=m; if(ready) post(m); };
+    var tempoMsg=null;   // velocidade e tom: o \u00faltimo ajuste vai de novo quando o player recarrega
+    PB.setTempo=function(m){ tempoMsg=m; if(ready) post(m); };
     // o arquivo que est\u00e1 tocando: {url, nome} (ou {buf, nome} se for do aparelho)
     PB.fonte=function(){ var it=cur(); if(!it) return null; var nome=String(it.name||it.path).split('/').pop();
       if(isLocal(it.path)){ var fs=window.rgLocalFiles?window.rgLocalFiles.filesFor(it.path):[]; return fs.length?{buf:fs[0].buf,nome:fs[0].name||nome}:null; }
@@ -744,6 +750,7 @@ body>#rgcp{max-width:420px}
           if(notesOn) post({type:'notes',on:true});
           if(specOn) post({type:'spec',on:true});
           if(eqMsg) post(eqMsg);
+          if(tempoMsg) post(tempoMsg);
           q.forEach(post);
           break;
         case 'loaded': onLoaded(d); break;
@@ -1098,31 +1105,87 @@ body>#rgcp{max-width:420px}
     S.setItems=function(id,items){ var p=raw(id); if(!p) return; p.items=items.map(slim); save(); };
     S.rename=function(id,name){ var p=raw(id); if(!p||!name) return; p.name=String(name).slice(0,80); save(); };
     S.del=function(id){ data=data.filter(function(p){ return p.id!==id; }); save(); };
-    // Salvar no aparelho (baixa um arquivo .json)
+    // Salvar no aparelho: arquivo .m3u (lista comum: abre tambem no VLC, foobar2000, Winamp...). Cada faixa leva
+    // ainda uma linha #RG-FAIXA com o que o player precisa (subfaixa, nome, dura\u00e7\u00e3o); os outros programas ignoram
+    var RAWB='https://raw.githubusercontent.com/LucNiemann/registro-gamer/main/';
+    function urlDe(p){ p=String(p||''); if(/^https?:\/\//.test(p)) return p; if(p.indexOf('local:')===0) return p.replace(/^local:\/?/,''); return RAWB+p.split('/').map(encodeURIComponent).join('/'); }
+    function deUrl(u){ if(u.indexOf(RAWB)!==0) return u; try{ return u.slice(RAWB.length).split('/').map(decodeURIComponent).join('/'); }catch(e){ return u.slice(RAWB.length); } }
+    function umaLinha(s){ return String(s==null?'':s).replace(/[\r\n]+/g,' '); }
+    S.toM3u=function(nome,faixas){
+      var L=['#EXTM3U','#PLAYLIST:'+umaLinha(nome)];
+      faixas.forEach(function(o){
+        var http=/^https?:/.test(String(o.p)), pp=String(o.p||'').split('#')[0].split('/'), jogo=pp.length>(http?4:1)?pp[pp.length-2]:'';
+        if(http) try{ jogo=decodeURIComponent(jogo); }catch(e){}
+        var t=o.l||o.n||pp[pp.length-1]||'';
+        L.push('#EXTINF:'+(o.d?Math.round(o.d/1000):-1)+','+umaLinha((jogo&&jogo.indexOf('local:')<0?jogo+' - ':'')+t));
+        L.push('#RG-FAIXA:'+JSON.stringify(o));
+        L.push(urlDe(o.p));
+      });
+      return L.join('\r\n')+'\r\n';
+    };
+    // l\u00ea um .m3u: o nosso (com #RG-FAIXA) ou de outro programa (s\u00f3 entram os links da internet; o formato
+    // "arquivo::NSF,3,..." do NEZplug e do Game Music Emu escolhe a subfaixa)
+    S.fromM3u=function(txt){
+      var out=[], nome='', inf=null, rg=null;
+      String(txt).replace(/^\ufeff/,'').split(/\r?\n/).forEach(function(l){
+        l=l.trim(); if(!l) return;
+        var m;
+        if((m=/^#PLAYLIST:(.*)$/i.exec(l))){ nome=m[1].trim(); return; }
+        if((m=/^#EXTINF:\s*(-?[\d.]+)[^,]*,(.*)$/i.exec(l))){ var sg=parseFloat(m[1]); inf={d:sg>0?Math.round(sg*1000):0,t:m[2].trim()}; return; }
+        if((m=/^#RG-FAIXA:(.*)$/i.exec(l))){ try{ rg=JSON.parse(m[1]); }catch(e){ rg=null; } return; }
+        if(l.charAt(0)==='#') return;
+        var o=null;
+        if(rg&&rg.p) o=rg;
+        else {
+          var sub=null, gm=/^(.*?)::([A-Za-z0-9]+),([$#]?[0-9A-Fa-f]+)/.exec(l);
+          if(gm){ l=gm[1]; var k=/^[$#]/.test(gm[3])?parseInt(gm[3].slice(1),16):parseInt(gm[3],10); sub=gm[2].toUpperCase()==='KSS'?k:Math.max(0,k-1); }
+          if(/^https?:\/\//i.test(l)){
+            var p=deUrl(l); o={p:p,n:p.split('#')[0].split('/').pop()};
+            if(sub!=null) o.s=sub;
+            if(inf){ if(inf.t) o.l=inf.t; if(inf.d) o.d=inf.d; }
+          }
+        }
+        if(o) out.push(o);
+        inf=null; rg=null;
+      });
+      return {nome:nome,faixas:out};
+    };
+    // uma lista qualquer (favoritas, mais tocadas...) como .m3u
+    S.exportItems=function(nome,items){ baixaM3u(nome,items.map(slim)); };
     S.exportFile=function(id){
       var p=any(id); if(!p) return;
-      var body=JSON.stringify({tipo:'registro-gamer-playlist',versao:1,nome:p.name,faixas:p.items},null,1);
+      baixaM3u(p.name,p.items);
+    };
+    function baixaM3u(nome,itens){
+      var p={name:nome,items:itens};
+      var body=S.toM3u(p.name,p.items);
       var a=document.createElement('a');
-      a.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));
-      a.download=(p.name.replace(/[\\\/:*?"<>|]+/g,'_')||'playlist')+'.playlist.json';
+      a.href=URL.createObjectURL(new Blob([body],{type:'audio/x-mpegurl'}));
+      a.download=(p.name.replace(/[\\\/:*?"<>|]+/g,'_')||'playlist')+'.m3u';
       document.body.appendChild(a); a.click();
       setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },2000);
     };
+    // texto de um arquivo de playlist (.m3u ou o .playlist.json antigo) vira playlist salva; devolve o id
+    S.importText=function(txt,arq){
+      var d, base=String(arq||'').replace(/\.playlist\.json$|\.json$|\.m3u8?$/i,'');
+      if(/^\s*\{/.test(txt)){
+        d=JSON.parse(txt);
+        if(!d||d.tipo!=='registro-gamer-playlist'||!Array.isArray(d.faixas)) throw new Error(rgT('arquivo inv\u00e1lido','invalid file'));
+      } else d=S.fromM3u(txt);
+      var items=d.faixas.filter(function(o){ return o&&o.p; });
+      if(!items.length) throw new Error(rgT('nenhuma faixa do acervo ou da internet nesta lista','no tracks from the collection or the web in this list'));
+      var p={id:uid(),name:String(d.nome||base||'Playlist').slice(0,80),items:items};
+      data.push(p); save(); return p.id;
+    };
     // Abrir arquivo do aparelho
     S.importFile=function(cb){
-      var inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json';
+      var inp=document.createElement('input'); inp.type='file'; inp.accept='.m3u,.m3u8,.json,audio/x-mpegurl,application/json';
       inp.style.display='none'; document.body.appendChild(inp);
       inp.addEventListener('change',function(){
         var f=inp.files&&inp.files[0]; inp.remove(); if(!f) return;
         var r=new FileReader();
         r.onload=function(){
-          try{
-            var d=JSON.parse(r.result);
-            if(!d||d.tipo!=='registro-gamer-playlist'||!Array.isArray(d.faixas)) throw new Error('arquivo inv\u00e1lido');
-            var items=d.faixas.filter(function(o){ return o&&o.p; });
-            var p={id:uid(),name:String(d.nome||f.name.replace(/\.playlist\.json$|\.json$/i,'')).slice(0,80),items:items};
-            data.push(p); save(); cb&&cb(null,p.id);
-          }catch(e){ cb&&cb(e); }
+          try{ cb&&cb(null,S.importText(r.result,f.name)); }catch(e){ cb&&cb(e); }
         };
         r.readAsText(f);
       });
@@ -1490,7 +1553,7 @@ body>#rgcp{max-width:420px}
     s=Math.floor(s); var m=Math.floor(s/60); s=s%60;
     return m+':'+(s<10?'0':'')+s;
   }
-  function folderOf(path){ if(/^https?:\/\//.test(String(path||''))){ var up=String(path); if(/modarchive\.org/.test(up)) return 'The Mod Archive'; var us=up.split('#')[0].split('?')[0].split('/'); try{ return decodeURIComponent(us[us.length-2]||''); }catch(e){ return us[us.length-2]||''; } } if(String(path||'').indexOf('local:')===0){ var lp=String(path).replace(/^local:\/?/,'').split('/'); return lp.length>1?lp[lp.length-2]:rgT('Arquivo local','Local file'); } var p=String(path||'').split('/'); return p.length>1?p[p.length-2]:'Chiptunes'; }
+  function folderOf(path){ if(/^https?:\/\//.test(String(path||''))){ var up=String(path); if(/modarchive\.org/.test(up)) return 'The Mod Archive'; var us=up.split('#')[0].split('?')[0].split('/'); try{ return decodeURIComponent(us[us.length-2]||''); }catch(e){ return us[us.length-2]||''; } } if(String(path||'').indexOf('local:')===0){ var lg=window.rgLocalGame&&window.rgLocalGame[String(path).split('#')[0]]; if(lg) return lg; var lp=String(path).replace(/^local:\/?/,'').split('/'); return lp.length>1?lp[lp.length-2]:rgT('Arquivo local','Local file'); } var p=String(path||'').split('/'); return p.length>1?p[p.length-2]:'Chiptunes'; }
 
   // \u2500\u2500 Arquivos locais: ficam s\u00f3 na mem\u00f3ria enquanto a p\u00e1gina estiver aberta \u2500\u2500
   var LOCAL_DIR={type:'dir',name:'\u0001local',path:'local:',local:true,children:[]};
@@ -1775,11 +1838,24 @@ body>#rgcp{max-width:420px}
       window.rgLocalFiles.files[x.name.toLowerCase()]={name:x.name,buf:x.buf};
       if(LIB_RE.test(x.name)||!AUDIO.test(x.name)) return;
       var it={name:x.name,path:'local:/'+x.name,durMs:x.durMs||0};
+      // nome do jogo no "tocando agora": a pasta onde o arquivo est\u00e1 (como no acervo)
+      if(x.pasta){ window.rgLocalGame=window.rgLocalGame||{}; window.rgLocalGame[it.path]=x.pasta; }
       if(x.sub!=null){ it.sub=x.sub; it.label=x.label||(rgT('Faixa ','Track ')+(x.sub+1)); }
       items.push(it);
     });
     if(!items.length){ alert(rgT('Nenhum arquivo de m\u00fasica reconhecido.','No music file recognized.')); return; }
     pb.playList(items,0);
+    // abre a fila (\"Tocando agora\") nas playlists
+    setMode('playlists'); plView='queue'; renderPlaylists();
+  };
+  // programa: um .m3u salvo pelo player (links do acervo/internet) aberto com duplo clique entra nas
+  // playlists, abre e toca
+  window.rgAbrirPlaylist=function(txt,arq){
+    var id=store.importText(txt,arq), pl=store.get(id);
+    if(pl&&pl.items.length) pb.playList(pl.items,0);
+    setMode('playlists'); plView=id; renderPlaylists();
+    addMenu.toast(rgT('Playlist aberta','Playlist opened'));
+    return id;
   };
   function irLocais(){
     loadIndex(function(){
@@ -1797,7 +1873,7 @@ body>#rgcp{max-width:420px}
   var expTC=g('rexp-tc'), expTD=g('rexp-td'), expFill=g('rexp-fill'), expThumb=g('rexp-thumb'), expBar=g('rexp-bar');
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
-  var RG_PLAYER_VERSAO=27;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
+  var RG_PLAYER_VERSAO=28;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
   var pb=RGPlayback({
     playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:RG_PLAYER_VERSAO,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
@@ -1932,9 +2008,12 @@ body>#rgcp{max-width:420px}
   var selM=RGSelection(), selBusy=false, selView=undefined, selHover=false;
   store.onChange(function(){ if(!selBusy) selM.reset(); if(mode==='playlists') renderPlaylists(); });
   function selActive(){ return mode==='playlists'&&plView!==null; }
-  function viewFixed(){ return store.isFixed(plView); }
+  function viewFixed(){ return store.isFixed(plView)||/^auto:/.test(String(plView)); }
   store.loadFixed(PLAYER+'playlists-fixas.json');
-  function viewItems(){ return plView==='queue'?pb.queue():((store.get(plView)||{}).items||[]); }
+  function viewItems(){ return plView==='queue'?pb.queue():/^auto:/.test(String(plView))?autoItens(plView):((store.get(plView)||{}).items||[]); }
+  // playlists autom\u00e1ticas (rg-recursos.js): favoritas, mais tocadas e tocadas recentemente
+  function autoItens(v){ if(!RGX) return []; return v==='auto:fav'?RGX.fav.lista():v==='auto:top'?RGX.fav.mais(100):RGX.fav.recentes(100); }
+  function autoNome(v){ return v==='auto:fav'?rgT('Favoritas','Favorites'):v==='auto:top'?rgT('Mais tocadas','Most played'):rgT('Tocadas recentemente','Recently played'); }
   function selItems(){ var a=viewItems(); return selM.list().map(function(i){ return a[i]; }).filter(Boolean); }
   function selPlay(i){ if(plView==='queue') pb.playQueuePos(i); else { var pl=store.get(plView); if(pl&&pl.items.length) pb.playList(pl.items,i); } }
   // Desfazer: guarda a ordem de antes da primeira mudan\u00e7a desta sele\u00e7\u00e3o
@@ -2263,6 +2342,12 @@ body>#rgcp{max-width:420px}
       var lq=mkLi('\u25b6',rgT('Tocando agora','Now playing')+(q.length?' ('+q.length+')':''));
       lq.addEventListener('click',function(){ plView='queue'; renderPlaylists(); });
       ul.appendChild(lq);
+      if(RGX) [['auto:fav','\u2605'],['auto:top','\u265b'],['auto:rec','\u27f2']].forEach(function(a){
+        var n=autoItens(a[0]).length; if(!n&&a[0]!=='auto:fav') return;
+        var la=mkLi(a[1],autoNome(a[0])+' ('+n+')'); la.title=rgT('Lista autom\u00e1tica (fica neste aparelho)','Automatic list (kept on this device)');
+        la.addEventListener('click',function(){ plView=a[0]; renderPlaylists(); });
+        ul.appendChild(la);
+      });
       store.all().forEach(function(p){
         var li=mkLi(p.fixed?'&#128204;':'\u2605',p.name+' ('+p.count+')');
         if(p.fixed) li.title=rgT('Playlist do blog','Blog playlist');
@@ -2282,7 +2367,8 @@ body>#rgcp{max-width:420px}
     if(plView==='queue'){
       var qq=pb.queue(), cp=pb.queuePos();
       normalBar=function(){ var b=barLi([
-        [rgT('&#128190; Salvar como playlist','&#128190; Save as playlist'),function(){ var q2=pb.queue(); if(!q2.length) return; var n=prompt(rgT('Nome da playlist:','Playlist name:'),'Minha playlist'); if(n){ store.create(n,q2); addMenu.toast('Playlist "'+n+rgT('" criada','" created')); } }]
+        [rgT('&#128190; Salvar como playlist','&#128190; Save as playlist'),function(){ var q2=pb.queue(); if(!q2.length) return; var n=prompt(rgT('Nome da playlist:','Playlist name:'),'Minha playlist'); if(n){ store.create(n,q2); addMenu.toast('Playlist "'+n+rgT('" criada','" created')); } }],
+        [rgT('&#8645; Organizar','&#8645; Organize'),function(){ if(!RGX) return; var q3=pb.queue(); if(q3.length<2) return; RGX.menuOrdenar(document.activeElement,q3,function(n){ pb.restoreQueue(n); }); },rgT('Ordenar por nome, jogo ou dura\u00e7\u00e3o, inverter, embaralhar ou tirar duplicadas','Sort by title, game or length, reverse, shuffle or remove duplicates')]
       ]); b.classList.add('rpl-mainbar'); return b; };
       ul.appendChild(selM.count()?selBar():normalBar());
       if(!qq.length){ var em=mkLi('',rgT('A fila est\u00e1 vazia','The queue is empty')); em.style.cursor='default'; ul.appendChild(em); }
@@ -2298,13 +2384,34 @@ body>#rgcp{max-width:420px}
       });
       return qq.length;
     }
+    if(/^auto:/.test(String(plView))){
+      var av=plView, ai=autoItens(av), an=autoNome(av);
+      normalBar=function(){ var b=barLi([
+        [rgT('&#9654; Tocar','&#9654; Play'),function(){ var x=autoItens(av); if(x.length) pb.playList(x,0); }],
+        [rgT('&#128203; Copiar para minhas playlists','&#128203; Copy to my playlists'),function(){ var x=autoItens(av); if(!x.length) return; var id=store.create(an,x); addMenu.toast(rgT('C\u00f3pia criada em suas playlists','Copy created in your playlists')); if(id){ plView=id; renderPlaylists(); } }],
+        [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ var x=autoItens(av); if(x.length) store.exportItems(an,x); },rgT('Salvar a lista como arquivo .m3u','Save the list as an .m3u file')]
+      ]); b.classList.add('rpl-mainbar'); return b; };
+      ul.appendChild(selM.count()?selBar():normalBar());
+      if(!ai.length){ var ea=mkLi('',av==='auto:fav'?rgT('Nenhuma favorita ainda \u2014 toque na \u2605 da m\u00fasica que est\u00e1 tocando (ou aperte F)','No favorites yet \u2014 tap the \u2605 of the playing track (or press F)'):rgT('Nada ainda','Nothing yet')); ea.style.cursor='default'; ul.appendChild(ea); }
+      ai.forEach(function(it,i){
+        var li=mkLi(av==='auto:fav'?'\u2605':'\u266a',itemTitle(it)+(av==='auto:top'&&it._n?'  \u00b7 '+it._n+'\u00d7':''),'rpl-track'); li.dataset.key=pb.keyOf(it); li.setAttribute('data-si',i); li.title=it.path;
+        if(av==='auto:fav'){
+          var box=document.createElement('span'); box.className='racts';
+          var bx=document.createElement('button'); bx.innerHTML='&#215;'; bx.title=rgT('Tirar das favoritas','Remove from favorites');
+          bx.addEventListener('click',function(e){ e.stopPropagation(); RGX.fav.alterna(it); renderPlaylists(); }); box.appendChild(bx);
+          li.appendChild(box);
+        } else addActions(li,it);
+        ul.appendChild(li);
+      });
+      return ai.length;
+    }
     var pl=store.get(plView);
     if(!pl){ plView=null; return fillPlaylists(ul); }
     if(pl.fixed){
       normalBar=function(){ var b=barLi([
         [rgT('&#9654; Tocar','&#9654; Play'),function(){ if(pl.items.length) pb.playList(pl.items,0); }],
         [rgT('&#128203; Copiar para minhas playlists','&#128203; Copy to my playlists'),function(){ var id=store.copy(pl.id); if(id){ addMenu.toast(rgT('C\u00f3pia criada em suas playlists','Copy created in your playlists')); plView=id; renderPlaylists(); } },rgT('Cria uma c\u00f3pia que voc\u00ea pode editar','Creates a copy you can edit')],
-        [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ store.exportFile(pl.id); },rgT('Baixar a playlist para o computador ou celular','Download the playlist to your device')]
+        [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ store.exportFile(pl.id); },rgT('Salvar a playlist como arquivo .m3u (abre tamb\u00e9m no VLC, foobar2000, Winamp...)','Save the playlist as an .m3u file (also opens in VLC, foobar2000, Winamp...)')]
       ]); b.classList.add('rpl-mainbar'); return b; };
       ul.appendChild(selM.count()?selBar():normalBar());
       pl.items.forEach(function(it,i){
@@ -2315,8 +2422,9 @@ body>#rgcp{max-width:420px}
     }
     normalBar=function(){ var p2=store.get(plView)||pl; var b=barLi([
       [rgT('&#9654; Tocar','&#9654; Play'),function(){ if(p2.items.length) pb.playList(p2.items,0); }],
-      [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ store.exportFile(pl.id); },rgT('Baixar a playlist para o computador ou celular','Download the playlist to your device')],
+      [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ store.exportFile(pl.id); },rgT('Salvar a playlist como arquivo .m3u (abre tamb\u00e9m no VLC, foobar2000, Winamp...)','Save the playlist as an .m3u file (also opens in VLC, foobar2000, Winamp...)')],
       [rgT('&#9998; Renomear','&#9998; Rename'),function(){ var n=prompt(rgT('Novo nome:','New name:'),pl.name); if(n){ store.rename(pl.id,n); } }],
+      [rgT('&#8645; Organizar','&#8645; Organize'),function(){ if(!RGX) return; var p3=store.get(pl.id); if(!p3||p3.items.length<2) return; RGX.menuOrdenar(document.activeElement,p3.items,function(n){ store.setItems(pl.id,n); }); },rgT('Ordenar por nome, jogo ou dura\u00e7\u00e3o, inverter, embaralhar ou tirar duplicadas','Sort by title, game or length, reverse, shuffle or remove duplicates')],
       [rgT('&#128465; Excluir','&#128465; Delete'),function(){ if(confirm(rgT('Excluir a playlist "','Delete the playlist "')+pl.name+'"?')){ store.del(pl.id); plView=null; renderPlaylists(); } }]
     ]); b.classList.add('rpl-mainbar'); return b; };
     ul.appendChild(selM.count()?selBar():normalBar());
@@ -2337,7 +2445,7 @@ body>#rgcp{max-width:420px}
     if(mode!=='playlists'){ selM.reset(); selView=undefined; return; }
     if(selView!==plView){ selM.reset(); selView=plView; undoSnap=null; }
     normalBar=null;
-    var name=plView===null?null:(plView==='queue'?rgT('Tocando agora','Now playing'):((store.get(plView)||{}).name||''));
+    var name=plView===null?null:(plView==='queue'?rgT('Tocando agora','Now playing'):/^auto:/.test(String(plView))?autoNome(plView):((store.get(plView)||{}).name||''));
     plCrumb(name);
     fillPlaylists(elList);
     var ex=g('rexp-list'); if(ex) fillPlaylists(ex);
@@ -3267,6 +3375,149 @@ body>#rgcp{max-width:420px}
     rgI18n.on(function(){ rgEq.pinta(); pinta(); });
   })();
 
+  // \u2500\u2500 Recursos extras (rg-recursos.js, na pasta do player): atalhos de teclado, continuar de onde parou, timer,
+  //    favoritas e mais tocadas, barra com a forma de onda, velocidade e tom, MilkDrop e modo mini. No programa de
+  //    PC tamb\u00e9m: bandeja do sistema, sempre no topo, status no Discord e a biblioteca (pastas vigiadas) \u2500\u2500
+  var RGX=null;
+  (function(){
+    var T=window.__TAURI__, PROG=!!(T&&T.core), PC=PROG&&!/Android/i.test(navigator.userAgent);
+    function inv(c,a){ return T.core.invoke(c,a||{}); }
+    function lsG(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v==='1'; }catch(e){ return d; } }
+    function lsS(k,v){ try{ localStorage.setItem(k,v?'1':'0'); }catch(e){} }
+    function podeGuardar(it){ if(!it) return false; var p=String(it.path||''); if(p.indexOf('local:')!==0) return true; var LF=window.rgLocalFiles; return !!(LF&&LF.isKept&&LF.isKept(p)); }
+    function titulo(it){ return it.sub!=null?(it.label||(rgT('Faixa ','Track ')+((it.sub|0)+1))):stripExt(String(it.name||it.path||'').split('/').pop()); }
+    // forma de onda no PC: depois que a faixa abriu no motor nativo e a dura\u00e7\u00e3o \u00e9 conhecida
+    var nativoK=null, ondaPede=null;
+    function tentaOnda(){
+      var o=ondaPede, st=pb.state(); if(!o||!PC) return;
+      if(o.k!==pb.keyOf(st.item)){ ondaPede=null; return; }
+      if(nativoK!==o.k||!(st.durMs>0)) return;
+      ondaPede=null;
+      inv('nativo_onda',{durMs:st.durMs,n:240}).then(function(v){ if(pb.keyOf(pb.state().item)===o.k) o.cb(v); },function(){});
+    }
+    var host={
+      t:rgT, base:PLAYER, programa:PROG, pc:PC, teclado:true,
+      estado:function(){ var s=pb.state(); return {item:s.item,playing:s.playing,paused:s.paused,posMs:s.posMs,durMs:s.durMs,idx:s.pos,count:s.order.length}; },
+      fila:function(){ return pb.queue(); },
+      tocarFila:function(i){ pb.playQueuePos(i); },
+      tocarLista:function(items,i){ pb.playList(items,i); },
+      alterna:function(){ pb.toggle(); }, proxima:function(){ pb.next(); }, anterior:function(){ pb.prev(); },
+      buscar:function(ms){ pb.seek(ms); }, pausar:function(){ pb.pause(); },
+      volume:function(){ return volMuted?0:volLevel; },
+      setVolume:function(v){ volLevel=Math.max(0,Math.min(2,v)); volMuted=false; updateVolUI(); },
+      post:function(m){ if(m&&m.type==='tempo') pb.setTempo(m); },
+      jogo:function(it){ return it?(folderOf(it.path)||''):''; },
+      titulo:titulo, podeGuardar:podeGuardar,
+      // atalhos: no programa sempre; no blog s\u00f3 com o player expandido aberto (sen\u00e3o as setas e o espa\u00e7o rolam a p\u00e1gina)
+      ativo:function(){ return PROG||expOpen; },
+      mini:PC?function(on){ inv('janela_mini',{on:on}); }:null,
+      ondaNativa:PC?function(it,cb){ ondaPede={k:pb.keyOf(it),cb:cb}; tentaOnda(); }:null
+    };
+    // \u2500\u2500 programa de PC: op\u00e7\u00f5es da janela, Discord, biblioteca \u2500\u2500
+    var opc={topo:lsG('rgTopo',false),fecharBandeja:lsG('rgFecharBandeja',!/Linux/.test(navigator.userAgent)),bandeja:false,discord:false};
+    var discordOn=lsG('rgDiscord',true), dUlt='';
+    function discordAtualiza(forca){
+      if(!PC||!opc.discord) return;
+      var st=pb.state(), it=st.item, liga=!!(discordOn&&it&&st.playing&&!st.paused);
+      var ini=Date.now()-(st.posMs||0), fim=st.durMs>0?ini+st.durMs:0;
+      var ch=liga?[pb.keyOf(it),Math.round(ini/5000)].join('|'):'off';
+      if(!forca&&ch===dUlt) return; dUlt=ch;
+      inv('discord',{ligado:liga,titulo:liga?titulo(it):'',jogo:liga?(folderOf(it.path)||''):'',ini:ini,fim:fim}).catch(function(){});
+    }
+    // biblioteca: as pastas da aba LOCAL s\u00e3o lidas de novo ao abrir o programa e quando a janela volta ao foco
+    // (m\u00fasicas novas aparecem sozinhas, e a busca avan\u00e7ada acha tudo)
+    var varrendo=false, varridaEm=0;
+    function bibliotecaVarre(aviso){
+      if(varrendo) return; varrendo=true; varridaEm=Date.now();
+      var ds=LOCAL_DIR.children.filter(function(c){ return c.type==='dir'&&c.ldir; });
+      Promise.all(ds.map(function(node){
+        return handleFor('dir:'+node.name.toLowerCase(),false).then(function(rec){
+          if(typeof rec==='string') return;
+          return scanDir(rec.handle,node.path,{n:20000}).then(function(ch){ node.children=ch; node.scanned=true; });
+        }).catch(function(){});
+      })).then(function(){
+        varrendo=false;
+        if(ds.length&&LOCAL_DIR.children.length&&indexRoot&&indexRoot.indexOf(LOCAL_DIR)<0) indexRoot.unshift(LOCAL_DIR);
+        if(mode==='folders'&&pathStack[0]===LOCAL_DIR&&!searchQuery()) load();
+        if(aviso) RGX.toast(rgT('Biblioteca atualizada','Library updated'));
+      });
+    }
+    function bibliotecaJanela(anc){
+      RGX.pop(anc,function(p){
+        var ds=LOCAL_DIR.children.filter(function(c){ return c.type==='dir'&&c.ldir; });
+        p.innerHTML='<div class="rgr-tit">'+esc(rgT('Pastas da biblioteca','Library folders'))+'</div>';
+        if(!ds.length){ var v=document.createElement('div'); v.className='rgr-nota'; v.textContent=rgT('Nenhuma pasta ainda.','No folders yet.'); p.appendChild(v); }
+        ds.forEach(function(node){
+          var l=document.createElement('div'); l.className='rgr-lin';
+          var n=document.createElement('span'); n.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; n.textContent='\ud83d\udcc1 '+node.name;
+          var x=document.createElement('button'); x.type='button'; x.className='rgr-bt'; x.textContent='\u2715'; x.title=rgT('Tirar da biblioteca (a pasta continua no computador)','Remove from the library (the folder stays on the computer)');
+          x.addEventListener('click',function(){ localRemove(node); RGX.fechaPop(); bibliotecaJanela(anc); });
+          l.appendChild(n); l.appendChild(x); p.appendChild(l);
+        });
+        var b=document.createElement('div'); b.className='rgr-bts';
+        b.innerHTML='<button type="button" class="rgr-bt" data-a="add"></button><button type="button" class="rgr-bt" data-a="var"></button>';
+        b.querySelector('[data-a=add]').textContent=rgT('+ Adicionar pasta','+ Add folder');
+        b.querySelector('[data-a=var]').textContent=rgT('\u21bb Atualizar agora','\u21bb Refresh now');
+        b.addEventListener('click',function(e){ var a=e.target.getAttribute('data-a'); if(!a) return; RGX.fechaPop(); if(a==='add') abrirPasta(); else bibliotecaVarre(true); });
+        p.appendChild(b);
+        var nt=document.createElement('div'); nt.className='rgr-nota';
+        nt.textContent=rgT('As pastas ficam na aba LOCAL e s\u00e3o lidas de novo sempre que o programa abre ou volta ao foco: m\u00fasicas novas aparecem sozinhas e a busca avan\u00e7ada acha todas.','The folders live in the LOCAL tab and are read again whenever the program opens or regains focus: new music shows up by itself and the advanced search finds everything.');
+        p.appendChild(nt);
+      });
+    }
+    function extras(){
+      var x=[];
+      if(PC){
+        x.push({t:rgT('\ud83d\udccc Sempre no topo','\ud83d\udccc Always on top'),on:opc.topo,f:function(){ opc.topo=!opc.topo; lsS('rgTopo',opc.topo); inv('janela_opcoes',{c:{topo:opc.topo}}); }});
+        if(opc.bandeja) x.push({t:rgT('\u2b07 Fechar continua tocando na bandeja','\u2b07 Closing keeps playing in the tray'),on:opc.fecharBandeja,f:function(){ opc.fecharBandeja=!opc.fecharBandeja; lsS('rgFecharBandeja',opc.fecharBandeja); inv('janela_opcoes',{c:{fecharBandeja:opc.fecharBandeja}}); }});
+        if(opc.discord) x.push({t:rgT('\ud83c\udfae Mostrar no Discord','\ud83c\udfae Show on Discord'),on:discordOn,f:function(){ discordOn=!discordOn; lsS('rgDiscord',discordOn); discordAtualiza(true); }});
+        x.push({t:rgT('\ud83d\udcc1 Pastas da biblioteca\u2026','\ud83d\udcc1 Library folders\u2026'),f:function(){ bibliotecaJanela(document.querySelector('.rmais-btn')); }});
+      }
+      if(PROG) x.push({t:rgT('\u23ef Continuar sozinho ao abrir','\u23ef Resume by itself on start'),on:lsG('rgRetomarAuto',false),f:function(){ lsS('rgRetomarAuto',!lsG('rgRetomarAuto',false)); }});
+      return x;
+    }
+    function init(){
+      if(!window.RGRecursos) return;
+      RGX=RGRecursos(host);
+      // bot\u00e3o MAIS ao lado do \u00c1UDIO (player pequeno e expandido)
+      document.querySelectorAll('.rwav-btn').forEach(function(w){
+        var b=document.createElement('button'); b.type='button'; b.className='req-btn rmais-btn';
+        b.textContent=rgT('MAIS \u25be','MORE \u25be'); b.title=rgT('Velocidade e tom, timer, MilkDrop, modo mini, favoritas...','Speed and pitch, sleep timer, MilkDrop, mini mode, favorites...');
+        w.parentNode.insertBefore(b,w.nextSibling);
+        b.addEventListener('click',function(e){ e.stopPropagation(); RGX.menu(b,extras()); });
+        rgI18n.on(function(){ b.textContent=rgT('MAIS \u25be','MORE \u25be'); });
+      });
+      // estrela (favoritar) ao lado do "NOW PLAYING"
+      ['.rnow-l','.rexp-nl'].forEach(function(sel){ var el=document.querySelector(sel); if(el) el.appendChild(RGX.fav.botao(document.createElement('button'))); });
+      // forma de onda na barra do player expandido
+      if(expBar) RGX.onda.anexar(expBar,30);
+      // timer ligado: o bot\u00e3o MAIS mostra quanto falta
+      RGX.timer.ouvir(function(on,txt){ document.querySelectorAll('.rmais-btn').forEach(function(b){ b.textContent=on?'\u23fe '+txt:rgT('MAIS \u25be','MORE \u25be'); b.classList.toggle('on',on); }); });
+      RGX.tempo.ouvir(function(t){ document.querySelectorAll('.rmais-btn').forEach(function(b){ b.classList.toggle('on',t.speed!==1||t.semis!==0); }); });
+      RGX.fav.ouvir(function(){ if(mode==='playlists'&&plView===null||/^auto:/.test(String(plView))) renderPlaylists(); });
+      pb.on('track',function(){ RGX.faixaMudou(); discordAtualiza(); });
+      pb.on('state',function(e){ RGX.faixaMudou(); if(e&&e.stopped) RGX.filaAcabou(); discordAtualiza(); });
+      pb.on('position',function(){ RGX.posicao(); tentaOnda(); discordAtualiza(); });
+      pb.on('vis',function(d){ RGX.vis(d.osc); });
+      pb.on('loaded',function(e){ nativoK=e&&e.info&&e.info.engine==='native'?pb.keyOf(e.item):null; tentaOnda(); });
+      RGX.faixaMudou();
+      // continuar de onde parou: cart\u00e3o no player (ou sozinho, no programa, se a pessoa pediu)
+      setTimeout(function(){
+        var st=pb.state(); if(st.item||st.playing) return;
+        if(PROG&&lsG('rgRetomarAuto',false)&&RGX.retomar.dados()){ RGX.retomar.vai(); return; }
+        ['.rnow','.rexp-stage'].forEach(function(sel){ var el=document.querySelector(sel); if(el) RGX.retomar.cartao(el); });
+      },1500);
+      if(PC){
+        inv('janela_opcoes',{c:{topo:opc.topo,fecharBandeja:opc.fecharBandeja,pt:rgI18n.lang!=='en'}}).then(function(r){ if(r){ opc.bandeja=!!r.bandeja; opc.discord=!!r.discord; discordAtualiza(true); } }).catch(function(){});
+        rgI18n.on(function(l){ inv('janela_opcoes',{c:{pt:l!=='en'}}).catch(function(){}); });
+        setTimeout(function(){ bibliotecaVarre(false); },2500);
+        window.addEventListener('focus',function(){ if(Date.now()-varridaEm>90000) bibliotecaVarre(false); });
+      }
+    }
+    var sc=document.createElement('script'); sc.src=PLAYER+'rg-recursos.js?v=1'; sc.async=true; sc.onload=init;
+    (document.head||document.documentElement).appendChild(sc);
+  })();
+
   // \u2500\u2500 Expandido \u2500\u2500
   function syncExp(){
     if(!expOpen||!expEl) return;
@@ -3369,6 +3620,7 @@ body>#rgcp{max-width:420px}
     scMin=!!on; expEl.classList.toggle('scmin',scMin);
     try{ localStorage.setItem('rgScopeMin',scMin?'1':'0'); }catch(e){}
     if(scMin&&scCheia) scTelaCheia(false);
+    colunasAplica();
     _visW=0; _lwH=0; scPede();
   }
   expEl.classList.toggle('scmin',scMin);
@@ -3381,7 +3633,9 @@ body>#rgcp{max-width:420px}
     if(!expCols) return;
     var L=expCols.querySelector('.rexp-left'), Mi=expCols.querySelector('.rexp-mid');
     L.style.width=colW.e?colW.e+'px':''; 
-    if(colW.m){ Mi.style.flex='0 0 '+colW.m+'px'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; } else { Mi.style.flex=''; Mi.style.maxWidth=''; Mi.style.minWidth=''; }
+    // oscilosc\u00f3pios minimizados: o meio ocupa o espa\u00e7o deles mesmo com a largura escolhida na divis\u00f3ria (ela volta ao restaurar)
+    if(scMin&&expLargo){ Mi.style.flex='1 1 0'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; }
+    else if(colW.m){ Mi.style.flex='0 0 '+colW.m+'px'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; } else { Mi.style.flex=''; Mi.style.maxWidth=''; Mi.style.minWidth=''; }
     _visW=0; _lwH=0;
   }
   function colunasArrasto(){
@@ -3437,6 +3691,7 @@ body>#rgcp{max-width:420px}
       if(ctl&&busca2) ctl.insertBefore(busca2,ctl.firstChild);
       if(expCols&&expCols.parentNode) expCols.parentNode.removeChild(expCols);
     }
+    if(quer) colunasAplica();
     _lwH=0; _visW=0;
     scPede();
   }

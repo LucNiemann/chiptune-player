@@ -688,6 +688,8 @@
     PB.setSpec=function(on){ on=!!on; if(on===specOn) return; specOn=on; if(ready) post({type:'spec',on:on}); };
     var eqMsg=null;   // equalizador: o \u00faltimo ajuste vai de novo quando o player recarrega
     PB.setEq=function(m){ eqMsg=m; if(ready) post(m); };
+    var tempoMsg=null;   // velocidade e tom: o \u00faltimo ajuste vai de novo quando o player recarrega
+    PB.setTempo=function(m){ tempoMsg=m; if(ready) post(m); };
     // o arquivo que est\u00e1 tocando: {url, nome} (ou {buf, nome} se for do aparelho)
     PB.fonte=function(){ var it=cur(); if(!it) return null; var nome=String(it.name||it.path).split('/').pop();
       if(isLocal(it.path)){ var fs=window.rgLocalFiles?window.rgLocalFiles.filesFor(it.path):[]; return fs.length?{buf:fs[0].buf,nome:fs[0].name||nome}:null; }
@@ -724,6 +726,7 @@
           if(notesOn) post({type:'notes',on:true});
           if(specOn) post({type:'spec',on:true});
           if(eqMsg) post(eqMsg);
+          if(tempoMsg) post(tempoMsg);
           q.forEach(post);
           break;
         case 'loaded': onLoaded(d); break;
@@ -1123,8 +1126,14 @@
       });
       return {nome:nome,faixas:out};
     };
+    // uma lista qualquer (favoritas, mais tocadas...) como .m3u
+    S.exportItems=function(nome,items){ baixaM3u(nome,items.map(slim)); };
     S.exportFile=function(id){
       var p=any(id); if(!p) return;
+      baixaM3u(p.name,p.items);
+    };
+    function baixaM3u(nome,itens){
+      var p={name:nome,items:itens};
       var body=S.toM3u(p.name,p.items);
       var a=document.createElement('a');
       a.href=URL.createObjectURL(new Blob([body],{type:'audio/x-mpegurl'}));
@@ -1840,7 +1849,7 @@
   var expTC=g('rexp-tc'), expTD=g('rexp-td'), expFill=g('rexp-fill'), expThumb=g('rexp-thumb'), expBar=g('rexp-bar');
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
-  var RG_PLAYER_VERSAO=27;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
+  var RG_PLAYER_VERSAO=28;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
   var pb=RGPlayback({
     playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:RG_PLAYER_VERSAO,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
@@ -1975,9 +1984,12 @@
   var selM=RGSelection(), selBusy=false, selView=undefined, selHover=false;
   store.onChange(function(){ if(!selBusy) selM.reset(); if(mode==='playlists') renderPlaylists(); });
   function selActive(){ return mode==='playlists'&&plView!==null; }
-  function viewFixed(){ return store.isFixed(plView); }
+  function viewFixed(){ return store.isFixed(plView)||/^auto:/.test(String(plView)); }
   store.loadFixed(PLAYER+'playlists-fixas.json');
-  function viewItems(){ return plView==='queue'?pb.queue():((store.get(plView)||{}).items||[]); }
+  function viewItems(){ return plView==='queue'?pb.queue():/^auto:/.test(String(plView))?autoItens(plView):((store.get(plView)||{}).items||[]); }
+  // playlists autom\u00e1ticas (rg-recursos.js): favoritas, mais tocadas e tocadas recentemente
+  function autoItens(v){ if(!RGX) return []; return v==='auto:fav'?RGX.fav.lista():v==='auto:top'?RGX.fav.mais(100):RGX.fav.recentes(100); }
+  function autoNome(v){ return v==='auto:fav'?rgT('Favoritas','Favorites'):v==='auto:top'?rgT('Mais tocadas','Most played'):rgT('Tocadas recentemente','Recently played'); }
   function selItems(){ var a=viewItems(); return selM.list().map(function(i){ return a[i]; }).filter(Boolean); }
   function selPlay(i){ if(plView==='queue') pb.playQueuePos(i); else { var pl=store.get(plView); if(pl&&pl.items.length) pb.playList(pl.items,i); } }
   // Desfazer: guarda a ordem de antes da primeira mudan\u00e7a desta sele\u00e7\u00e3o
@@ -2306,6 +2318,12 @@
       var lq=mkLi('\u25b6',rgT('Tocando agora','Now playing')+(q.length?' ('+q.length+')':''));
       lq.addEventListener('click',function(){ plView='queue'; renderPlaylists(); });
       ul.appendChild(lq);
+      if(RGX) [['auto:fav','\u2605'],['auto:top','\u265b'],['auto:rec','\u27f2']].forEach(function(a){
+        var n=autoItens(a[0]).length; if(!n&&a[0]!=='auto:fav') return;
+        var la=mkLi(a[1],autoNome(a[0])+' ('+n+')'); la.title=rgT('Lista autom\u00e1tica (fica neste aparelho)','Automatic list (kept on this device)');
+        la.addEventListener('click',function(){ plView=a[0]; renderPlaylists(); });
+        ul.appendChild(la);
+      });
       store.all().forEach(function(p){
         var li=mkLi(p.fixed?'&#128204;':'\u2605',p.name+' ('+p.count+')');
         if(p.fixed) li.title=rgT('Playlist do blog','Blog playlist');
@@ -2325,7 +2343,8 @@
     if(plView==='queue'){
       var qq=pb.queue(), cp=pb.queuePos();
       normalBar=function(){ var b=barLi([
-        [rgT('&#128190; Salvar como playlist','&#128190; Save as playlist'),function(){ var q2=pb.queue(); if(!q2.length) return; var n=prompt(rgT('Nome da playlist:','Playlist name:'),'Minha playlist'); if(n){ store.create(n,q2); addMenu.toast('Playlist "'+n+rgT('" criada','" created')); } }]
+        [rgT('&#128190; Salvar como playlist','&#128190; Save as playlist'),function(){ var q2=pb.queue(); if(!q2.length) return; var n=prompt(rgT('Nome da playlist:','Playlist name:'),'Minha playlist'); if(n){ store.create(n,q2); addMenu.toast('Playlist "'+n+rgT('" criada','" created')); } }],
+        [rgT('&#8645; Organizar','&#8645; Organize'),function(){ if(!RGX) return; var q3=pb.queue(); if(q3.length<2) return; RGX.menuOrdenar(document.activeElement,q3,function(n){ pb.restoreQueue(n); }); },rgT('Ordenar por nome, jogo ou dura\u00e7\u00e3o, inverter, embaralhar ou tirar duplicadas','Sort by title, game or length, reverse, shuffle or remove duplicates')]
       ]); b.classList.add('rpl-mainbar'); return b; };
       ul.appendChild(selM.count()?selBar():normalBar());
       if(!qq.length){ var em=mkLi('',rgT('A fila est\u00e1 vazia','The queue is empty')); em.style.cursor='default'; ul.appendChild(em); }
@@ -2340,6 +2359,27 @@
         li.appendChild(box); ul.appendChild(li);
       });
       return qq.length;
+    }
+    if(/^auto:/.test(String(plView))){
+      var av=plView, ai=autoItens(av), an=autoNome(av);
+      normalBar=function(){ var b=barLi([
+        [rgT('&#9654; Tocar','&#9654; Play'),function(){ var x=autoItens(av); if(x.length) pb.playList(x,0); }],
+        [rgT('&#128203; Copiar para minhas playlists','&#128203; Copy to my playlists'),function(){ var x=autoItens(av); if(!x.length) return; var id=store.create(an,x); addMenu.toast(rgT('C\u00f3pia criada em suas playlists','Copy created in your playlists')); if(id){ plView=id; renderPlaylists(); } }],
+        [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ var x=autoItens(av); if(x.length) store.exportItems(an,x); },rgT('Salvar a lista como arquivo .m3u','Save the list as an .m3u file')]
+      ]); b.classList.add('rpl-mainbar'); return b; };
+      ul.appendChild(selM.count()?selBar():normalBar());
+      if(!ai.length){ var ea=mkLi('',av==='auto:fav'?rgT('Nenhuma favorita ainda \u2014 toque na \u2605 da m\u00fasica que est\u00e1 tocando (ou aperte F)','No favorites yet \u2014 tap the \u2605 of the playing track (or press F)'):rgT('Nada ainda','Nothing yet')); ea.style.cursor='default'; ul.appendChild(ea); }
+      ai.forEach(function(it,i){
+        var li=mkLi(av==='auto:fav'?'\u2605':'\u266a',itemTitle(it)+(av==='auto:top'&&it._n?'  \u00b7 '+it._n+'\u00d7':''),'rpl-track'); li.dataset.key=pb.keyOf(it); li.setAttribute('data-si',i); li.title=it.path;
+        if(av==='auto:fav'){
+          var box=document.createElement('span'); box.className='racts';
+          var bx=document.createElement('button'); bx.innerHTML='&#215;'; bx.title=rgT('Tirar das favoritas','Remove from favorites');
+          bx.addEventListener('click',function(e){ e.stopPropagation(); RGX.fav.alterna(it); renderPlaylists(); }); box.appendChild(bx);
+          li.appendChild(box);
+        } else addActions(li,it);
+        ul.appendChild(li);
+      });
+      return ai.length;
     }
     var pl=store.get(plView);
     if(!pl){ plView=null; return fillPlaylists(ul); }
@@ -2360,6 +2400,7 @@
       [rgT('&#9654; Tocar','&#9654; Play'),function(){ if(p2.items.length) pb.playList(p2.items,0); }],
       [rgT('&#128190; Salvar arquivo','&#128190; Save file'),function(){ store.exportFile(pl.id); },rgT('Salvar a playlist como arquivo .m3u (abre tamb\u00e9m no VLC, foobar2000, Winamp...)','Save the playlist as an .m3u file (also opens in VLC, foobar2000, Winamp...)')],
       [rgT('&#9998; Renomear','&#9998; Rename'),function(){ var n=prompt(rgT('Novo nome:','New name:'),pl.name); if(n){ store.rename(pl.id,n); } }],
+      [rgT('&#8645; Organizar','&#8645; Organize'),function(){ if(!RGX) return; var p3=store.get(pl.id); if(!p3||p3.items.length<2) return; RGX.menuOrdenar(document.activeElement,p3.items,function(n){ store.setItems(pl.id,n); }); },rgT('Ordenar por nome, jogo ou dura\u00e7\u00e3o, inverter, embaralhar ou tirar duplicadas','Sort by title, game or length, reverse, shuffle or remove duplicates')],
       [rgT('&#128465; Excluir','&#128465; Delete'),function(){ if(confirm(rgT('Excluir a playlist "','Delete the playlist "')+pl.name+'"?')){ store.del(pl.id); plView=null; renderPlaylists(); } }]
     ]); b.classList.add('rpl-mainbar'); return b; };
     ul.appendChild(selM.count()?selBar():normalBar());
@@ -2380,7 +2421,7 @@
     if(mode!=='playlists'){ selM.reset(); selView=undefined; return; }
     if(selView!==plView){ selM.reset(); selView=plView; undoSnap=null; }
     normalBar=null;
-    var name=plView===null?null:(plView==='queue'?rgT('Tocando agora','Now playing'):((store.get(plView)||{}).name||''));
+    var name=plView===null?null:(plView==='queue'?rgT('Tocando agora','Now playing'):/^auto:/.test(String(plView))?autoNome(plView):((store.get(plView)||{}).name||''));
     plCrumb(name);
     fillPlaylists(elList);
     var ex=g('rexp-list'); if(ex) fillPlaylists(ex);
@@ -3308,6 +3349,149 @@
     function pinta(){ bs.forEach(function(b){ b.classList.toggle('on',!!rgEq.st.on); b.title=rgT('Equalizador','Equalizer')+(rgEq.st.on?rgT(' (ligado)',' (on)'):''); }); }
     pinta(); setInterval(pinta,800);
     rgI18n.on(function(){ rgEq.pinta(); pinta(); });
+  })();
+
+  // \u2500\u2500 Recursos extras (rg-recursos.js, na pasta do player): atalhos de teclado, continuar de onde parou, timer,
+  //    favoritas e mais tocadas, barra com a forma de onda, velocidade e tom, MilkDrop e modo mini. No programa de
+  //    PC tamb\u00e9m: bandeja do sistema, sempre no topo, status no Discord e a biblioteca (pastas vigiadas) \u2500\u2500
+  var RGX=null;
+  (function(){
+    var T=window.__TAURI__, PROG=!!(T&&T.core), PC=PROG&&!/Android/i.test(navigator.userAgent);
+    function inv(c,a){ return T.core.invoke(c,a||{}); }
+    function lsG(k,d){ try{ var v=localStorage.getItem(k); return v==null?d:v==='1'; }catch(e){ return d; } }
+    function lsS(k,v){ try{ localStorage.setItem(k,v?'1':'0'); }catch(e){} }
+    function podeGuardar(it){ if(!it) return false; var p=String(it.path||''); if(p.indexOf('local:')!==0) return true; var LF=window.rgLocalFiles; return !!(LF&&LF.isKept&&LF.isKept(p)); }
+    function titulo(it){ return it.sub!=null?(it.label||(rgT('Faixa ','Track ')+((it.sub|0)+1))):stripExt(String(it.name||it.path||'').split('/').pop()); }
+    // forma de onda no PC: depois que a faixa abriu no motor nativo e a dura\u00e7\u00e3o \u00e9 conhecida
+    var nativoK=null, ondaPede=null;
+    function tentaOnda(){
+      var o=ondaPede, st=pb.state(); if(!o||!PC) return;
+      if(o.k!==pb.keyOf(st.item)){ ondaPede=null; return; }
+      if(nativoK!==o.k||!(st.durMs>0)) return;
+      ondaPede=null;
+      inv('nativo_onda',{durMs:st.durMs,n:240}).then(function(v){ if(pb.keyOf(pb.state().item)===o.k) o.cb(v); },function(){});
+    }
+    var host={
+      t:rgT, base:PLAYER, programa:PROG, pc:PC, teclado:true,
+      estado:function(){ var s=pb.state(); return {item:s.item,playing:s.playing,paused:s.paused,posMs:s.posMs,durMs:s.durMs,idx:s.pos,count:s.order.length}; },
+      fila:function(){ return pb.queue(); },
+      tocarFila:function(i){ pb.playQueuePos(i); },
+      tocarLista:function(items,i){ pb.playList(items,i); },
+      alterna:function(){ pb.toggle(); }, proxima:function(){ pb.next(); }, anterior:function(){ pb.prev(); },
+      buscar:function(ms){ pb.seek(ms); }, pausar:function(){ pb.pause(); },
+      volume:function(){ return volMuted?0:volLevel; },
+      setVolume:function(v){ volLevel=Math.max(0,Math.min(2,v)); volMuted=false; updateVolUI(); },
+      post:function(m){ if(m&&m.type==='tempo') pb.setTempo(m); },
+      jogo:function(it){ return it?(folderOf(it.path)||''):''; },
+      titulo:titulo, podeGuardar:podeGuardar,
+      // atalhos: no programa sempre; no blog s\u00f3 com o player expandido aberto (sen\u00e3o as setas e o espa\u00e7o rolam a p\u00e1gina)
+      ativo:function(){ return PROG||expOpen; },
+      mini:PC?function(on){ inv('janela_mini',{on:on}); }:null,
+      ondaNativa:PC?function(it,cb){ ondaPede={k:pb.keyOf(it),cb:cb}; tentaOnda(); }:null
+    };
+    // \u2500\u2500 programa de PC: op\u00e7\u00f5es da janela, Discord, biblioteca \u2500\u2500
+    var opc={topo:lsG('rgTopo',false),fecharBandeja:lsG('rgFecharBandeja',!/Linux/.test(navigator.userAgent)),bandeja:false,discord:false};
+    var discordOn=lsG('rgDiscord',true), dUlt='';
+    function discordAtualiza(forca){
+      if(!PC||!opc.discord) return;
+      var st=pb.state(), it=st.item, liga=!!(discordOn&&it&&st.playing&&!st.paused);
+      var ini=Date.now()-(st.posMs||0), fim=st.durMs>0?ini+st.durMs:0;
+      var ch=liga?[pb.keyOf(it),Math.round(ini/5000)].join('|'):'off';
+      if(!forca&&ch===dUlt) return; dUlt=ch;
+      inv('discord',{ligado:liga,titulo:liga?titulo(it):'',jogo:liga?(folderOf(it.path)||''):'',ini:ini,fim:fim}).catch(function(){});
+    }
+    // biblioteca: as pastas da aba LOCAL s\u00e3o lidas de novo ao abrir o programa e quando a janela volta ao foco
+    // (m\u00fasicas novas aparecem sozinhas, e a busca avan\u00e7ada acha tudo)
+    var varrendo=false, varridaEm=0;
+    function bibliotecaVarre(aviso){
+      if(varrendo) return; varrendo=true; varridaEm=Date.now();
+      var ds=LOCAL_DIR.children.filter(function(c){ return c.type==='dir'&&c.ldir; });
+      Promise.all(ds.map(function(node){
+        return handleFor('dir:'+node.name.toLowerCase(),false).then(function(rec){
+          if(typeof rec==='string') return;
+          return scanDir(rec.handle,node.path,{n:20000}).then(function(ch){ node.children=ch; node.scanned=true; });
+        }).catch(function(){});
+      })).then(function(){
+        varrendo=false;
+        if(ds.length&&LOCAL_DIR.children.length&&indexRoot&&indexRoot.indexOf(LOCAL_DIR)<0) indexRoot.unshift(LOCAL_DIR);
+        if(mode==='folders'&&pathStack[0]===LOCAL_DIR&&!searchQuery()) load();
+        if(aviso) RGX.toast(rgT('Biblioteca atualizada','Library updated'));
+      });
+    }
+    function bibliotecaJanela(anc){
+      RGX.pop(anc,function(p){
+        var ds=LOCAL_DIR.children.filter(function(c){ return c.type==='dir'&&c.ldir; });
+        p.innerHTML='<div class="rgr-tit">'+esc(rgT('Pastas da biblioteca','Library folders'))+'</div>';
+        if(!ds.length){ var v=document.createElement('div'); v.className='rgr-nota'; v.textContent=rgT('Nenhuma pasta ainda.','No folders yet.'); p.appendChild(v); }
+        ds.forEach(function(node){
+          var l=document.createElement('div'); l.className='rgr-lin';
+          var n=document.createElement('span'); n.style.cssText='flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; n.textContent='\ud83d\udcc1 '+node.name;
+          var x=document.createElement('button'); x.type='button'; x.className='rgr-bt'; x.textContent='\u2715'; x.title=rgT('Tirar da biblioteca (a pasta continua no computador)','Remove from the library (the folder stays on the computer)');
+          x.addEventListener('click',function(){ localRemove(node); RGX.fechaPop(); bibliotecaJanela(anc); });
+          l.appendChild(n); l.appendChild(x); p.appendChild(l);
+        });
+        var b=document.createElement('div'); b.className='rgr-bts';
+        b.innerHTML='<button type="button" class="rgr-bt" data-a="add"></button><button type="button" class="rgr-bt" data-a="var"></button>';
+        b.querySelector('[data-a=add]').textContent=rgT('+ Adicionar pasta','+ Add folder');
+        b.querySelector('[data-a=var]').textContent=rgT('\u21bb Atualizar agora','\u21bb Refresh now');
+        b.addEventListener('click',function(e){ var a=e.target.getAttribute('data-a'); if(!a) return; RGX.fechaPop(); if(a==='add') abrirPasta(); else bibliotecaVarre(true); });
+        p.appendChild(b);
+        var nt=document.createElement('div'); nt.className='rgr-nota';
+        nt.textContent=rgT('As pastas ficam na aba LOCAL e s\u00e3o lidas de novo sempre que o programa abre ou volta ao foco: m\u00fasicas novas aparecem sozinhas e a busca avan\u00e7ada acha todas.','The folders live in the LOCAL tab and are read again whenever the program opens or regains focus: new music shows up by itself and the advanced search finds everything.');
+        p.appendChild(nt);
+      });
+    }
+    function extras(){
+      var x=[];
+      if(PC){
+        x.push({t:rgT('\ud83d\udccc Sempre no topo','\ud83d\udccc Always on top'),on:opc.topo,f:function(){ opc.topo=!opc.topo; lsS('rgTopo',opc.topo); inv('janela_opcoes',{c:{topo:opc.topo}}); }});
+        if(opc.bandeja) x.push({t:rgT('\u2b07 Fechar continua tocando na bandeja','\u2b07 Closing keeps playing in the tray'),on:opc.fecharBandeja,f:function(){ opc.fecharBandeja=!opc.fecharBandeja; lsS('rgFecharBandeja',opc.fecharBandeja); inv('janela_opcoes',{c:{fecharBandeja:opc.fecharBandeja}}); }});
+        if(opc.discord) x.push({t:rgT('\ud83c\udfae Mostrar no Discord','\ud83c\udfae Show on Discord'),on:discordOn,f:function(){ discordOn=!discordOn; lsS('rgDiscord',discordOn); discordAtualiza(true); }});
+        x.push({t:rgT('\ud83d\udcc1 Pastas da biblioteca\u2026','\ud83d\udcc1 Library folders\u2026'),f:function(){ bibliotecaJanela(document.querySelector('.rmais-btn')); }});
+      }
+      if(PROG) x.push({t:rgT('\u23ef Continuar sozinho ao abrir','\u23ef Resume by itself on start'),on:lsG('rgRetomarAuto',false),f:function(){ lsS('rgRetomarAuto',!lsG('rgRetomarAuto',false)); }});
+      return x;
+    }
+    function init(){
+      if(!window.RGRecursos) return;
+      RGX=RGRecursos(host);
+      // bot\u00e3o MAIS ao lado do \u00c1UDIO (player pequeno e expandido)
+      document.querySelectorAll('.rwav-btn').forEach(function(w){
+        var b=document.createElement('button'); b.type='button'; b.className='req-btn rmais-btn';
+        b.textContent=rgT('MAIS \u25be','MORE \u25be'); b.title=rgT('Velocidade e tom, timer, MilkDrop, modo mini, favoritas...','Speed and pitch, sleep timer, MilkDrop, mini mode, favorites...');
+        w.parentNode.insertBefore(b,w.nextSibling);
+        b.addEventListener('click',function(e){ e.stopPropagation(); RGX.menu(b,extras()); });
+        rgI18n.on(function(){ b.textContent=rgT('MAIS \u25be','MORE \u25be'); });
+      });
+      // estrela (favoritar) ao lado do "NOW PLAYING"
+      ['.rnow-l','.rexp-nl'].forEach(function(sel){ var el=document.querySelector(sel); if(el) el.appendChild(RGX.fav.botao(document.createElement('button'))); });
+      // forma de onda na barra do player expandido
+      if(expBar) RGX.onda.anexar(expBar,30);
+      // timer ligado: o bot\u00e3o MAIS mostra quanto falta
+      RGX.timer.ouvir(function(on,txt){ document.querySelectorAll('.rmais-btn').forEach(function(b){ b.textContent=on?'\u23fe '+txt:rgT('MAIS \u25be','MORE \u25be'); b.classList.toggle('on',on); }); });
+      RGX.tempo.ouvir(function(t){ document.querySelectorAll('.rmais-btn').forEach(function(b){ b.classList.toggle('on',t.speed!==1||t.semis!==0); }); });
+      RGX.fav.ouvir(function(){ if(mode==='playlists'&&plView===null||/^auto:/.test(String(plView))) renderPlaylists(); });
+      pb.on('track',function(){ RGX.faixaMudou(); discordAtualiza(); });
+      pb.on('state',function(e){ RGX.faixaMudou(); if(e&&e.stopped) RGX.filaAcabou(); discordAtualiza(); });
+      pb.on('position',function(){ RGX.posicao(); tentaOnda(); discordAtualiza(); });
+      pb.on('vis',function(d){ RGX.vis(d.osc); });
+      pb.on('loaded',function(e){ nativoK=e&&e.info&&e.info.engine==='native'?pb.keyOf(e.item):null; tentaOnda(); });
+      RGX.faixaMudou();
+      // continuar de onde parou: cart\u00e3o no player (ou sozinho, no programa, se a pessoa pediu)
+      setTimeout(function(){
+        var st=pb.state(); if(st.item||st.playing) return;
+        if(PROG&&lsG('rgRetomarAuto',false)&&RGX.retomar.dados()){ RGX.retomar.vai(); return; }
+        ['.rnow','.rexp-stage'].forEach(function(sel){ var el=document.querySelector(sel); if(el) RGX.retomar.cartao(el); });
+      },1500);
+      if(PC){
+        inv('janela_opcoes',{c:{topo:opc.topo,fecharBandeja:opc.fecharBandeja,pt:rgI18n.lang!=='en'}}).then(function(r){ if(r){ opc.bandeja=!!r.bandeja; opc.discord=!!r.discord; discordAtualiza(true); } }).catch(function(){});
+        rgI18n.on(function(l){ inv('janela_opcoes',{c:{pt:l!=='en'}}).catch(function(){}); });
+        setTimeout(function(){ bibliotecaVarre(false); },2500);
+        window.addEventListener('focus',function(){ if(Date.now()-varridaEm>90000) bibliotecaVarre(false); });
+      }
+    }
+    var sc=document.createElement('script'); sc.src=PLAYER+'rg-recursos.js?v=1'; sc.async=true; sc.onload=init;
+    (document.head||document.documentElement).appendChild(sc);
   })();
 
   // \u2500\u2500 Expandido \u2500\u2500

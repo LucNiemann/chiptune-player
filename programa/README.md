@@ -10,6 +10,13 @@ O mesmo Chiptune Player do site, como programa instalado:
 - os outros formatos (USF, PSF2, KSS, MPTM, bytebeat...) tocam pelos motores do player web;
 - a interface é a do site (`ui/`, gerada por `gerar-ui.py`), funciona sem internet; o acervo online continua lá;
 - abre músicas com duplo clique (associação de arquivos) e se atualiza sozinho pelo GitHub (Releases).
+- recursos do player (iguais no site e no Android): atalhos de teclado e "pular para" (J), continuar de onde parou,
+  timer para desligar, favoritas e mais tocadas, organizar e tirar duplicadas, barra com a forma de onda,
+  velocidade e tom (WSOLA + reamostragem: `src-tauri/src/tempo.rs`, o mesmo do `rg-worklet.js`), MilkDrop (Butterchurn);
+- só no PC (`src-tauri/src/pc.rs`): ícone na bandeja (fechar continua tocando), sempre no topo, modo mini,
+  biblioteca (as pastas da aba LOCAL são lidas de novo ao abrir e ao voltar ao foco), status no Discord
+  (precisa da variável `RG_DISCORD_ID` na compilação) e a forma de onda da faixa inteira, calculada pelo
+  próprio programa num processo à parte (`chiptune-player --rg-onda ...`).
 
 ## Compilar
 

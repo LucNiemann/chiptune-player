@@ -10,6 +10,8 @@ pub mod furnace;
 pub mod gz;
 pub mod motor;
 pub mod player;
+pub mod tempo;
+pub mod pc;
 
 /// diário do programa (as últimas mensagens): para achar problema no celular sem ferramenta de programador.
 /// Na tela: tocar 5 vezes no número da versão, no canto de baixo.
@@ -67,17 +69,22 @@ fn info(p: &Player, voltas: u32) -> Value {
 fn nativo_suporta(ext: String) -> bool { Cls::da_extensao(&ext).is_some() }
 
 #[tauri::command]
-fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>) -> Result<Value, String> {
+fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>, app: tauri::AppHandle) -> Result<Value, String> {
+    #[cfg(not(desktop))]
+    let _ = &app;
     let cls = Cls::da_extensao(&ext).ok_or("formato não suportado no player nativo")?;
     let (musica, pdx) = { let mut d = dados.lock().unwrap(); (std::mem::take(&mut d.musica), d.pdx.take()) };
     registra(&format!("abrir {} ({}, {} bytes, faixa {})", nome, cls.nome(), musica.len(), sub));
+    // (PC) guarda uma cópia para a forma de onda, calculada num processo à parte (pc.rs)
+    #[cfg(desktop)]
+    if let Some(u) = app.try_state::<pc::Ultima>() { *u.0.lock().unwrap() = Some((ext.clone(), nome.clone(), sub, musica.clone())); }
     if let Err(e) = p.abrir(cls, musica, &nome, sub, voltas, pdx) { registra(&format!("erro ao abrir: {}", e)); return Err(e); }
     Ok(info(&p, voltas))
 }
 
 /// comandos: {op: dur|seek|pause|resume|stop|volume|eq|mask|sub|loops|speed|info, ...}
 #[tauri::command]
-fn nativo_cmd(c: Value, p: tauri::State<Player>) -> Result<Value, String> {
+fn nativo_cmd(c: Value, p: tauri::State<Player>, ult: tauri::State<pc::Ultima>) -> Result<Value, String> {
     let op = c["op"].as_str().unwrap_or("");
     let num = |k: &str| c[k].as_f64().unwrap_or(0.0);
     match op {
@@ -95,9 +102,15 @@ fn nativo_cmd(c: Value, p: tauri::State<Player>) -> Result<Value, String> {
             let m: Vec<bool> = c["mask"].as_array().map(|a| a.iter().map(|v| v.as_bool().unwrap_or(true)).collect()).unwrap_or_default();
             let mut e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_mut() { f.motor.set_mascara(&m); }
         }
-        "sub" => { p.subfaixa(num("index") as i32); return Ok(info(&p, num("loops").max(1.0) as u32)); }
+        "sub" => { if let Some(u) = ult.0.lock().unwrap().as_mut() { u.2 = num("index") as i32; } p.subfaixa(num("index") as i32); return Ok(info(&p, num("loops").max(1.0) as u32)); }
         "loops" => { let mut e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_mut() { f.voltas = num("count").max(1.0) as u32; f.motor.set_voltas(f.voltas); } }
         "speed" => { let e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_ref() { f.motor.set_velocidade(num("v")); } }
+        "tempo" => {
+            // velocidade e tom (WSOLA + reamostragem, tempo.rs); o que já estava pronto (0,3 s) toca como estava
+            let (sp, se) = (num("speed"), num("semis"));
+            let mut e = p.estado.lock().unwrap();
+            if (e.tempo.speed - sp.clamp(0.25, 4.0)).abs() > 1e-6 || (e.tempo.semis - se).abs() > 1e-6 { e.tempo.set(sp, se); }
+        }
         "info" => return Ok(info(&p, num("loops").max(1.0) as u32)),
         _ => return Err(format!("comando desconhecido: {}", op)),
     }
@@ -250,6 +263,7 @@ fn midia_info(title: String, artist: String, album: String, playing: bool, app: 
                 let _ = c.set_playback(if playing { MediaPlayback::Playing { progress: None } } else { MediaPlayback::Paused { progress: None } });
             } }
         }
+        pc::bandeja_dica(&app, &if title.is_empty() { String::new() } else if album.is_empty() { title.clone() } else { format!("{} — {}", title, album) });
     }
     #[cfg(not(desktop))]
     { let _ = (title, artist, album, playing, app); }
@@ -285,6 +299,25 @@ async fn tokio_sleep() { std::thread::sleep(std::time::Duration::from_secs(4)); 
 #[cfg(desktop)]
 fn sys_pt() -> bool { false }
 
+/// processo à parte (o próprio programa com --rg-onda): renderiza a faixa e escreve os picos em JSON
+/// args: arquivo ext nome sub dur_ms n pasta
+pub fn onda_cli(a: &[String]) {
+    let g = |i: usize| a.get(i).cloned().unwrap_or_default();
+    let dados = std::fs::read(g(0)).unwrap_or_default();
+    let Some(cls) = Cls::da_extensao(&g(1)) else { println!("[]"); return; };
+    let sub: i32 = g(3).parse().unwrap_or(0);
+    let dur: f64 = g(4).parse().unwrap_or(0.0);
+    let n: usize = g(5).parse().unwrap_or(240);
+    let pasta = std::path::PathBuf::from(g(6));
+    let Ok(p) = Player::novo(pasta, Box::new(|_| {}), false) else { println!("[]"); return; };
+    if p.abrir(cls, dados, &g(2), sub, 1, None).is_err() { println!("[]"); return; }
+    let mut e = p.estado.lock().unwrap();
+    if let Some(f) = e.faixa.as_mut() { f.set_duracao(dur, false, dur, 0.0); }
+    let v = player::picos(&mut e, dur / 1000.0, n);
+    let s: Vec<String> = v.iter().map(|x| format!("{:.3}", x)).collect();
+    println!("[{}]", s.join(","));
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     // versão portátil: com um arquivo "portatil" ao lado do programa, tudo que ele guarda (configurações, playlists,
@@ -304,7 +337,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             let arqs: Vec<String> = args.into_iter().skip(1).filter(|a| !a.starts_with('-') && std::path::Path::new(a).is_file()).collect();
             if !arqs.is_empty() { let _ = app.emit("rg-abrir", arqs); }
-            if let Some(w) = app.get_webview_window("main") { let _ = w.unminimize(); let _ = w.set_focus(); }
+            pc::mostrar_janela(app);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_process::init());
     b.setup(|app| {
@@ -358,9 +391,13 @@ pub fn run() {
             procurar_atualizacao(app.handle().clone());
             #[cfg(desktop)]
             { let m = iniciar_midia(app); app.manage(m); }
+            app.manage(pc::Ultima(Mutex::new(None)));
+            // ícone na bandeja do sistema (PC)
+            #[cfg(desktop)]
+            pc::iniciar_bandeja(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]
@@ -368,11 +405,18 @@ pub fn run() {
             // (e também a cada redimensionamento depois de aberta: vale mesmo se o programa for fechado à força)
             let quer = match ev { tauri::WindowEvent::CloseRequested { .. } => true,
                 tauri::WindowEvent::Resized(_) => JANELA_PRONTA.load(std::sync::atomic::Ordering::Relaxed), _ => false };
-            if quer && w.label() == "main" {
+            if quer && w.label() == "main" && !pc::MINI.load(std::sync::atomic::Ordering::SeqCst) {
                 if !w.is_maximized().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
                     if let (Ok(t), Ok(sf)) = (w.inner_size(), w.scale_factor()) {
                         janela_grava(w.app_handle(), t.width as f64 / sf, t.height as f64 / sf);
                     }
+                }
+            }
+            // fechar a janela: o player continua tocando no ícone da bandeja (se a pessoa quiser assim)
+            if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
+                if w.label() == "main" && pc::FECHAR_BANDEJA.load(std::sync::atomic::Ordering::SeqCst) && pc::BANDEJA_OK.load(std::sync::atomic::Ordering::SeqCst) {
+                    api.prevent_close();
+                    let _ = w.hide();
                 }
             }
             }

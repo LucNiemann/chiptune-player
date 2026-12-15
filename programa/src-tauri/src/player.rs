@@ -79,6 +79,7 @@ pub struct Estado {
     pub sr: u32,
     tap: VecDeque<f32>,
     tap_fim: u64,             // quadro (do contador de renderizados) da última amostra do tap
+    pub tempo: crate::tempo::Tempo,   // velocidade e tom
 }
 
 pub struct Player {
@@ -107,7 +108,7 @@ impl Player {
         let sr = if com_som { iniciar_saida(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone()) } else { 44100 };
         let estado = Arc::new(Mutex::new(Estado {
             faixa: None, volume: 1.0, vol_atual: 1.0, eq: vec![], pre: 1.0, eq_on: false, pausado: false, sr,
-            tap: VecDeque::with_capacity(TAP_N), tap_fim: 0,
+            tap: VecDeque::with_capacity(TAP_N), tap_fim: 0, tempo: crate::tempo::Tempo::novo(),
         }));
         let p = Player { estado, fila, tocados, prontos, limpar, pausa, pasta };
         if com_som { p.iniciar_threads(eventos); }
@@ -141,8 +142,10 @@ impl Player {
                     let mut e = est.lock().unwrap();
                     let (t, p) = (tocados.load(Ordering::Relaxed), prontos.load(Ordering::Relaxed));
                     let sr = e.sr as f64;
+                    let vel = if e.tempo.ativo { e.tempo.speed } else { 1.0 };
                     if let Some(f) = e.faixa.as_mut() {
-                        let lag = p.saturating_sub(t) as f64 / sr * 1000.0;
+                        // o que está na fila ainda vai tocar: em tempo da música, multiplicado pela velocidade
+                        let lag = p.saturating_sub(t) as f64 / sr * 1000.0 * vel;
                         let mut pos = (f.pos_render - lag).max(0.0);
                         let terminou = f.fim_quadro.map(|q| t >= q).unwrap_or(false);
                         if terminou { pos = pos.max(f.dur_ms); }
@@ -166,6 +169,7 @@ impl Player {
         self.prontos.store(t, Ordering::SeqCst);
         let mut e = self.estado.lock().unwrap();
         e.tap.clear(); e.tap_fim = t;
+        e.tempo.limpa();
     }
 
     pub fn tocados(&self) -> u64 { self.tocados.load(Ordering::Relaxed) }
@@ -251,34 +255,31 @@ impl Estado {
     fn renderizar_bloco(&mut self, l: &mut [f32], r: &mut [f32], quadro: u64) -> bool {
         let sr = self.sr as f64;
         let n = l.len();
-        let ms = n as f64 / sr * 1000.0;
         let Some(f) = self.faixa.as_mut() else { return false; };
-        if f.fim_quadro.is_some() { l.fill(0.0); r.fill(0.0); }
+        if !self.tempo.ativo { fonte(f, sr, l, r, quadro); }
         else {
-            let mut fim = f.motor.render(l, r);
-            f.relogio_ms += ms;
-            // VGM com loop e durações medidas: posição pelo próprio relógio (o motor volta a contar do início do loop)
-            let pos = if f.proprio { f.relogio_ms } else { f.motor.pos_ms() };
-            f.pos_render = pos;
-            if f.proprio && f.dur_ms > 0.0 && !f.fading && pos >= f.dur_ms { f.fading = true; f.fade_ini = pos; }
-            if f.fading {
-                let fm = if f.fade_ms > 0.0 { f.fade_ms } else { FADE_MS };
-                let g0 = 1.0 - (pos - f.fade_ini) / fm;
-                let g1 = 1.0 - (pos + ms - f.fade_ini) / fm;
-                for i in 0..n { let g = (g0 + (g1 - g0) * i as f64 / n as f64).max(0.0) as f32; l[i] *= g; r[i] *= g; }
-                if g1 <= 0.0 { fim = true; }
+            // velocidade e tom: a música entra no Tempo em blocos e sai já esticada/reamostrada
+            let mut i = 0;
+            let mut guarda = 0;
+            while i < n && guarda < 256 {
+                guarda += 1;
+                i += self.tempo.sai(&mut l[i..], &mut r[i..]);
+                if i >= n { break; }
+                let k = BLOCO.min(self.tempo.espaco());
+                if k == 0 { break; }
+                let (mut sl, mut sr_) = (vec![0f32; k], vec![0f32; k]);
+                fonte(f, sr, &mut sl, &mut sr_, quadro + i as u64);
+                self.tempo.entra(&sl, &sr_);
             }
-            // silêncio: faixas que terminam antes da duração informada
-            let mut s = 0f32; let mut k = 0; while k < n { s += l[k] * l[k] + r[k] * r[k]; k += 4; }
-            let silencio = (s / (n as f32 / 2.0)).sqrt() < 0.0008;
-            f.renderizado_ms += ms;
-            if !silencio { f.ouviu = true; f.silencio_ms = 0.0; } else { f.silencio_ms += ms; }
-            if !f.motor.algum_mudo() && !f.fading {
-                if f.ouviu && f.silencio_ms >= SILENCIO_FIM_MS { fim = true; }
-                if !f.ouviu && f.renderizado_ms >= SEM_SOM_FIM_MS { fim = true; }
-            }
-            if fim { f.fim_quadro = Some(quadro + n as u64); }
+            for k in i..n { l[k] = 0.0; r[k] = 0.0; }
         }
+        self.pos_processa(l, r, quadro);
+        true
+    }
+
+    /// depois da música: guarda o som para a interface, equalizador, volume e limitador
+    fn pos_processa(&mut self, l: &mut [f32], r: &mut [f32], quadro: u64) {
+        let n = l.len();
         // guarda o som (antes do volume) para o espectro e o osciloscópio da interface
         for i in 0..n {
             if self.tap.len() >= TAP_N { self.tap.pop_front(); }
@@ -294,7 +295,38 @@ impl Estado {
             if self.eq_on { for q in self.eq.iter_mut() { a = q.passa(0, a); b = q.passa(1, b); } }
             l[i] = limitador(a * self.vol_atual); r[i] = limitador(b * self.vol_atual);
         }
-        true
+    }
+}
+
+/// a música em si: motor → fim pela duração (fade) → silêncio que encerra a faixa
+fn fonte(f: &mut Faixa, sr: f64, l: &mut [f32], r: &mut [f32], quadro: u64) {
+    let n = l.len();
+    let ms = n as f64 / sr * 1000.0;
+    if f.fim_quadro.is_some() { l.fill(0.0); r.fill(0.0); }
+    else {
+        let mut fim = f.motor.render(l, r);
+        f.relogio_ms += ms;
+        // VGM com loop e durações medidas: posição pelo próprio relógio (o motor volta a contar do início do loop)
+        let pos = if f.proprio { f.relogio_ms } else { f.motor.pos_ms() };
+        f.pos_render = pos;
+        if f.proprio && f.dur_ms > 0.0 && !f.fading && pos >= f.dur_ms { f.fading = true; f.fade_ini = pos; }
+        if f.fading {
+            let fm = if f.fade_ms > 0.0 { f.fade_ms } else { FADE_MS };
+            let g0 = 1.0 - (pos - f.fade_ini) / fm;
+            let g1 = 1.0 - (pos + ms - f.fade_ini) / fm;
+            for i in 0..n { let g = (g0 + (g1 - g0) * i as f64 / n as f64).max(0.0) as f32; l[i] *= g; r[i] *= g; }
+            if g1 <= 0.0 { fim = true; }
+        }
+        // silêncio: faixas que terminam antes da duração informada
+        let mut s = 0f32; let mut k = 0; while k < n { s += l[k] * l[k] + r[k] * r[k]; k += 4; }
+        let silencio = (s / (n as f32 / 2.0)).sqrt() < 0.0008;
+        f.renderizado_ms += ms;
+        if !silencio { f.ouviu = true; f.silencio_ms = 0.0; } else { f.silencio_ms += ms; }
+        if !f.motor.algum_mudo() && !f.fading {
+            if f.ouviu && f.silencio_ms >= SILENCIO_FIM_MS { fim = true; }
+            if !f.ouviu && f.renderizado_ms >= SEM_SOM_FIM_MS { fim = true; }
+        }
+        if fim { f.fim_quadro = Some(quadro + n as u64); }
     }
 }
 
@@ -423,4 +455,30 @@ pub fn renderizar_offline(e: &mut Estado, max_s: f64) -> (Vec<f32>, Vec<f32>) {
         if fim || q >= max_q { break; }
     }
     (ls, rs)
+}
+
+/// forma de onda da faixa: renderiza sem placa de som até `max_s` (ou o fim) e devolve o pico de cada uma das
+/// `n` partes, de 0 a 1 (normalizado pelo maior pico). Usado pelo processo à parte do programa (--rg-onda).
+pub fn picos(e: &mut Estado, max_s: f64, n: usize) -> Vec<f32> {
+    let n = n.max(1);
+    let total = (max_s * e.sr as f64).max(1.0) as u64;
+    let mut pk = vec![0f32; n];
+    let mut q = 0u64;
+    let t0 = std::time::Instant::now();
+    loop {
+        let mut l = vec![0f32; BLOCO]; let mut r = vec![0f32; BLOCO];
+        if !e.renderizar_bloco(&mut l, &mut r, q) { break; }
+        for i in 0..BLOCO {
+            let k = (((q + i as u64) as f64 / total as f64) * n as f64) as usize;
+            if k >= n { break; }
+            let v = l[i].abs().max(r[i].abs());
+            if v > pk[k] { pk[k] = v; }
+        }
+        q += BLOCO as u64;
+        let fim = e.faixa.as_ref().and_then(|f| f.fim_quadro).map(|x| q >= x).unwrap_or(false);
+        if fim || q >= total || t0.elapsed().as_secs() > 35 { break; }
+    }
+    let mx = pk.iter().cloned().fold(0f32, f32::max);
+    if mx > 1e-6 { for v in pk.iter_mut() { *v /= mx; } }
+    pk
 }

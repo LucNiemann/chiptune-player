@@ -5,6 +5,8 @@
 # Segredos do repositório (Settings → Secrets and variables → Actions):
 #   TAURI_SIGNING_PRIVATE_KEY          chave que assina as atualizações (sem ela o programa não aceita a versão nova)
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD senha da chave (vazia)
+# Variável (Settings → Secrets and variables → Actions → Variables; não é segredo):
+#   RG_DISCORD_ID                      ID do aplicativo do Discord (status "Ouvindo Chiptune Player"); sem ela a opção não aparece
 #   ANDROID_KEYSTORE_BASE64            o .jks do Android em base64 (a mesma chave sempre: o celular só atualiza assim)
 #   ANDROID_KEYSTORE_PASSWORD          senha do .jks
 name: Programa
@@ -53,6 +55,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          RG_DISCORD_ID: ${{ vars.RG_DISCORD_ID }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: programa
