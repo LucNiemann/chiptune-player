@@ -131,6 +131,12 @@ fn salvar_arquivo(req: tauri::ipc::Request, app: tauri::AppHandle) -> Result<Str
     let tauri::ipc::InvokeBody::Raw(b) = req.body() else { return Err("esperava bytes".into()) };
     let nome = desfazer_url(req.headers().get("rg-nome").and_then(|v| v.to_str().ok()).unwrap_or("arquivo"));
     let nome: String = nome.chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '_' } else { c }).collect();
+    // no PC a pessoa escolhe onde salvar (janela "Salvar como" do sistema): grava exatamente ali
+    if let Some(c) = req.headers().get("rg-caminho").and_then(|v| v.to_str().ok()) {
+        let c = std::path::PathBuf::from(desfazer_url(c));
+        std::fs::write(&c, b).map_err(|e| format!("{} ({})", e, c.display()))?;
+        return Ok(c.display().to_string());
+    }
     let base = pasta_downloads(&app).join("Chiptune Player");
     std::fs::create_dir_all(&base).map_err(|e| format!("{} ({})", e, base.display()))?;
     let (raiz, ext) = match nome.rfind('.') { Some(i) if i > 0 => (nome[..i].to_string(), nome[i..].to_string()), _ => (nome.clone(), String::new()) };
@@ -139,6 +145,14 @@ fn salvar_arquivo(req: tauri::ipc::Request, app: tauri::AppHandle) -> Result<Str
     while c.exists() { c = base.join(format!("{} ({}){}", raiz, k, ext)); k += 1; }
     std::fs::write(&c, b).map_err(|e| format!("{} ({})", e, c.display()))?;
     Ok(c.display().to_string())
+}
+
+/// pasta sugerida na janela "Salvar como" (Downloads/Chiptune Player, criada se faltar)
+#[tauri::command]
+fn pasta_salvar(app: tauri::AppHandle) -> String {
+    let base = pasta_downloads(&app).join("Chiptune Player");
+    let _ = std::fs::create_dir_all(&base);
+    base.display().to_string()
 }
 
 fn pasta_downloads(app: &tauri::AppHandle) -> std::path::PathBuf {
@@ -279,12 +293,17 @@ pub fn run() {
             // janela: cabe na tela (notebook de 768 px de altura) e abre sempre no meio
             #[cfg(desktop)]
             if let Some(w) = app.get_webview_window("main") {
-                if let Ok(Some(m)) = w.current_monitor() {
-                    let (sf, ms) = (m.scale_factor(), m.size());
+                let m = w.current_monitor().ok().flatten().or_else(|| w.primary_monitor().ok().flatten());
+                if let Some(m) = m {
+                    // a posição é calculada aqui (no Linux o center() roda antes da janela ter tamanho e deixa o canto no meio)
+                    let (sf, ms, mp) = (m.scale_factor(), m.size(), m.position());
                     let (mw, mh) = (ms.width as f64 / sf, ms.height as f64 / sf);
-                    let _ = w.set_size(tauri::LogicalSize::new(1360f64.min(mw * 0.94), 860f64.min(mh * 0.90)));
-                }
-                let _ = w.center();
+                    let (lw, lh) = (1360f64.min(mw * 0.94), 860f64.min(mh * 0.90));
+                    let _ = w.set_size(tauri::LogicalSize::new(lw, lh));
+                    let x = mp.x as f64 / sf + (mw - lw) / 2.0;
+                    let y = mp.y as f64 / sf + ((mh - lh) / 2.0 - 16.0).max(0.0);   // um pouco acima do meio: a barra de tarefas fica embaixo
+                    let _ = w.set_position(tauri::LogicalPosition::new(x, y));
+                } else { let _ = w.center(); }
             }
             let pasta = app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir());
             let _ = std::fs::create_dir_all(&pasta);
@@ -319,7 +338,7 @@ pub fn run() {
             { let m = iniciar_midia(app); app.manage(m); }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, listar_pasta, pastas_iniciais, midia_info, diario])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Chiptune Player");
 }

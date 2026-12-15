@@ -1,7 +1,8 @@
 /*
   Chiptune Player (programa) — Copyright (C) 2026 Luc Niemann — SPDX-License-Identifier: GPL-3.0-or-later
   Downloads dentro do programa: o que o site baixaria pelo navegador (áudio convertido, arquivo com tags,
-  durações) é gravado pelo programa na pasta Downloads/Chiptune Player do computador ou do celular.
+  durações, playlists .m3u) é gravado pelo programa. No PC a pessoa escolhe onde (janela "Salvar como");
+  no celular vai para a pasta Download/Chiptune Player.
 */
 (function () {
   var T = null;
@@ -17,11 +18,35 @@
     setTimeout(function () { d.remove(); }, erro ? 7000 : 5000);
   }
   var pt = !/^en/i.test((window.rgI18n && rgI18n.lang) || navigator.language || 'pt');
+  var ANDROID = /Android/i.test(navigator.userAgent);
+  // PC: janela "Salvar como" do sistema, abrindo na última pasta usada (na 1ª vez, Downloads/Chiptune Player).
+  // Celular: grava direto em Download/Chiptune Player. Devolve o caminho escolhido, '' (padrão) ou null (cancelou)
+  function ondeSalvar(nome) {
+    if (ANDROID) return Promise.resolve('');
+    var ult = null; try { ult = localStorage.getItem('rgPastaSalvar'); } catch (e) {}
+    return (ult ? Promise.resolve(ult) : T.core.invoke('pasta_salvar')).then(function (dir) {
+      var s = /\\/.test(dir) && !/\//.test(dir) ? '\\' : '/';
+      var ext = (/\.([A-Za-z0-9]{1,8})$/.exec(nome || '') || [])[1];
+      var op = { title: pt ? 'Salvar como' : 'Save as', defaultPath: dir.replace(/[\\/]+$/, '') + s + nome };
+      if (ext) op.filters = [{ name: ext.toUpperCase(), extensions: [ext] }, { name: pt ? 'Todos os arquivos' : 'All files', extensions: ['*'] }];
+      return T.core.invoke('plugin:dialog|save', { options: op });
+    }).then(function (c) {
+      if (!c) return null;
+      try { localStorage.setItem('rgPastaSalvar', String(c).replace(/[\\/][^\\/]*$/, '')); } catch (e) {}
+      return c;
+    }, function () { return ''; });   // janela indisponível: salva na pasta padrão
+  }
   function salvar(href, nome) {
+    nome = nome || 'arquivo';
+    // os bytes primeiro: o site libera o link do arquivo (blob:) logo depois do clique, e a janela espera a pessoa
     return fetch(href).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
-      return T.core.invoke('salvar_arquivo', new Uint8Array(b), { headers: { 'rg-nome': encodeURIComponent(nome || 'arquivo') } });
-    }).then(function (c) { aviso((pt ? 'Salvo em ' : 'Saved to ') + c); },
-      function (e) { aviso((pt ? 'Não deu para salvar: ' : 'Could not save: ') + e, true); });
+      return ondeSalvar(nome).then(function (onde) {
+        if (onde === null) return;
+        var h = { 'rg-nome': encodeURIComponent(nome) };
+        if (onde) h['rg-caminho'] = encodeURIComponent(onde);
+        return T.core.invoke('salvar_arquivo', new Uint8Array(b), { headers: h }).then(function (c) { aviso((pt ? 'Salvo em ' : 'Saved to ') + c); });
+      });
+    }).catch(function (e) { aviso((pt ? 'Não deu para salvar: ' : 'Could not save: ') + e, true); });
   }
   function eDownload(a) { return a && a.download && /^(blob:|data:)/.test(a.href || ''); }
   var clique = HTMLAnchorElement.prototype.click;

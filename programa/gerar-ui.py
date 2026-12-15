@@ -90,7 +90,12 @@ ROD = r"""
     if(!caminhos||!caminhos.length||!window.rgTocarAvulso) return;
     var lista=[];
     Promise.all(caminhos.map(function(c){
-      if(/\.m3u8?$/i.test(c)) return bytes(c).then(function(b){ return m3u(new TextDecoder(/\.m3u8$/i.test(c)?'utf-8':'windows-1252').decode(b),pasta(c)); });
+      if(/\.m3u8?$/i.test(c)) return bytes(c).then(function(b){
+        var txt; try{ txt=new TextDecoder('utf-8',{fatal:true}).decode(b); }catch(e){ txt=new TextDecoder('windows-1252').decode(b); }
+        // playlist salva pelo player (links do acervo/internet): entra nas playlists e toca
+        if(window.rgAbrirPlaylist&&(/^#RG-FAIXA:/m.test(txt)||/^\s*https?:\/\//m.test(txt))){ try{ window.rgAbrirPlaylist(txt,nome(c)); }catch(e){ alert('N\u00e3o deu para abrir: '+(e&&e.message||e)); } return []; }
+        return m3u(txt,pasta(c));
+      });
       return [{arquivo:c}];
     })).then(function(grupos){
       grupos.forEach(function(g){ g.forEach(function(x){ lista.push(x); }); });
@@ -100,6 +105,7 @@ ROD = r"""
         return lidos[x.arquivo];
       }));
     }).then(function(dados){
+      if(!lista.length) return;
       var itens=[], vistos={};
       lista.forEach(function(x,i){
         var d=dados[i]; (d.libs||[]).forEach(function(l){ if(!vistos[l.name]){ vistos[l.name]=1; itens.push(l); } });

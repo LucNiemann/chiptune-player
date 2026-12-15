@@ -4,5 +4,5 @@
   "description": "janela de pastas e arquivos do sistema (só no computador)",
   "platforms": ["linux", "windows", "macOS"],
   "windows": ["main"],
-  "permissions": ["dialog:allow-open"]
+  "permissions": ["dialog:allow-open", "dialog:allow-save"]
 }
