@@ -94,6 +94,21 @@ extern "C" {
     fn rgm_midi_used_channels() -> c_uint;
     fn rgm_midi_set_mute_mask(m: c_uint);
     fn rgm_midi_seek_ms(ms: c_double);
+
+    fn ssf_begin();
+    fn ssf_add_psf(f: *const u8, len: c_int) -> c_int;
+    fn ssf_start(rate: c_int) -> c_int;
+    fn ssf_render(buf: *mut i16, frames: c_int) -> c_int;
+    fn ssf_mute(mask: u32);
+    fn snsf_begin();
+    fn snsf_add_psf(f: *const u8, len: c_int) -> c_int;
+    fn snsf_start(rate: c_int) -> c_int;
+    fn snsf_render(buf: *mut i16, frames: c_int) -> c_int;
+    fn psx_rg_begin() -> c_int;
+    fn psx_rg_add_psf(f: *const u8, len: c_int) -> c_int;
+    fn psx_rg_start(rate: c_int) -> c_int;
+    fn psx_rg_render(buf: *mut i16, frames: c_int) -> c_int;
+    fn psx_rg_mute(caladas: c_uint);
 }
 
 fn texto(p: *const c_char) -> String {
@@ -102,11 +117,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
-        match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi" }
+        match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -119,10 +135,15 @@ impl Cls {
             "spc" | "nsf" | "nsfe" | "gbs" | "ay" | "hes" => Cls::Gme,
             "mod" | "s3m" | "xm" | "it" | "mptm" => Cls::Xmp,
             "mid" | "midi" | "rmi" | "smf" => Cls::Midi,
+            "ssf" | "minissf" => Cls::Ssf,
+            "snsf" | "minisnsf" => Cls::Snsf,
+            "psf" | "minipsf" | "psf1" | "minipsf1" => Cls::Psf,
             _ => return None,
         })
     }
     /// nível de saída de cada formato (igual ao player web, para os ganhos medidos continuarem valendo)
+    /// formatos da família PSF: vêm em vários arquivos (_lib primeiro, a faixa, _lib2...), a duração vem das etiquetas
+    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf) }
     pub fn ganho(&self) -> f32 {
         match self { Cls::Gme | Cls::Xmp | Cls::Mdx => 0.5, _ => 1.0 }
     }
@@ -170,6 +191,9 @@ pub struct Motor {
     dc_k: f32,
     bl: Vec<f32>,
     br: Vec<f32>,
+    blocos: Vec<Vec<u8>>,      // PSF: os arquivos na ordem de carga
+    quadros: u64,              // PSF: quadros já tocados (a posição)
+    i16buf: Vec<i16>,
 }
 
 pub static mut MIDI_SF: Option<PathBuf> = None;
@@ -182,7 +206,22 @@ impl Motor {
             cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], faixa: sub.max(0), sid_song: 0,
             mdx_caminhos: None, proprio: false, fim: false, dc: [0.0; 4],
             dc_k: 1.0 - 2.0 * std::f32::consts::PI * 10.0 / sr as f32, bl: vec![], br: vec![],
+            blocos: vec![], quadros: 0, i16buf: vec![],
         };
+        if cls.psf() {
+            // os dados vêm como [u32 tamanho][arquivo] repetido, na ordem do psflib
+            let d = std::mem::take(&mut m.dados);
+            let mut i = 0usize;
+            while i + 4 <= d.len() {
+                let n = u32::from_le_bytes([d[i], d[i + 1], d[i + 2], d[i + 3]]) as usize; i += 4;
+                if i + n > d.len() { break; }
+                m.blocos.push(d[i..i + n].to_vec()); i += n;
+            }
+            if m.blocos.is_empty() { return Err("PSF sem dados".into()); }
+            m.psf_iniciar()?;
+            m.contar_vozes();
+            return Ok(m);
+        }
         unsafe {
             match cls {
                 Cls::Vgm => {
@@ -234,11 +273,39 @@ impl Motor {
                     }
                     if rgm_midi_open(m.dados.as_ptr(), m.dados.len() as c_int) != 0 { return Err("MIDI não abriu".into()); }
                 }
+                _ => {}   // PSF: aberto acima
             }
         }
         m.contar_vozes();
         m.set_indefinido(false);
         Ok(m)
+    }
+
+    fn psf_iniciar(&mut self) -> Result<(), String> {
+        unsafe {
+            match self.cls {
+                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(),
+                Cls::Psf => { if psx_rg_begin() != 0 { return Err("PSF: a BIOS do PlayStation não abriu".into()); } }
+                _ => {}
+            }
+            for (k, b) in self.blocos.iter().enumerate() {
+                let r = match self.cls { Cls::Ssf => ssf_add_psf(b.as_ptr(), b.len() as c_int), Cls::Snsf => snsf_add_psf(b.as_ptr(), b.len() as c_int), _ => psx_rg_add_psf(b.as_ptr(), b.len() as c_int) };
+                if r != 0 { return Err(format!("{} inválido (arquivo {}, {})", self.cls.nome().to_uppercase(), k + 1, r)); }
+            }
+            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
+            if r != 0 { return Err(format!("{}: não carregou", self.cls.nome().to_uppercase())); }
+        }
+        self.quadros = 0;
+        if self.cls == Cls::Ssf || self.cls == Cls::Psf { self.aplicar_mudos(); }
+        Ok(())
+    }
+
+    fn psf_render(&mut self, n: usize) -> usize {
+        if self.i16buf.len() < n * 2 { self.i16buf.resize(n * 2, 0); }
+        let p = self.i16buf.as_mut_ptr();
+        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
+        self.quadros += n as u64;
+        got.max(0) as usize
     }
 
     fn contar_vozes(&mut self) {
@@ -250,7 +317,9 @@ impl Motor {
                 Cls::Sid => (rgm_sid_chips().max(1) * 3) as usize,
                 Cls::Mdx => rgm_mdx_tracks() as usize,
                 Cls::Midi => 16,
-                Cls::V2m => 0,
+                Cls::Ssf => 32,
+                Cls::Psf => 24,
+                _ => 0,
             }
         };
         self.mudo = vec![false; self.n_vozes];
@@ -262,7 +331,11 @@ impl Motor {
         if self.bl.len() < n { self.bl.resize(n, 0.0); self.br.resize(n, 0.0); }
         let (bl, br) = (self.bl.as_mut_ptr(), self.br.as_mut_ptr());
         let mut fim = false;
-        unsafe {
+        if self.cls.psf() {
+            let got = self.psf_render(n);
+            for i in 0..n { self.bl[i] = self.i16buf[i * 2] as f32 / 32768.0; self.br[i] = self.i16buf[i * 2 + 1] as f32 / 32768.0; }
+            if got < n { fim = true; }   // o emulador parou de vez
+        } else { unsafe {
             match self.cls {
                 Cls::Vgm => { rgm_vgm_render(bl, br, n as c_uint); fim = rgm_vgm_ended() != 0; }
                 Cls::Gme => { rgm_gme_render(bl, br, n as c_int); fim = rgm_gme_ended() != 0; }
@@ -271,8 +344,9 @@ impl Motor {
                 Cls::Mdx => { rgm_mdx_render(bl, br, n as c_int); fim = rgm_mdx_ended() != 0; }
                 Cls::V2m => { let g = rgm_v2m_render(bl, br, n as u32); fim = g == 0; }
                 Cls::Midi => { rgm_midi_render(bl, br, n as c_int); fim = rgm_midi_ended() != 0; }
+                _ => {}
             }
-        }
+        } }
         // tira o DC (passa-altas de 1 polo em ~10 Hz) e aplica o nível do formato
         let g = self.cls.ganho();
         let k = self.dc_k;
@@ -297,6 +371,7 @@ impl Motor {
                 Cls::Mdx => rgm_mdx_pos_ms(),
                 Cls::V2m => rgm_v2m_pos_ms(),
                 Cls::Midi => rgm_midi_pos_ms(),
+                _ => self.quadros as f64 * 1000.0 / self.sr as f64,
             }
         }
     }
@@ -319,7 +394,7 @@ impl Motor {
                 Cls::Mdx => rgm_mdx_length_ms(),
                 Cls::V2m => rgm_v2m_length_ms(),
                 Cls::Midi => rgm_midi_length_ms(),
-                Cls::Vgm => 0.0,
+                _ => 0.0,   // VGM sem cabeçalho; PSF: a duração vem das etiquetas (a interface lê)
             }
         };
         let dd = if dd > 0.0 { dd } else { 0.0 };
@@ -346,6 +421,12 @@ impl Motor {
                 Cls::Gme => { if ms < self.pos_ms() { rgm_gme_seek_ms(0); } rgm_gme_seek_ms(ms as c_int); }
                 Cls::Sid => rgm_sid_skip_to_ms(ms),
                 Cls::Mdx => if let Some((a, b)) = &self.mdx_caminhos { rgm_mdx_skip_to_ms(ms, a.as_ptr() as *mut c_char, b.as_ptr() as *mut c_char); },
+                _ => {
+                    // PSF: recomeça e emula sem tocar até o ponto (bem mais rápido que o tempo real)
+                    let alvo = (ms * self.sr as f64 / 1000.0) as u64;
+                    if alvo < self.quadros { let _ = self.psf_iniciar(); }
+                    while self.quadros < alvo { let k = ((alvo - self.quadros) as usize).min(4096); self.psf_render(k); }
+                }
             }
         }
         self.aplicar_mudos();
@@ -364,6 +445,8 @@ impl Motor {
                         Cls::Sid => rgm_sid_set_mute_mask(k),
                         Cls::Mdx => rgm_mdx_set_mute_mask(k as c_int),
                         Cls::Midi => rgm_midi_set_mute_mask(k),
+                        Cls::Ssf => ssf_mute(k),
+                        Cls::Psf => psx_rg_mute(k),
                         _ => {}
                     }
                 }
@@ -404,6 +487,12 @@ impl Motor {
                     if i == 8 { grupos.push(Grupo { name: if n == 9 { "OKI MSM6258".into() } else { "PCM8".into() }, voices: vec![] }); }
                     let nm = if i < 8 { format!("FM {}", i + 1) } else { format!("PCM {}", i - 7) }; nomes.push(nm.clone()); grupos.last_mut().unwrap().voices.push(Voz { idx: i, name: nm });
                 },
+                Cls::Ssf => for i in 0..n { nomes.push(format!("SCSP {}", i + 1)); },
+                Cls::Psf => {
+                    let mut g = Grupo { name: "PlayStation SPU".into(), voices: vec![] };
+                    for i in 0..n { let nm = format!("Voz {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
+                    grupos.push(g);
+                }
                 Cls::Midi => { let u = rgm_midi_used_channels(); for i in 0..16 { nomes.push(format!("{}{}", if i == 9 { "Bateria".to_string() } else { format!("Canal {}", i + 1) }, if (u >> i) & 1 == 1 { "" } else { " (vazio)" })); } }
                 _ => for i in 0..n { nomes.push(format!("Ch {}", i + 1)); },
             }
@@ -456,7 +545,7 @@ impl Drop for Motor {
         unsafe {
             match self.cls {
                 Cls::Vgm => rgm_vgm_close(), Cls::Gme => rgm_gme_close(), Cls::Xmp => rgm_xmp_close(),
-                Cls::Sid => rgm_sid_close(), Cls::Mdx => rgm_mdx_close(), Cls::V2m => rgm_v2m_close(), Cls::Midi => {}
+                Cls::Sid => rgm_sid_close(), Cls::Mdx => rgm_mdx_close(), Cls::V2m => rgm_v2m_close(), _ => {}
             }
         }
     }

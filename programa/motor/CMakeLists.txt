@@ -120,9 +120,27 @@ add_library(rg_midi STATIC ${LG}/rgm_midi.c)
 target_include_directories(rg_midi PRIVATE ${C} ${L}/FluidLite/include ${CMAKE_BINARY_DIR}/fluidlite)
 target_link_libraries(rg_midi PUBLIC fluidlite-static)
 
+# ── formatos PSF: SSF (Saturn: Highly Theoretical), SNSF (SNES: snsf9x/Snes9x), PSF (PlayStation: Highly Experimental) ──
+# fontes em fontes/ (as mesmas do player web, com as mudanças do Registro Gamer marcadas no código)
+set(FO ${CMAKE_CURRENT_SOURCE_DIR}/fontes)
+add_library(rg_ssf STATIC ${FO}/rgssf.c ${FO}/ht/satsound.c ${FO}/ht/yam.c ${FO}/ht/c68k/c68k.c ${FO}/ht/c68k/c68kexec.c)
+target_include_directories(rg_ssf PRIVATE ${FO} ${FO}/ht ${L}/zlib)
+target_compile_definitions(rg_ssf PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG C68K_NO_JUMP_TABLE)
+set(SN ${FO}/snsf9x)
+add_library(rg_snsf STATIC ${FO}/rgsnsf.cpp ${SN}/SNESSystem.cpp ${SN}/snes9x/cpu.cpp ${SN}/snes9x/cpuexec.cpp ${SN}/snes9x/cpuops.cpp
+  ${SN}/snes9x/dma.cpp ${SN}/snes9x/globals.cpp ${SN}/snes9x/memmap.cpp ${SN}/snes9x/ppu.cpp ${SN}/snes9x/sdd1.cpp ${SN}/snes9x/sa1.cpp
+  ${SN}/snes9x/apu/apu.cpp ${SN}/snes9x/apu/SNES_SPC.cpp ${SN}/snes9x/apu/SNES_SPC_misc.cpp ${SN}/snes9x/apu/SNES_SPC_state.cpp
+  ${SN}/snes9x/apu/SPC_DSP.cpp ${SN}/snes9x/apu/SPC_Filter.cpp)
+target_include_directories(rg_snsf PRIVATE ${SN} ${SN}/snes9x ${SN}/snes9x/apu ${L}/zlib)
+target_compile_definitions(rg_snsf PRIVATE NDEBUG HAVE_STDINT_H BLARGG_LITTLE_ENDIAN=1)
+file(GLOB HESRC ${FO}/he/*.c)
+add_library(rg_psx STATIC ${FO}/rgpsx.c ${HESRC})
+target_include_directories(rg_psx PRIVATE ${FO} ${FO}/he ${L}/zlib)
+target_compile_definitions(rg_psx PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG)
+
 # ── tudo junto ──
 add_library(rgmotor INTERFACE)
-target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_z)
+target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_z)
 
 # teste: renderiza uma música em WAV (rgwav arquivo saida.wav [faixa] [segundos])
 add_executable(rgwav teste/rgwav.cpp)
@@ -130,4 +148,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_z gme_static xmp_static fluidlite-static)

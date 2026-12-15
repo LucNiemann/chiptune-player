@@ -45,5 +45,6 @@ fn main() {
     if alvo.contains("apple") { println!("cargo:rustc-link-lib=dylib=c++"); }
     println!("cargo:rerun-if-changed=../motor/CMakeLists.txt");
     println!("cargo:rerun-if-changed=../motor/ligacoes");
+    println!("cargo:rerun-if-changed=../motor/fontes");
     tauri_build::build()
 }
