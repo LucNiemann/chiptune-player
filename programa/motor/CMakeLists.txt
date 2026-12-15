@@ -188,6 +188,11 @@ target_include_directories(rg_rgx PRIVATE ${RX} ${RX}/adplug ${RX}/binio ${RX}/a
 target_compile_definitions(rg_rgx PRIVATE NDEBUG pxINCLUDE_OGGVORBIS pxINCLUDE_OGGVORBIS_STB NOSDL_MIXER)
 if(NOT MSVC)
   target_compile_definitions(rg_rgx PRIVATE stricmp=strcasecmp)
+else()
+  # PMD: as estruturas dos arquivos (P86, PPS, PZI) são empacotadas; no MSVC, empacota tudo nesses arquivos
+  file(GLOB RXPMD ${RX}/pmd/fmgen/*.cpp ${RX}/pmd/pmdwin/*.cpp)
+  set_source_files_properties(${RXPMD} PROPERTIES COMPILE_OPTIONS "/Zp1")
+  target_compile_definitions(rg_rgx PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
 endif()
 set_target_properties(rg_rgx PROPERTIES CXX_STANDARD 17)
 
