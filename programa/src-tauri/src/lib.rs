@@ -268,6 +268,9 @@ pub fn run() {
             let h = app.handle().clone();
             let pasta = app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir());
             let _ = std::fs::create_dir_all(&pasta);
+            // o Furnace guarda configurações na pasta pessoal: no celular ela não existe, usa a do programa
+            #[cfg(target_os = "android")]
+            if std::env::var("HOME").map(|h| h.is_empty() || h == "/").unwrap_or(true) { std::env::set_var("HOME", &pasta); }
             // motor do Furnace (biblioteca à parte, junto do programa)
             let mut ps = vec![];
             if let Ok(r) = app.path().resource_dir() { ps.push(r.join("rgfurnace")); ps.push(r); }

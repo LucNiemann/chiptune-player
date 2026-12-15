@@ -40,7 +40,8 @@
       "icons/icon.ico"
     ],
     "resources": {
-      "../ui/player/soundfonts/gmgsx-plus.sf2": "soundfonts/gmgsx-plus.sf2"
+      "../ui/player/soundfonts/gmgsx-plus.sf2": "soundfonts/gmgsx-plus.sf2",
+      "rgfurnace/*": "rgfurnace/"
     },
     "windows": {
       "nsis": {

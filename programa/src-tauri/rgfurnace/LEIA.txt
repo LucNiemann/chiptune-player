@@ -1,0 +1,1 @@
+Aqui entra o motor do Furnace (rgfurnace.dll / librgfurnace.so), feito por programa/furnace/compilar.sh.
