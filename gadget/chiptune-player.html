@@ -146,6 +146,13 @@
 .rexp-ctl-vol{display:flex;align-items:center;gap:5px;flex:1;min-width:0;justify-content:flex-end}
 .rexp-ctl-vol .rvol-segs{height:18px;flex:none;width:90px}
 .rexp-ctl-vol .rvol-pct{font-size:9px;color:#2a5a2a;min-width:28px;text-align:right;flex-shrink:0}
+/* tela estreita (celular, janela pequena): os controles em tr&#234;s linhas, sem se atropelar */
+@media (max-width:640px){
+#rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;justify-content:center;row-gap:8px;padding:8px 10px}
+#rexp:not(.wide) .rexp-ctl-center{order:1;flex:0 0 100%;justify-content:center}
+#rexp:not(.wide) .rexp-ctl-vol{order:2;flex:1 1 100%;justify-content:center;flex-wrap:wrap;row-gap:6px}
+#rexp:not(.wide) .rexp-ctl-search{order:3;flex:1 1 100%}
+}
 .rexp-pp{width:50px;height:42px;font-size:22px;background:rgba(57,255,20,.1);border:1px solid var(--g2);border-radius:6px;color:var(--g);cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .rexp-pp:hover{background:rgba(57,255,20,.2)}.rexp-pp:disabled{opacity:.3;cursor:default}
 .rexp-nav{width:42px;height:36px;background:rgba(57,255,20,.07);border:1px solid #1e3a1e;border-radius:4px;color:var(--g2);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:13px;font-family:inherit;letter-spacing:-1px}

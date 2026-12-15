@@ -139,13 +139,21 @@ add_library(rg_psx STATIC ${FO}/rgpsx.c ${HESRC})
 target_include_directories(rg_psx PRIVATE ${FO} ${FO}/he ${L}/zlib)
 target_compile_definitions(rg_psx PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG)
 
+# ── GSF (Game Boy Advance): viogsf (VBA-M, de kode54) ──
+set(VG ${FO}/viogsf/vbam)
+add_library(rg_gsf STATIC ${FO}/rggsf.cpp ${VG}/apu/Multi_Buffer.cpp ${VG}/apu/Gb_Oscs.cpp ${VG}/apu/Gb_Apu.cpp ${VG}/apu/Effects_Buffer.cpp
+  ${VG}/apu/Blip_Buffer.cpp ${VG}/gba/Sound.cpp ${VG}/gba/GBA.cpp ${VG}/gba/GBA-thumb.cpp ${VG}/gba/GBA-arm.cpp ${VG}/gba/bios.cpp)
+target_include_directories(rg_gsf PRIVATE ${FO}/viogsf ${VG} ${L}/zlib)
+target_compile_definitions(rg_gsf PRIVATE NDEBUG)
+set_target_properties(rg_gsf PROPERTIES CXX_STANDARD 11)
+
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
 add_library(rg_sap STATIC ${FO}/asap.c)
 target_include_directories(rg_sap PRIVATE ${FO})
 
 # ── tudo junto ──
 add_library(rgmotor INTERFACE)
-target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_z)
+target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_z)
 
 # teste: renderiza uma música em WAV (rgwav arquivo saida.wav [faixa] [segundos])
 add_executable(rgwav teste/rgwav.cpp)
@@ -153,4 +161,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_z gme_static xmp_static fluidlite-static)

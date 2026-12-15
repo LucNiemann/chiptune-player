@@ -43,7 +43,6 @@ body>#rgcp{max-width:420px}
 </head>
 <body>
 <script src="rg-programa.js"></script>
-<script>if(/Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace('movel.html');</script>
 """
 ROD = """
 <script>
@@ -71,7 +70,11 @@ ROD = """
 </body>
 </html>
 """
-open(os.path.join(UI, 'index.html'), 'w', encoding='utf-8').write(CAB + g + ROD)
+import json as _j
+VER = _j.load(open(os.path.join(AQUI, 'src-tauri', 'tauri.conf.json')))['version']
+BUILD = os.environ.get('GITHUB_RUN_NUMBER', 'local')
+SELO = '<div id="rg-versao" style="position:fixed;right:6px;bottom:4px;z-index:2147483000;font:9px monospace;color:#2a5a2a;opacity:.7;padding:6px">v%s · build %s</div>' % (VER, BUILD)
+open(os.path.join(UI, 'index.html'), 'w', encoding='utf-8').write(CAB + g + SELO + ROD)
 # ── celular (programa para Android): a interface do gadget do celular, só na parte do Chiptune ──
 MOB = os.environ.get('RG_GADGET_MOBILE') or os.path.join(os.path.dirname(REPO), 'registro-gamer', 'gadget-mobile.html')
 if not os.path.exists(MOB): MOB = os.path.join(REPO, 'gadget', 'gadget-mobile.html')

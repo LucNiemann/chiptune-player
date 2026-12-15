@@ -338,9 +338,9 @@ fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpa
             falhou.store(false, Ordering::SeqCst);
             let r = abrir_saida(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), falhou.clone(), if sr0 > 0 { Some(sr0) } else { None });
             let stream = match r {
-                Ok((st, sr)) => { if sr0 == 0 { sr0 = sr; let _ = tx.send(sr); } Some(st) }
+                Ok((st, sr)) => { crate::registra(&format!("saída de som aberta: {} Hz", sr)); if sr0 == 0 { sr0 = sr; let _ = tx.send(sr); } Some(st) }
                 Err(e) => {
-                    eprintln!("sem saída de som ({})", e);
+                    crate::registra(&format!("sem saída de som ({})", e));
                     if sr0 == 0 { sr0 = 44100; let _ = tx.send(sr0); }
                     // sem placa de som: consome o som no tempo certo, em silêncio, e tenta de novo depois
                     if !muda { muda = true; saida_muda(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), sr0); }
@@ -354,11 +354,11 @@ fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpa
             loop {
                 std::thread::sleep(Duration::from_millis(300));
                 if stream.is_none() { if muda { loop { std::thread::sleep(Duration::from_secs(3600)); } } break; }
-                if falhou.load(Ordering::SeqCst) { eprintln!("som: o fluxo caiu, abrindo de novo"); break; }
+                if falhou.load(Ordering::SeqCst) { crate::registra("som: o fluxo caiu, abrindo de novo"); break; }
                 let t = tocados.load(Ordering::Relaxed);
                 let espera = fila.lock().map(|q| q.len() > 4096).unwrap_or(false);
                 if t != ultimo || pausa.load(Ordering::Relaxed) || !espera { ultimo = t; parado = std::time::Instant::now(); }
-                else if parado.elapsed() > Duration::from_millis(1500) { eprintln!("som: o fluxo parou, abrindo de novo"); break; }
+                else if parado.elapsed() > Duration::from_millis(1500) { crate::registra("som: o fluxo parou, abrindo de novo"); break; }
             }
             drop(stream);
             std::thread::sleep(Duration::from_millis(200));
@@ -379,7 +379,7 @@ fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar:
     let sr = conf.sample_rate.0;
     let canais = cfg.channels() as usize;
     conf.buffer_size = cpal::BufferSize::Default;
-    let err = move |e| { eprintln!("som: {}", e); falhou.store(true, Ordering::SeqCst); };
+    let err = move |e| { crate::registra(&format!("som: {}", e)); falhou.store(true, Ordering::SeqCst); };
     macro_rules! saida {
         ($t:ty, $conv:expr) => {
             dev.build_output_stream(&conf, move |out: &mut [$t], _: &cpal::OutputCallbackInfo| {

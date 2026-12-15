@@ -113,10 +113,14 @@ jobs:
           mkdir -p saida
           find programa/src-tauri/gen/android -name "*.apk" -path "*release*" -exec cp {} saida/ \;
           ls -la saida
-          for f in saida/*.apk; do mv "$f" "saida/Chiptune-Player-Android.apk"; break; done
+          for f in saida/*.apk; do mv "$f" "saida/Chiptune-Player-Android-build${{ github.run_number }}.apk"; break; done
       - uses: actions/upload-artifact@v4
         with: { name: chiptune-player-android, path: saida/*.apk }
       - name: Publicar o APK
-        if: github.ref_type == 'tag'
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
-        run: gh release upload "${{ github.ref_name }}" saida/Chiptune-Player-Android.apk --clobber -R ${{ github.repository }}
+        run: |
+          # versão (tag): vai junto dos instaladores; teste: vai para o rascunho "teste" (sai o APK anterior)
+          R="${{ github.ref_type == 'tag' && github.ref_name || 'teste' }}"
+          for i in 1 2 3 4 5 6 7 8 9 10; do gh release view "$R" -R ${{ github.repository }} >/dev/null 2>&1 && break; sleep 60; done
+          if [ "$R" = teste ]; then gh release view teste -R ${{ github.repository }} --json assets --jq '.assets[].name' | grep '\.apk$' | while read a; do gh release delete-asset teste "$a" -y -R ${{ github.repository }}; done; fi
+          gh release upload "$R" saida/*.apk --clobber -R ${{ github.repository }}

@@ -152,3 +152,38 @@
   window.rgAndroidPede = function (p) { fila.push(p); };
   window.rgAndroidFila = function () { var r = { pedidos: fila.splice(0), midia: window.rgMidiaEstado || null }; return JSON.stringify(r); };
 })();
+
+/* Diário: erros da interface vão para o diário do programa; 5 toques no número da versão (canto de baixo) mostram tudo */
+(function () {
+  var T = null;
+  try { T = window.__TAURI__ || (window.top && window.top.__TAURI__); } catch (e) {}
+  if (!T || !T.core) return;
+  function log(m) { try { T.core.invoke('rg_log', { msg: String(m).slice(0, 600) }); } catch (e) {} }
+  var onde = window === window.top ? 'tela' : 'conversor';
+  window.addEventListener('error', function (e) { log('[' + onde + '] erro: ' + (e.message || e) + (e.filename ? ' (' + String(e.filename).split('/').pop() + ':' + e.lineno + ')' : '')); });
+  window.addEventListener('unhandledrejection', function (e) { log('[' + onde + '] erro: ' + (e.reason && (e.reason.message || e.reason))); });
+  ['error', 'warn'].forEach(function (k) { var o = console[k]; console[k] = function () { try { log('[' + onde + '] ' + k + ': ' + Array.prototype.map.call(arguments, function (a) { return a && a.message || String(a); }).join(' ')); } catch (e) {} return o.apply(console, arguments); }; });
+  if (window !== window.top) return;
+  var toques = 0, tempo = 0;
+  document.addEventListener('click', function (e) {
+    var v = document.getElementById('rg-versao'); if (!v) return;
+    var r = v.getBoundingClientRect();
+    if (e.clientX < r.left - 20 || e.clientY < r.top - 20) return;
+    var agora = Date.now(); toques = agora - tempo < 1500 ? toques + 1 : 1; tempo = agora;
+    if (toques < 5) return; toques = 0;
+    T.core.invoke('diario').then(function (txt) {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#020602;color:#9f9;display:flex;flex-direction:column;font:11px/1.4 monospace';
+      ov.innerHTML = '<div style="display:flex;gap:8px;padding:8px;border-bottom:1px solid #1f3a1f"><b style="flex:1;padding:6px">Diário do Chiptune Player</b>' +
+        '<button data-a="c" style="background:#123f12;color:#cfc;border:1px solid #3a8a3a;border-radius:6px;padding:6px 12px">Copiar</button>' +
+        '<button data-a="x" style="background:none;color:#9f9;border:1px solid #2a5a2a;border-radius:6px;padding:6px 12px">Fechar</button></div><pre style="flex:1;overflow:auto;margin:0;padding:8px;white-space:pre-wrap;word-break:break-all"></pre>';
+      ov.querySelector('pre').textContent = (navigator.userAgent + '\n' + (document.getElementById('rg-versao') || {}).textContent + '\n\n' + (txt || '(vazio)'));
+      ov.addEventListener('click', function (ev) {
+        var b = ev.target.closest('button'); if (!b) return;
+        if (b.getAttribute('data-a') === 'x') ov.remove();
+        else { var t = ov.querySelector('pre').textContent; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { b.textContent = 'Copiado!'; }, function () { var s = document.createRange(); s.selectNodeContents(ov.querySelector('pre')); var g = getSelection(); g.removeAllRanges(); g.addRange(s); }); }
+      });
+      document.body.appendChild(ov);
+    });
+  }, true);
+})();

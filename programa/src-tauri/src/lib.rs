@@ -10,6 +10,17 @@ pub mod gz;
 pub mod motor;
 pub mod player;
 
+/// diário do programa (as últimas mensagens): para achar problema no celular sem ferramenta de programador.
+/// Na tela: tocar 5 vezes no número da versão, no canto de baixo.
+static DIARIO: Mutex<std::collections::VecDeque<String>> = Mutex::new(std::collections::VecDeque::new());
+pub fn registra(m: &str) {
+    eprintln!("{}", m);
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    if let Ok(mut d) = DIARIO.lock() { if d.len() >= 300 { d.pop_front(); } d.push_back(format!("{:02}:{:02}:{:02} {}", (t / 3600 + 21) % 24, t / 60 % 60, t % 60, m)); }
+}
+#[tauri::command]
+fn diario() -> String { DIARIO.lock().map(|d| d.iter().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default() }
+
 use motor::Cls;
 use player::{Evento, Player};
 use serde_json::{json, Value};
@@ -58,7 +69,8 @@ fn nativo_suporta(ext: String) -> bool { Cls::da_extensao(&ext).is_some() }
 fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>) -> Result<Value, String> {
     let cls = Cls::da_extensao(&ext).ok_or("formato não suportado no player nativo")?;
     let (musica, pdx) = { let mut d = dados.lock().unwrap(); (std::mem::take(&mut d.musica), d.pdx.take()) };
-    p.abrir(cls, musica, &nome, sub, voltas, pdx)?;
+    registra(&format!("abrir {} ({}, {} bytes, faixa {})", nome, cls.nome(), musica.len(), sub));
+    if let Err(e) = p.abrir(cls, musica, &nome, sub, voltas, pdx) { registra(&format!("erro ao abrir: {}", e)); return Err(e); }
     Ok(info(&p, voltas))
 }
 
@@ -211,7 +223,7 @@ fn midia_info(title: String, artist: String, album: String, playing: bool, app: 
 
 /// teste automático (variável RG_TESTE = arquivo .js rodado na janela): o script escreve aqui
 #[tauri::command]
-fn rg_log(msg: String) { println!("[ui] {}", msg); }
+fn rg_log(msg: String) { println!("[ui] {}", msg); registra(&msg); }
 
 /// atualização automática: ao abrir, olha a última versão publicada no GitHub (Releases) e pergunta se instala
 #[cfg(desktop)]
@@ -279,7 +291,7 @@ pub fn run() {
             { let m = iniciar_midia(app); app.manage(m); }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, listar_pasta, pastas_iniciais, midia_info])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, listar_pasta, pastas_iniciais, midia_info, diario])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Chiptune Player");
 }

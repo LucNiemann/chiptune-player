@@ -40,6 +40,7 @@ class MainActivity : TauriActivity() {
       v.setPadding(b.left, b.top, b.right, b.bottom)
       WindowInsetsCompat.CONSUMED
     }
+    ViewCompat.requestApplyInsets(raiz)
     @Suppress("DEPRECATION")
     run { window.statusBarColor = 0xFF070D07.toInt(); window.navigationBarColor = 0xFF070D07.toInt() }
     // aviso de "tocando" (Android 13+ pede permissão) e o serviço que mantém o som com a tela apagada
