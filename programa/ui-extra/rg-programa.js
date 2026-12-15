@@ -5,7 +5,7 @@
 */
 (function () {
   var T = null;
-  try { T = window.__TAURI__ || (window.parent && window.parent.__TAURI__) || (window.top && window.top.__TAURI__); } catch (e) {}
+  try { T = (window.top && window.top.__TAURI__) || window.__TAURI__; } catch (e) { T = window.__TAURI__; }   // a da janela principal (no Windows o iframe também tem uma, mas os avisos só chegam na principal)
   if (!T || !T.core) return;
   function aviso(txt, erro) {
     var d = document.createElement('div');
@@ -156,7 +156,7 @@
 /* Diário: erros da interface vão para o diário do programa; 5 toques no número da versão (canto de baixo) mostram tudo */
 (function () {
   var T = null;
-  try { T = window.__TAURI__ || (window.top && window.top.__TAURI__); } catch (e) {}
+  try { T = (window.top && window.top.__TAURI__) || window.__TAURI__; } catch (e) { T = window.__TAURI__; }
   if (!T || !T.core) return;
   function log(m) { try { T.core.invoke('rg_log', { msg: String(m).slice(0, 600) }); } catch (e) {} }
   var onde = window === window.top ? 'tela' : 'conversor';

@@ -114,6 +114,10 @@ extern "C" {
     fn gsf_start(rate: c_int) -> c_int;
     fn gsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn gsf_mute(m: c_int);
+    fn usf_rg_begin();
+    fn usf_rg_add_psf(f: *const u8, len: c_int) -> c_int;
+    fn usf_rg_start(rate: c_int) -> c_int;
+    fn usf_rg_render(buf: *mut i16, frames: c_int) -> c_int;
 
     fn ASAP_New() -> *mut c_void;
     fn ASAP_Delete(a: *mut c_void);
@@ -140,12 +144,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Usf }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
         match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
-                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur" }
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Usf => "usf" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -163,6 +167,7 @@ impl Cls {
             "psf" | "minipsf" | "psf1" | "minipsf1" => Cls::Psf,
             "sap" => Cls::Sap,
             "gsf" | "minigsf" => Cls::Gsf,
+            "usf" | "miniusf" => Cls::Usf,
             // módulos de tracker que o Furnace abre (o mesmo EXT_FUR do rg-player.js)
             "fur" | "dmf" | "ftm" | "0cc" | "dnm" | "eft" | "tfm" | "tfe" | "vge" | "btm" | "fc" | "fc13" | "fc14" | "smod" => Cls::Fur,
             _ => return None,
@@ -170,7 +175,7 @@ impl Cls {
     }
     /// nível de saída de cada formato (igual ao player web, para os ganhos medidos continuarem valendo)
     /// formatos da família PSF: vêm em vários arquivos (_lib primeiro, a faixa, _lib2...), a duração vem das etiquetas
-    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf) }
+    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Usf) }
     pub fn ganho(&self) -> f32 {
         match self { Cls::Gme | Cls::Xmp | Cls::Mdx => 0.5, _ => 1.0 }
     }
@@ -351,16 +356,16 @@ impl Motor {
     fn psf_iniciar(&mut self) -> Result<(), String> {
         unsafe {
             match self.cls {
-                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(), Cls::Gsf => gsf_begin(),
+                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(), Cls::Gsf => gsf_begin(), Cls::Usf => usf_rg_begin(),
                 Cls::Psf => { if psx_rg_begin() != 0 { return Err("PSF: a BIOS do PlayStation não abriu".into()); } }
                 _ => {}
             }
             for (k, b) in self.blocos.iter().enumerate() {
                 let r = match self.cls { Cls::Ssf => ssf_add_psf(b.as_ptr(), b.len() as c_int), Cls::Snsf => snsf_add_psf(b.as_ptr(), b.len() as c_int),
-                    Cls::Gsf => gsf_add_psf(b.as_ptr(), b.len() as c_int), _ => psx_rg_add_psf(b.as_ptr(), b.len() as c_int) };
+                    Cls::Gsf => gsf_add_psf(b.as_ptr(), b.len() as c_int), Cls::Usf => usf_rg_add_psf(b.as_ptr(), b.len() as c_int), _ => psx_rg_add_psf(b.as_ptr(), b.len() as c_int) };
                 if r != 0 { return Err(format!("{} inválido (arquivo {}, {})", self.cls.nome().to_uppercase(), k + 1, r)); }
             }
-            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), Cls::Gsf => gsf_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
+            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), Cls::Gsf => gsf_start(self.sr as c_int), Cls::Usf => usf_rg_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
             if r != 0 { return Err(format!("{}: não carregou", self.cls.nome().to_uppercase())); }
         }
         self.quadros = 0;
@@ -371,7 +376,7 @@ impl Motor {
     fn psf_render(&mut self, n: usize) -> usize {
         if self.i16buf.len() < n * 2 { self.i16buf.resize(n * 2, 0); }
         let p = self.i16buf.as_mut_ptr();
-        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), Cls::Gsf => gsf_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
+        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), Cls::Gsf => gsf_render(p, n as c_int), Cls::Usf => usf_rg_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
         self.quadros += n as u64;
         got.max(0) as usize
     }
