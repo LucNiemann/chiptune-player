@@ -120,7 +120,12 @@ jobs:
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: |
           # versão (tag): vai junto dos instaladores; teste: vai para o rascunho "teste" (sai o APK anterior)
-          R="${{ github.ref_type == 'tag' && github.ref_name || 'teste' }}"
-          for i in 1 2 3 4 5 6 7 8 9 10; do gh release view "$R" -R ${{ github.repository }} >/dev/null 2>&1 && break; sleep 60; done
-          if [ "$R" = teste ]; then gh release view teste -R ${{ github.repository }} --json assets --jq '.assets[].name' | grep '\.apk$' | while read a; do gh release delete-asset teste "$a" -y -R ${{ github.repository }}; done; fi
-          gh release upload "$R" saida/*.apk --clobber -R ${{ github.repository }}
+          R="${{ github.ref_type == 'tag' && github.ref_name || 'teste' }}"; REPO=${{ github.repository }}
+          ID=""
+          for i in $(seq 1 20); do ID=$(gh api "repos/$REPO/releases?per_page=50" --jq ".[]|select(.tag_name==\"$R\")|.id" | head -1); [ -n "$ID" ] && break; sleep 30; done
+          [ -n "$ID" ] || { echo "release $R não encontrada"; exit 1; }
+          for A in $(gh api "repos/$REPO/releases/$ID/assets" --jq '.[]|select(.name|endswith(".apk"))|.id'); do gh api -X DELETE "repos/$REPO/releases/assets/$A"; done
+          for f in saida/*.apk; do
+            curl -sS -f -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
+              --data-binary @"$f" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$(basename "$f")" >/dev/null
+          done
