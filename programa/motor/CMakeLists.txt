@@ -138,9 +138,13 @@ add_library(rg_psx STATIC ${FO}/rgpsx.c ${HESRC})
 target_include_directories(rg_psx PRIVATE ${FO} ${FO}/he ${L}/zlib)
 target_compile_definitions(rg_psx PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG)
 
+# ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
+add_library(rg_sap STATIC ${FO}/asap.c)
+target_include_directories(rg_sap PRIVATE ${FO})
+
 # ── tudo junto ──
 add_library(rgmotor INTERFACE)
-target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_z)
+target_link_libraries(rgmotor INTERFACE rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_z)
 
 # teste: renderiza uma música em WAV (rgwav arquivo saida.wav [faixa] [segundos])
 add_executable(rgwav teste/rgwav.cpp)
@@ -148,4 +152,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_z gme_static xmp_static fluidlite-static)

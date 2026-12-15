@@ -109,7 +109,25 @@ extern "C" {
     fn psx_rg_start(rate: c_int) -> c_int;
     fn psx_rg_render(buf: *mut i16, frames: c_int) -> c_int;
     fn psx_rg_mute(caladas: c_uint);
+
+    fn ASAP_New() -> *mut c_void;
+    fn ASAP_Delete(a: *mut c_void);
+    fn ASAP_SetSampleRate(a: *mut c_void, sr: c_int);
+    fn ASAP_Load(a: *mut c_void, nome: *const c_char, d: *const u8, len: c_int) -> bool;
+    fn ASAP_GetInfo(a: *const c_void) -> *const c_void;
+    fn ASAP_MutePokeyChannels(a: *mut c_void, mask: c_int);
+    fn ASAP_PlaySong(a: *mut c_void, song: c_int, dur: c_int) -> bool;
+    fn ASAP_GetPosition(a: *const c_void) -> c_int;
+    fn ASAP_Seek(a: *mut c_void, pos: c_int) -> bool;
+    fn ASAP_Generate(a: *mut c_void, buf: *mut u8, len: c_int, fmt: c_int) -> c_int;
+    fn ASAPInfo_GetTitle(i: *const c_void) -> *const c_char;
+    fn ASAPInfo_GetChannels(i: *const c_void) -> c_int;
+    fn ASAPInfo_GetSongs(i: *const c_void) -> c_int;
+    fn ASAPInfo_GetDefaultSong(i: *const c_void) -> c_int;
+    fn ASAPInfo_GetDuration(i: *const c_void, song: c_int) -> c_int;
+    fn ASAPInfo_GetLoop(i: *const c_void, song: c_int) -> bool;
 }
+const ASAP_S16LE: c_int = 1;
 
 fn texto(p: *const c_char) -> String {
     if p.is_null() { return String::new(); }
@@ -117,12 +135,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
         match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
-                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf" }
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -138,6 +156,7 @@ impl Cls {
             "ssf" | "minissf" => Cls::Ssf,
             "snsf" | "minisnsf" => Cls::Snsf,
             "psf" | "minipsf" | "psf1" | "minipsf1" => Cls::Psf,
+            "sap" => Cls::Sap,
             _ => return None,
         })
     }
@@ -194,7 +213,10 @@ pub struct Motor {
     blocos: Vec<Vec<u8>>,      // PSF: os arquivos na ordem de carga
     quadros: u64,              // PSF: quadros já tocados (a posição)
     i16buf: Vec<i16>,
+    asap: *mut c_void,         // SAP: o tocador ASAP
+    asap_canais: i32,
 }
+unsafe impl Send for Motor {}
 
 pub static mut MIDI_SF: Option<PathBuf> = None;
 static mut MIDI_PRONTO: bool = false;
@@ -206,8 +228,22 @@ impl Motor {
             cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], faixa: sub.max(0), sid_song: 0,
             mdx_caminhos: None, proprio: false, fim: false, dc: [0.0; 4],
             dc_k: 1.0 - 2.0 * std::f32::consts::PI * 10.0 / sr as f32, bl: vec![], br: vec![],
-            blocos: vec![], quadros: 0, i16buf: vec![],
+            blocos: vec![], quadros: 0, i16buf: vec![], asap: std::ptr::null_mut(), asap_canais: 1,
         };
+        if cls == Cls::Sap {
+            unsafe {
+                m.asap = ASAP_New();
+                ASAP_SetSampleRate(m.asap, sr as c_int);
+                let n = CString::new(if nome.is_empty() { "musica.sap".to_string() } else { nome.rsplit('/').next().unwrap_or("musica.sap").to_string() }).unwrap_or_default();
+                if !ASAP_Load(m.asap, n.as_ptr(), m.dados.as_ptr(), m.dados.len() as c_int) { return Err("SAP não abriu".into()); }
+                let inf = ASAP_GetInfo(m.asap);
+                m.asap_canais = ASAPInfo_GetChannels(inf).max(1);
+                if sub <= 0 { m.faixa = ASAPInfo_GetDefaultSong(inf); }
+                ASAP_PlaySong(m.asap, m.faixa, -1);
+            }
+            m.contar_vozes();
+            return Ok(m);
+        }
         if cls.psf() {
             // os dados vêm como [u32 tamanho][arquivo] repetido, na ordem do psflib
             let d = std::mem::take(&mut m.dados);
@@ -319,6 +355,7 @@ impl Motor {
                 Cls::Midi => 16,
                 Cls::Ssf => 32,
                 Cls::Psf => 24,
+                Cls::Sap => (self.asap_canais * 4) as usize,
                 _ => 0,
             }
         };
@@ -331,7 +368,17 @@ impl Motor {
         if self.bl.len() < n { self.bl.resize(n, 0.0); self.br.resize(n, 0.0); }
         let (bl, br) = (self.bl.as_mut_ptr(), self.br.as_mut_ptr());
         let mut fim = false;
-        if self.cls.psf() {
+        if self.cls == Cls::Sap {
+            let ch = self.asap_canais as usize;
+            if self.i16buf.len() < n * ch { self.i16buf.resize(n * ch, 0); }
+            let got = unsafe { ASAP_Generate(self.asap, self.i16buf.as_mut_ptr() as *mut u8, (n * ch * 2) as c_int, ASAP_S16LE) };
+            let q = (got.max(0) as usize) / (2 * ch);
+            for i in 0..n {
+                if i < q { let a = self.i16buf[i * ch] as f32 / 32768.0; self.bl[i] = a; self.br[i] = if ch > 1 { self.i16buf[i * ch + 1] as f32 / 32768.0 } else { a }; }
+                else { self.bl[i] = 0.0; self.br[i] = 0.0; }
+            }
+            if q < n { fim = true; }
+        } else if self.cls.psf() {
             let got = self.psf_render(n);
             for i in 0..n { self.bl[i] = self.i16buf[i * 2] as f32 / 32768.0; self.br[i] = self.i16buf[i * 2 + 1] as f32 / 32768.0; }
             if got < n { fim = true; }   // o emulador parou de vez
@@ -371,6 +418,7 @@ impl Motor {
                 Cls::Mdx => rgm_mdx_pos_ms(),
                 Cls::V2m => rgm_v2m_pos_ms(),
                 Cls::Midi => rgm_midi_pos_ms(),
+                Cls::Sap => ASAP_GetPosition(self.asap) as f64,
                 _ => self.quadros as f64 * 1000.0 / self.sr as f64,
             }
         }
@@ -385,6 +433,10 @@ impl Motor {
                 return serde_json::json!({"durMs": d, "own": c.tem_loop, "report": d + if c.tem_loop { fade_ms } else { 0.0 },
                     "hasLoop": c.tem_loop, "introMs": c.intro_ms, "loopMs": c.loop_ms, "totalMs": c.total_ms});
             }
+        }
+        if self.cls == Cls::Sap {
+            let (d, lp) = unsafe { let i = ASAP_GetInfo(self.asap); (ASAPInfo_GetDuration(i, self.faixa), ASAPInfo_GetLoop(i, self.faixa)) };
+            return serde_json::json!({"durMs": d, "hasLoop": lp, "own": true});
         }
         let dd = unsafe {
             match self.cls {
@@ -421,6 +473,7 @@ impl Motor {
                 Cls::Gme => { if ms < self.pos_ms() { rgm_gme_seek_ms(0); } rgm_gme_seek_ms(ms as c_int); }
                 Cls::Sid => rgm_sid_skip_to_ms(ms),
                 Cls::Mdx => if let Some((a, b)) = &self.mdx_caminhos { rgm_mdx_skip_to_ms(ms, a.as_ptr() as *mut c_char, b.as_ptr() as *mut c_char); },
+                Cls::Sap => { ASAP_Seek(self.asap, ms as c_int); }
                 _ => {
                     // PSF: recomeça e emula sem tocar até o ponto (bem mais rápido que o tempo real)
                     let alvo = (ms * self.sr as f64 / 1000.0) as u64;
@@ -447,6 +500,7 @@ impl Motor {
                         Cls::Midi => rgm_midi_set_mute_mask(k),
                         Cls::Ssf => ssf_mute(k),
                         Cls::Psf => psx_rg_mute(k),
+                        Cls::Sap => ASAP_MutePokeyChannels(self.asap, (k & 0xFF) as c_int),
                         _ => {}
                     }
                 }
@@ -488,6 +542,11 @@ impl Motor {
                     let nm = if i < 8 { format!("FM {}", i + 1) } else { format!("PCM {}", i - 7) }; nomes.push(nm.clone()); grupos.last_mut().unwrap().voices.push(Voz { idx: i, name: nm });
                 },
                 Cls::Ssf => for i in 0..n { nomes.push(format!("SCSP {}", i + 1)); },
+                Cls::Sap => {
+                    let mut g = Grupo { name: "POKEY".into(), voices: vec![] };
+                    for i in 0..n { let nm = format!("Ch {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
+                    grupos.push(g);
+                }
                 Cls::Psf => {
                     let mut g = Grupo { name: "PlayStation SPU".into(), voices: vec![] };
                     for i in 0..n { let nm = format!("Voz {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
@@ -501,10 +560,10 @@ impl Motor {
     }
 
     pub fn num_subfaixas(&self) -> i32 {
-        unsafe { match self.cls { Cls::Gme => rgm_gme_track_count().max(1), Cls::Sid => rgm_sid_songs().max(1), _ => 1 } }
+        unsafe { match self.cls { Cls::Gme => rgm_gme_track_count().max(1), Cls::Sid => rgm_sid_songs().max(1), Cls::Sap => ASAPInfo_GetSongs(ASAP_GetInfo(self.asap)).max(1), _ => 1 } }
     }
     pub fn subfaixa(&self) -> i32 {
-        unsafe { match self.cls { Cls::Gme => self.faixa, Cls::Sid => (rgm_sid_current() - 1).max(0), _ => 0 } }
+        unsafe { match self.cls { Cls::Gme | Cls::Sap => self.faixa, Cls::Sid => (rgm_sid_current() - 1).max(0), _ => 0 } }
     }
     pub fn tocar_subfaixa(&mut self, i: i32) {
         self.fim = false;
@@ -512,6 +571,7 @@ impl Motor {
             match self.cls {
                 Cls::Gme => { self.faixa = i; rgm_gme_start(i); let p = self.proprio; self.set_indefinido(p); self.aplicar_mudos(); }
                 Cls::Sid => { if i != self.sid_song { self.sid_song = i; rgm_sid_select((i + 1) as c_uint); self.aplicar_mudos(); } }
+                Cls::Sap => { self.faixa = i; ASAP_PlaySong(self.asap, i, -1); self.aplicar_mudos(); }
                 _ => {}
             }
         }
@@ -523,6 +583,7 @@ impl Motor {
                 Cls::Gme => texto(rgm_gme_text(self.faixa, 2)),
                 Cls::Xmp => texto(rgm_xmp_title()),
                 Cls::Sid => texto(rgm_sid_info(0)),
+                Cls::Sap => texto(ASAPInfo_GetTitle(ASAP_GetInfo(self.asap))),
                 _ => String::new(),   // MDX: o título é Shift-JIS, a interface lê do arquivo
             }
         }
@@ -545,7 +606,9 @@ impl Drop for Motor {
         unsafe {
             match self.cls {
                 Cls::Vgm => rgm_vgm_close(), Cls::Gme => rgm_gme_close(), Cls::Xmp => rgm_xmp_close(),
-                Cls::Sid => rgm_sid_close(), Cls::Mdx => rgm_mdx_close(), Cls::V2m => rgm_v2m_close(), _ => {}
+                Cls::Sid => rgm_sid_close(), Cls::Mdx => rgm_mdx_close(), Cls::V2m => rgm_v2m_close(),
+                Cls::Sap => if !self.asap.is_null() { ASAP_Delete(self.asap); },
+                _ => {}
             }
         }
     }
