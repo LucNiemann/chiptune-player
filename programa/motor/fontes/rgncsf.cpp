@@ -23,6 +23,7 @@ static uint32_t le32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16
 
 extern "C" {
 
+int ncsf_add_exe(const uint8_t* d, int cap);
 void ncsf_begin(void) { player.reset(); sdat.reset(); sdatDados.clear(); sseqNum = 0; }
 
 // um arquivo .ncsf/.minincsf/.ncsflib inteiro (PSF versão 0x25); devolve 0 se deu certo
@@ -35,13 +36,19 @@ int ncsf_add_psf(const uint8_t* f, int len) {
   std::vector<uint8_t> d(1 << 20);
   uLongf cap;
   for (;;) { cap = d.size(); int r = uncompress(d.data(), &cap, f + 16 + rsv, prg); if (r == Z_OK) break; if (r != Z_BUF_ERROR || d.size() > 0x10000000) return -3; d.resize(d.size() * 4); }
+  return ncsf_add_exe(d.data(), (int)cap);
+}
+
+// o SDAT já descomprimido e o número da sequência (a importação do Tracker chama direto)
+int ncsf_add_exe(const uint8_t* d, int cap) {
   if (cap < 12) return -4;
   uint32_t tam = le32(&d[8]); // o tamanho do SDAT está no cabeçalho dele
-  if (tam > cap) tam = (uint32_t)cap;
+  if (tam > (uint32_t)cap) tam = (uint32_t)cap;
   if (sdatDados.size() < tam) sdatDados.resize(tam, 0);
   memcpy(&sdatDados[0], &d[0], tam);
   return 0;
 }
+void ncsf_set_sseq(uint32_t n) { sseqNum = n; }
 
 int ncsf_start(int rate) {
   if (sdatDados.empty()) return -1;

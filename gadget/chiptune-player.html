@@ -1453,7 +1453,7 @@
   var RAW    = 'https://raw.githubusercontent.com/LucNiemann/registro-gamer/main/';
   var PLAYER = 'https://lucniemann.github.io/registro-gamer/chiptune-player/';
   var INDEX  = PLAYER + 'chiptunes-index.json';
-  var AUDIO  = /\.(vgm|vgz|nsf|nsfe|spc|gym|ay|gbs|hes|kss|sap|ahx|thx|sid|mus|mdx|v2m|mod|s3m|xm|it|mptm|fur|dmf|ftm|0cc|dnm|eft|tfm|tfe|vge|btm|fc|fc13|fc14|smod|mid|midi|psf|minipsf|psf2|minipsf2|gsf|minigsf|usf|miniusf|2sf|mini2sf|snsf|minisnsf|ssf|minissf|mp3|mp2|mpga|wav|wave|bwf|ogg|oga|opus|flac|m4a|m4b|mp4|aac|adts|webm|weba|aif|aiff|aifc|caf|3gp|3ga|wma|asf|ape|wv|mpc|mpp|mp\+|alac|tta|tak|shn|ac3|eac3|ec3|dts|dtshd|dsf|dff|amr|awb|ra|rm|aa|w64)$/i; // os \u00faltimos: \u00e1udio gravado (abre s\u00f3 do aparelho)
+  var AUDIO  = /\.(qsf|miniqsf|ncsf|minincsf|vgm|vgz|nsf|nsfe|spc|gym|ay|gbs|hes|kss|sap|ahx|thx|sid|mus|mdx|v2m|mod|s3m|xm|it|mptm|fur|dmf|ftm|0cc|dnm|eft|tfm|tfe|vge|btm|fc|fc13|fc14|smod|mid|midi|psf|minipsf|psf2|minipsf2|gsf|minigsf|usf|miniusf|2sf|mini2sf|snsf|minisnsf|ssf|minissf|mp3|mp2|mpga|wav|wave|bwf|ogg|oga|opus|flac|m4a|m4b|mp4|aac|adts|webm|weba|aif|aiff|aifc|caf|3gp|3ga|wma|asf|ape|wv|mpc|mpp|mp\+|alac|tta|tak|shn|ac3|eac3|ec3|dts|dtshd|dsf|dff|amr|awb|ra|rm|aa|w64)$/i; // os \u00faltimos: \u00e1udio gravado (abre s\u00f3 do aparelho)
 
   function g(id){ return document.getElementById(id); }
   function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
@@ -1468,8 +1468,6 @@
   // \u2500\u2500 Arquivos locais: ficam s\u00f3 na mem\u00f3ria enquanto a p\u00e1gina estiver aberta \u2500\u2500
   var LOCAL_DIR={type:'dir',name:'\u0001local',path:'local:',local:true,children:[]};
   var LIB_RE=/\.(gsflib|psflib|psf2lib|2sflib|usflib|ssflib|dsflib|snsflib|qsflib|ncsflib)$/i;
-  // programa: o motor nativo tamb\u00e9m toca QSF (Capcom QSound) e NCSF (Nintendo DS), que o player do site ainda n\u00e3o toca
-  try{ if(window.__TAURI__||(window.top&&window.top.__TAURI__)) AUDIO=new RegExp(AUDIO.source.replace('(vgm|','(qsf|miniqsf|ncsf|minincsf|vgm|'),'i'); }catch(e){}
   // Permiss\u00e3o de abrir o arquivo de novo (Chrome/Edge no computador): o navegador guarda s\u00f3 a permiss\u00e3o
   // (n\u00e3o a m\u00fasica), e as playlists salvas conseguem tocar as m\u00fasicas locais depois de fechar a p\u00e1gina.
   var CAN_KEEP=!!(window.showOpenFilePicker&&window.indexedDB), LDB=null, KEPT={};

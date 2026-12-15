@@ -17,9 +17,9 @@
 #include "qsound_ctr.h"
 
 #ifdef _MSC_VER
-#define INLINE __inline
+#define INLINE static __inline // Registro Gamer: static (sem definição externa o clang não liga)
 #else
-#define INLINE inline
+#define INLINE static inline // Registro Gamer: static
 #endif
 
 #define CLAMP(x, low, high)  (((x) > (high)) ? (high) : (((x) < (low)) ? (low) : (x)))

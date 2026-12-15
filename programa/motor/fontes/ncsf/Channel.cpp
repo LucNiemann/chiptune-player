@@ -455,6 +455,7 @@ void Channel::Update()
 		case ChannelState::None:
 			return;
 		case ChannelState::Start:
+			++this->rgInicios; // Registro Gamer
 			this->reg.ClearControlRegister();
 			this->reg.source = this->tempReg.SOURCE;
 			this->reg.loopStart = this->tempReg.REPEAT_POINT;

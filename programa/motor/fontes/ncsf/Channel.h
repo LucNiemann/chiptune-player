@@ -212,6 +212,7 @@ struct Channel
 
 	const Player *ply;
 	NDSSoundRegister reg;
+	std::uint32_t rgInicios = 0; // Registro Gamer: conta as notas que começaram (importação para o Tracker)
 
 	/*
 	 * Lookup tables for the Sinc interpolation, to

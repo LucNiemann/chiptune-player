@@ -304,16 +304,24 @@ static uint8 EMU_CALL qsound_status_r(void *state, uint16 a) {
   return qsoundc_r(QMIXSTATE, a);
 }
 
+// Registro Gamer: gancho das escritas no chip QSound (importação para o Tracker); nulo = desligado.
+// odo = ciclos do Z80 (8 MHz) desde o início, reg = registrador, data = valor de 16 bits
+void (*qsound_rg_log)(uint64 odo, uint8 reg, uint16 data) = 0;
+static uint16 qsound_rg_latch = 0;
+
 static void EMU_CALL qsound_data_h_w(void *state, uint16 a, uint8 d) {
+  qsound_rg_latch = (qsound_rg_latch & 0x00FF) | (d << 8);
   qsoundc_w(QMIXSTATE, 0, d);
 }
 
 static void EMU_CALL qsound_data_l_w(void *state, uint16 a, uint8 d) {
+  qsound_rg_latch = (qsound_rg_latch & 0xFF00) | d;
   qsoundc_w(QMIXSTATE, 1, d);
 }
 
 static void EMU_CALL qsound_cmd_w(void *state, uint16 a, uint8 d) {
   flush_sound(QSOUNDSTATE);
+  if (qsound_rg_log) qsound_rg_log(QSOUNDSTATE->odometer, d, qsound_rg_latch);
   qsoundc_w(QMIXSTATE, 2, d);
 }
 

@@ -35,6 +35,8 @@ static int poe(uint8_t** buf, uint32_t* n, uint32_t ofs, const uint8_t* d, uint3
   return 0;
 }
 
+int qsf_add_exe(const uint8_t* d, uint32_t cap);
+
 // um arquivo .qsf/.miniqsf/.qsflib inteiro (PSF versão 0x41); devolve 0 se deu certo
 int qsf_add_psf(const uint8_t* f, int len) {
   if (len < 16 || memcmp(f, "PSF", 3) != 0 || f[3] != 0x41) return -1;
@@ -44,6 +46,13 @@ int qsf_add_psf(const uint8_t* f, int len) {
   uLongf cap = 0x4000000;
   uint8_t* d = (uint8_t*)malloc(cap);
   if (!d || uncompress(d, &cap, f + 16 + rsv, prg) != Z_OK) { free(d); return -3; }
+  int r = qsf_add_exe(d, (uint32_t)cap);
+  free(d);
+  return r;
+}
+
+// o programa já descomprimido (blocos KEY/Z80/SMP); a importação do Tracker chama direto
+int qsf_add_exe(const uint8_t* d, uint32_t cap) {
   uint32_t i = 0;
   while (i + 11 <= cap) {
     const uint8_t* b = d + i;
@@ -51,11 +60,10 @@ int qsf_add_psf(const uint8_t* f, int len) {
     if (i + 11 + tam > cap) break;
     if (!memcmp(b, "KEY", 3) && tam >= 11) {
       k1 = be32(b + 11); k2 = be32(b + 15); ka = (uint16_t)((b[19] << 8) | b[20]); kx = b[21]; temChave = 1;
-    } else if (!memcmp(b, "Z80", 3)) { if (poe(&z80, &z80n, ofs, b + 11, tam)) { free(d); return -4; } }
-    else if (!memcmp(b, "SMP", 3)) { if (poe(&smp, &smpn, ofs, b + 11, tam)) { free(d); return -5; } }
+    } else if (!memcmp(b, "Z80", 3)) { if (poe(&z80, &z80n, ofs, b + 11, tam)) return -4; }
+    else if (!memcmp(b, "SMP", 3)) { if (poe(&smp, &smpn, ofs, b + 11, tam)) return -5; }
     i += 11 + tam;
   }
-  free(d);
   return 0;
 }
 
