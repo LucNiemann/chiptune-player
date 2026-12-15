@@ -176,6 +176,21 @@ add_library(rg_qsf STATIC ${FO}/rgqsf.c ${HQSRC})
 target_include_directories(rg_qsf PRIVATE ${FO} ${FO}/hq ${L}/zlib)
 target_compile_definitions(rg_qsf PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG)
 
+# ── rgx: AdLib (AdPlug), AY/YM e SNDH (AtariAudio, ayumi, pt3player), PMD (pmdmini), HVL/AHX, PxTone, Organya, klystrack ──
+set(RX ${FO}/rgx)
+file(GLOB RXA ${RX}/adplug/*.cpp ${RX}/adplug/*.c)
+list(FILTER RXA EXCLUDE REGEX "(realopl|analopl)\\.cpp$")
+file(GLOB RXSRC ${RX}/binio/*.cpp ${RX}/atari/*.cpp ${RX}/atari/external/*.cpp ${RX}/atari/external/Musashi/*.cpp ${RX}/pxtone/*.cpp
+  ${RX}/pmd/fmgen/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c)
+add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
+target_include_directories(rg_rgx PRIVATE ${RX} ${RX}/adplug ${RX}/binio ${RX}/atari ${RX}/atari/external ${RX}/atari/external/Musashi ${RX}/pxtone
+  ${RX}/pxtone/stb_vorbis ${RX}/pmd ${RX}/pmd/pmdwin ${RX}/pmd/fmgen ${RX}/klys/sdl ${RX}/klys/snd ${RX}/klys)
+target_compile_definitions(rg_rgx PRIVATE NDEBUG pxINCLUDE_OGGVORBIS pxINCLUDE_OGGVORBIS_STB NOSDL_MIXER)
+if(NOT MSVC)
+  target_compile_definitions(rg_rgx PRIVATE stricmp=strcasecmp)
+endif()
+set_target_properties(rg_rgx PROPERTIES CXX_STANDARD 17)
+
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
 add_library(rg_sap STATIC ${FO}/asap.c)
 target_include_directories(rg_sap PRIVATE ${FO})
@@ -190,4 +205,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_ds rg_qsf rg_ncsf rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_ds rg_qsf rg_ncsf rg_rgx rg_z gme_static xmp_static fluidlite-static)

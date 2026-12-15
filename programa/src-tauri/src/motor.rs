@@ -128,6 +128,19 @@ extern "C" {
     fn ncsf_start(rate: c_int) -> c_int;
     fn ncsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn ncsf_mute(m: u32);
+    fn rgx_kind(ext: *const c_char) -> c_int;
+    fn rgx_open(nome: *const c_char, d: *const u8, n: c_int, rate: c_int) -> c_int;
+    fn rgx_close();
+    fn rgx_tracks() -> c_int;
+    fn rgx_set_track(t: c_int) -> c_int;
+    fn rgx_render(st: *mut i16, n: c_int);
+    fn rgx_ended() -> c_int;
+    fn rgx_info(t: c_int) -> *const c_double;
+    fn rgx_voices() -> c_int;
+    fn rgx_voice_name(i: c_int) -> *const c_char;
+    fn rgx_mute(m: u32);
+    fn rgx_str(w: c_int) -> *const c_char;
+    fn rgx_seek(ms: c_double);
 
     fn ASAP_New() -> *mut c_void;
     fn ASAP_Delete(a: *mut c_void);
@@ -154,12 +167,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Ds, Qsf, Ncsf }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Ds, Qsf, Ncsf, Rgx }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
         match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
-                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Ds => "2sf", Cls::Qsf => "qsf", Cls::Ncsf => "ncsf" }
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Ds => "2sf", Cls::Qsf => "qsf", Cls::Ncsf => "ncsf", Cls::Rgx => "rgx" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -182,7 +195,11 @@ impl Cls {
             "ncsf" | "minincsf" => Cls::Ncsf,
             // módulos de tracker que o Furnace abre (o mesmo EXT_FUR do rg-player.js)
             "fur" | "dmf" | "ftm" | "0cc" | "dnm" | "eft" | "tfm" | "tfe" | "vge" | "btm" | "fc" | "fc13" | "fc14" | "smod" => Cls::Fur,
-            _ => return None,
+            // módulos que o libxmp também abre (o site toca pelo libopenmpt)
+            "med" | "mmd0" | "mmd1" | "mmd2" | "mmd3" | "mtm" | "669" | "okt" | "okta" | "stm" | "ult" | "far" | "dbm" | "digi" | "psm" | "amf" | "dsm" | "gdm"
+              | "mdl" | "ptm" | "umx" | "mt2" | "ice" | "st26" | "wow" | "j2b" | "stx" | "emod" | "rtm" | "abk" | "fnk" | "liq" | "mgt" | "coco" => Cls::Xmp,
+            // os formatos do rgx (AdLib, AY/YM, SNDH, PMD, HVL/AHX, PxTone, Organya, klystrack)
+            _ => { let c = CString::new(e.as_str()).unwrap_or_default(); if unsafe { rgx_kind(c.as_ptr()) } > 0 { Cls::Rgx } else { return None } }
         })
     }
     /// nível de saída de cada formato (igual ao player web, para os ganhos medidos continuarem valendo)
@@ -279,6 +296,15 @@ impl Motor {
                 m.asap_canais = ASAPInfo_GetChannels(inf).max(1);
                 if sub <= 0 { m.faixa = ASAPInfo_GetDefaultSong(inf); }
                 ASAP_PlaySong(m.asap, m.faixa, -1);
+            }
+            m.contar_vozes();
+            return Ok(m);
+        }
+        if cls == Cls::Rgx {
+            let n = CString::new(nome.rsplit(['/', '\\']).next().unwrap_or("musica")).unwrap_or_default();
+            unsafe {
+                if rgx_open(n.as_ptr(), m.dados.as_ptr(), m.dados.len() as c_int, sr as c_int) != 0 { return Err(texto(rgx_str(4))); }
+                if m.faixa > 0 && m.faixa < rgx_tracks() { rgx_set_track(m.faixa); } else { m.faixa = 0; }
             }
             m.contar_vozes();
             return Ok(m);
@@ -409,6 +435,7 @@ impl Motor {
                 Cls::Gsf => 6,
                 Cls::Ds | Cls::Ncsf => 16,
                 Cls::Sap => (self.asap_canais * 4) as usize,
+                Cls::Rgx => rgx_voices().max(0) as usize,
                 _ => 0,
             }
         };
@@ -436,6 +463,12 @@ impl Motor {
                 else { self.bl[i] = 0.0; self.br[i] = 0.0; }
             }
             if q < n { fim = true; }
+        } else if self.cls == Cls::Rgx {
+            if self.i16buf.len() < n * 2 { self.i16buf.resize(n * 2, 0); }
+            unsafe { rgx_render(self.i16buf.as_mut_ptr(), n as c_int); }
+            self.quadros += n as u64;
+            for i in 0..n { self.bl[i] = self.i16buf[i * 2] as f32 / 32768.0; self.br[i] = self.i16buf[i * 2 + 1] as f32 / 32768.0; }
+            if unsafe { rgx_ended() } != 0 { fim = true; }
         } else if self.cls.psf() {
             let got = self.psf_render(n);
             for i in 0..n { self.bl[i] = self.i16buf[i * 2] as f32 / 32768.0; self.br[i] = self.i16buf[i * 2 + 1] as f32 / 32768.0; }
@@ -497,6 +530,11 @@ impl Motor {
             unsafe { (self.fur.unwrap().times)(t.as_mut_ptr()); }
             return serde_json::json!({"totalMs": t[0], "loopStartMs": t[1], "hasLoop": t[2] > 0.0 && t[1] < t[0], "own": true});
         }
+        if self.cls == Cls::Rgx {
+            // [duração, introdução, laço, repete] do rgx; o rg-nativo.js faz a conta das voltas
+            let i = unsafe { std::slice::from_raw_parts(rgx_info(self.faixa), 4) };
+            return serde_json::json!({"durMs": i[0], "introMs": i[1], "loopMs": i[2], "hasLoop": i[3] > 0.0, "own": true});
+        }
         if self.cls == Cls::Sap {
             let (d, lp) = unsafe { let i = ASAP_GetInfo(self.asap); (ASAPInfo_GetDuration(i, self.faixa), ASAPInfo_GetLoop(i, self.faixa)) };
             return serde_json::json!({"durMs": d, "hasLoop": lp, "own": true});
@@ -538,6 +576,7 @@ impl Motor {
                 Cls::Mdx => if let Some((a, b)) = &self.mdx_caminhos { rgm_mdx_skip_to_ms(ms, a.as_ptr() as *mut c_char, b.as_ptr() as *mut c_char); },
                 Cls::Sap => { ASAP_Seek(self.asap, ms as c_int); }
                 Cls::Fur => { let got = (self.fur.unwrap().seek)(ms); self.quadros = (got * self.sr as f64 / 1000.0) as u64; }
+                Cls::Rgx => { rgx_seek(ms); self.quadros = (ms * self.sr as f64 / 1000.0) as u64; }
                 _ => {
                     // PSF: recomeça e emula sem tocar até o ponto (bem mais rápido que o tempo real)
                     let alvo = (ms * self.sr as f64 / 1000.0) as u64;
@@ -567,6 +606,7 @@ impl Motor {
                         Cls::Gsf => gsf_mute(k as c_int),
                         Cls::Ds => ds_mute(k & 0xFFFF),
                         Cls::Ncsf => ncsf_mute(k & 0xFFFF),
+                        Cls::Rgx => rgx_mute(k),
                         Cls::Fur => { let f = self.fur.unwrap(); for (i, m) in self.mudo.iter().enumerate() { (f.mute)(i as c_int, *m as c_int); } }
                         Cls::Sap => ASAP_MutePokeyChannels(self.asap, (k & 0xFF) as c_int),
                         _ => {}
@@ -610,6 +650,12 @@ impl Motor {
                     let nm = if i < 8 { format!("FM {}", i + 1) } else { format!("PCM {}", i - 7) }; nomes.push(nm.clone()); grupos.last_mut().unwrap().voices.push(Voz { idx: i, name: nm });
                 },
                 Cls::Ssf => for i in 0..n { nomes.push(format!("SCSP {}", i + 1)); },
+                Cls::Rgx => {
+                    let gn = texto(rgx_str(3));
+                    let mut g = Grupo { name: if gn.is_empty() { texto(rgx_str(2)) } else { gn }, voices: vec![] };
+                    for i in 0..n { let nm = texto(rgx_voice_name(i as c_int)); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
+                    if n > 0 { grupos.push(g); }
+                }
                 Cls::Ds | Cls::Ncsf => {
                     let mut g = Grupo { name: "Nintendo DS SPU".into(), voices: vec![] };
                     for i in 0..n { let nm = format!("Canal {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
@@ -647,10 +693,10 @@ impl Motor {
 
     pub fn num_subfaixas(&self) -> i32 {
         unsafe { match self.cls { Cls::Gme => rgm_gme_track_count().max(1), Cls::Sid => rgm_sid_songs().max(1), Cls::Sap => ASAPInfo_GetSongs(ASAP_GetInfo(self.asap)).max(1),
-            Cls::Fur => (self.fur.unwrap().subsongs)().max(1), _ => 1 } }
+            Cls::Fur => (self.fur.unwrap().subsongs)().max(1), Cls::Rgx => rgx_tracks().max(1), _ => 1 } }
     }
     pub fn subfaixa(&self) -> i32 {
-        unsafe { match self.cls { Cls::Gme | Cls::Sap | Cls::Fur => self.faixa, Cls::Sid => (rgm_sid_current() - 1).max(0), _ => 0 } }
+        unsafe { match self.cls { Cls::Gme | Cls::Sap | Cls::Fur | Cls::Rgx => self.faixa, Cls::Sid => (rgm_sid_current() - 1).max(0), _ => 0 } }
     }
     pub fn tocar_subfaixa(&mut self, i: i32) {
         self.fim = false;
@@ -660,6 +706,7 @@ impl Motor {
                 Cls::Sid => { if i != self.sid_song { self.sid_song = i; rgm_sid_select((i + 1) as c_uint); self.aplicar_mudos(); } }
                 Cls::Sap => { self.faixa = i; ASAP_PlaySong(self.asap, i, -1); self.aplicar_mudos(); }
                 Cls::Fur => { let f = self.fur.unwrap(); if i >= 0 && i < (f.subsongs)() { (f.subsong)(i); self.faixa = i; self.fur_preparar(); } }
+                Cls::Rgx => { if i >= 0 && i < rgx_tracks() { self.faixa = i; rgx_set_track(i); self.quadros = 0; self.aplicar_mudos(); } }
                 _ => {}
             }
         }
@@ -673,6 +720,7 @@ impl Motor {
                 Cls::Sid => texto(rgm_sid_info(0)),
                 Cls::Sap => texto(ASAPInfo_GetTitle(ASAP_GetInfo(self.asap))),
                 Cls::Fur => { let f = self.fur.unwrap(); let (t, a) = (crate::furnace::texto((f.info)(0)), crate::furnace::texto((f.info)(1))); if t.is_empty() { t } else if a.is_empty() { t } else { format!("{} - {}", a, t) } }
+                Cls::Rgx => { let (t, a) = (texto(rgx_str(0)), texto(rgx_str(1))); if a.is_empty() || t.is_empty() { t } else { format!("{} - {}", a, t) } }
                 _ => String::new(),   // MDX: o título é Shift-JIS, a interface lê do arquivo
             }
         }
@@ -697,6 +745,7 @@ impl Drop for Motor {
                 Cls::Vgm => rgm_vgm_close(), Cls::Gme => rgm_gme_close(), Cls::Xmp => rgm_xmp_close(),
                 Cls::Sid => rgm_sid_close(), Cls::Mdx => rgm_mdx_close(), Cls::V2m => rgm_v2m_close(),
                 Cls::Sap => if !self.asap.is_null() { ASAP_Delete(self.asap); },
+                Cls::Rgx => rgx_close(),
                 _ => {}
             }
         }
