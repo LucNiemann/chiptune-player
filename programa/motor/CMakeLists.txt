@@ -133,6 +133,7 @@ add_library(rg_snsf STATIC ${FO}/rgsnsf.cpp ${SN}/SNESSystem.cpp ${SN}/snes9x/cp
   ${SN}/snes9x/apu/SPC_DSP.cpp ${SN}/snes9x/apu/SPC_Filter.cpp)
 target_include_directories(rg_snsf PRIVATE ${SN} ${SN}/snes9x ${SN}/snes9x/apu ${L}/zlib)
 target_compile_definitions(rg_snsf PRIVATE NDEBUG HAVE_STDINT_H BLARGG_LITTLE_ENDIAN=1)
+set_target_properties(rg_snsf PROPERTIES CXX_STANDARD 11)   # o Snes9x usa 'register' (proibido do C++17 em diante)
 file(GLOB HESRC ${FO}/he/*.c)
 add_library(rg_psx STATIC ${FO}/rgpsx.c ${HESRC})
 target_include_directories(rg_psx PRIVATE ${FO} ${FO}/he ${L}/zlib)
