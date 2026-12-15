@@ -14,11 +14,14 @@ g = sys.argv[1]
 m = os.path.join(g, 'app/src/main/AndroidManifest.xml')
 s = open(m).read()
 perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
-         'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.INTERNET']
+         'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.INTERNET',
+         'android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE']
 for p in perms:
     if p not in s: s = s.replace('<application', '<uses-permission android:name="%s" />\n    <application' % p, 1)
 if 'TocandoService' not in s:
     s = s.replace('</application>', '    <service android:name=".TocandoService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
+# Android 10: arquivos pelo caminho, como antes (do 11 em diante vale o "acesso a todos os arquivos")
+if 'requestLegacyExternalStorage' not in s: s = s.replace('<application', '<application android:requestLegacyExternalStorage="true"', 1)
 open(m, 'w').write(s)
 b = os.path.join(g, 'app/build.gradle.kts')
 s = open(b).read()

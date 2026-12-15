@@ -15,6 +15,12 @@ if not os.path.exists(os.path.join(P, 'rg-nativo.js')):
 h = open(os.path.join(P, 'player.html'), encoding='utf-8').read()
 h = re.sub(r'<script src="rg-player\.js[^"]*"></script>', '<script src="rg-nativo.js"></script>\n<script src="rg-player.js"></script>', h)
 open(os.path.join(P, 'player.html'), 'w', encoding='utf-8').write(h)
+# downloads gravados pelo programa (conversor de áudio, arquivo com tags)
+shutil.copy(os.path.join(AQUI, 'ui-extra', 'rg-programa.js'), os.path.join(UI, 'rg-programa.js'))
+shutil.copy(os.path.join(AQUI, 'ui-extra', 'rg-programa.js'), os.path.join(P, 'rg-programa.js'))
+a = open(os.path.join(P, 'audio.html'), encoding='utf-8').read()
+a = a.replace('<head>', '<head>\n<script src="rg-programa.js"></script>', 1)
+open(os.path.join(P, 'audio.html'), 'w', encoding='utf-8').write(a)
 g = open(os.path.join(REPO, 'gadget', 'chiptune-player.html'), encoding='utf-8').read()
 # o player vem da própria pasta do programa (funciona sem internet); o acervo continua online
 g = g.replace("var PLAYER = 'https://lucniemann.github.io/registro-gamer/chiptune-player/';", "var PLAYER = new URL('player/', location.href).href;")
@@ -36,6 +42,7 @@ body>#rgcp{max-width:420px}
 </style>
 </head>
 <body>
+<script src="rg-programa.js"></script>
 <script>if(/Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace('movel.html');</script>
 """
 ROD = """
@@ -77,6 +84,7 @@ MCAB = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Chiptune Player</title>
 <style>html,body{background:#070d07;margin:0}</style>
+<script src="rg-programa.js"></script>
 </head><body>
 """
 MROD = """

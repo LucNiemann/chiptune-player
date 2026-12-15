@@ -112,6 +112,103 @@ fn ler_arquivo(caminho: String) -> Result<tauri::ipc::Response, String> {
     std::fs::read(&caminho).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
 }
 
+/// grava um download (áudio convertido, arquivo com tags) em Downloads/Chiptune Player; devolve o caminho
+#[tauri::command]
+fn salvar_arquivo(req: tauri::ipc::Request, app: tauri::AppHandle) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(b) = req.body() else { return Err("esperava bytes".into()) };
+    let nome = desfazer_url(req.headers().get("rg-nome").and_then(|v| v.to_str().ok()).unwrap_or("arquivo"));
+    let nome: String = nome.chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '_' } else { c }).collect();
+    let base = pasta_downloads(&app).join("Chiptune Player");
+    std::fs::create_dir_all(&base).map_err(|e| format!("{} ({})", e, base.display()))?;
+    let (raiz, ext) = match nome.rfind('.') { Some(i) if i > 0 => (nome[..i].to_string(), nome[i..].to_string()), _ => (nome.clone(), String::new()) };
+    let mut c = base.join(&nome);
+    let mut k = 2;
+    while c.exists() { c = base.join(format!("{} ({}){}", raiz, k, ext)); k += 1; }
+    std::fs::write(&c, b).map_err(|e| format!("{} ({})", e, c.display()))?;
+    Ok(c.display().to_string())
+}
+
+fn pasta_downloads(app: &tauri::AppHandle) -> std::path::PathBuf {
+    #[cfg(target_os = "android")]
+    { let _ = app; let p = std::path::PathBuf::from("/storage/emulated/0/Download"); if p.is_dir() { return p; } }
+    app.path().download_dir().or_else(|_| app.path().home_dir()).unwrap_or_else(|_| std::env::temp_dir())
+}
+
+/// conteúdo de uma pasta (uma camada): pastas e arquivos, para abrir pastas inteiras de música
+#[tauri::command]
+fn listar_pasta(caminho: String) -> Result<Value, String> {
+    let mut dirs = vec![]; let mut arqs = vec![];
+    for e in std::fs::read_dir(&caminho).map_err(|e| e.to_string())?.flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with('.') { continue; }
+        let t = match e.file_type() { Ok(t) => t, Err(_) => continue };
+        let t = if t.is_symlink() { match std::fs::metadata(e.path()) { Ok(m) => m.file_type(), Err(_) => continue } } else { t };
+        if t.is_dir() { dirs.push(n); } else if t.is_file() { arqs.push(json!({"n": n, "t": e.metadata().map(|m| m.len()).unwrap_or(0)})); }
+    }
+    dirs.sort_by_key(|a| a.to_lowercase());
+    arqs.sort_by_key(|a| a["n"].as_str().unwrap_or("").to_lowercase());
+    Ok(json!({"dirs": dirs, "arqs": arqs}))
+}
+
+/// pastas para começar a escolher: a pasta pessoal, Música, Downloads e (no celular) o armazenamento
+#[tauri::command]
+fn pastas_iniciais(app: tauri::AppHandle) -> Value {
+    let mut v = vec![];
+    #[cfg(target_os = "android")]
+    { for p in ["/storage/emulated/0/Music", "/storage/emulated/0/Download", "/storage/emulated/0"] { if std::path::Path::new(p).is_dir() { v.push(p.to_string()); } } }
+    let pp = app.path();
+    for p in [pp.audio_dir(), pp.download_dir(), pp.home_dir()] { if let Ok(p) = p { if p.is_dir() { let s = p.display().to_string(); if !v.contains(&s) { v.push(s); } } } }
+    json!(v)
+}
+
+/// teclas de mídia do teclado e o painel de mídia do sistema (Windows: controles de mídia; Linux: MPRIS)
+#[cfg(desktop)]
+pub struct Midia(Mutex<Option<souvlaki::MediaControls>>);
+#[cfg(desktop)]
+unsafe impl Send for Midia {}
+#[cfg(desktop)]
+unsafe impl Sync for Midia {}
+
+#[cfg(desktop)]
+fn iniciar_midia(app: &tauri::App) -> Midia {
+    use souvlaki::{MediaControlEvent, MediaControls, PlatformConfig};
+    #[cfg(target_os = "windows")]
+    let hwnd = app.get_webview_window("main").and_then(|w| w.hwnd().ok()).map(|h| h.0 as *mut std::ffi::c_void);
+    #[cfg(not(target_os = "windows"))]
+    let hwnd = None;
+    let cfg = PlatformConfig { display_name: "Chiptune Player", dbus_name: "chiptune_player", hwnd };
+    let mc = match MediaControls::new(cfg) { Ok(mut m) => {
+        let h = app.handle().clone();
+        let _ = m.attach(move |e: MediaControlEvent| {
+            let a = match e {
+                MediaControlEvent::Play => "play", MediaControlEvent::Pause => "pause", MediaControlEvent::Toggle => "toggle",
+                MediaControlEvent::Next => "next", MediaControlEvent::Previous => "prev", MediaControlEvent::Stop => "pause",
+                _ => return,
+            };
+            let _ = h.emit("rg-midia", a);
+        });
+        Some(m)
+    } Err(e) => { eprintln!("teclas de mídia: {:?}", e); None } };
+    Midia(Mutex::new(mc))
+}
+
+/// o que está tocando (para o painel de mídia do sistema)
+#[tauri::command]
+fn midia_info(title: String, artist: String, album: String, playing: bool, app: tauri::AppHandle) {
+    #[cfg(desktop)]
+    {
+        use souvlaki::{MediaMetadata, MediaPlayback};
+        if let Some(m) = app.try_state::<Midia>() {
+            if let Ok(mut g) = m.0.lock() { if let Some(c) = g.as_mut() {
+                let _ = c.set_metadata(MediaMetadata { title: Some(&title), artist: Some(&artist), album: Some(&album), ..Default::default() });
+                let _ = c.set_playback(if playing { MediaPlayback::Playing { progress: None } } else { MediaPlayback::Paused { progress: None } });
+            } }
+        }
+    }
+    #[cfg(not(desktop))]
+    { let _ = (title, artist, album, playing, app); }
+}
+
 /// teste automático (variável RG_TESTE = arquivo .js rodado na janela): o script escreve aqui
 #[tauri::command]
 fn rg_log(msg: String) { println!("[ui] {}", msg); }
@@ -178,9 +275,11 @@ pub fn run() {
             }
             #[cfg(desktop)]
             procurar_atualizacao(app.handle().clone());
+            #[cfg(desktop)]
+            { let m = iniciar_midia(app); app.manage(m); }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, listar_pasta, pastas_iniciais, midia_info])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Chiptune Player");
 }

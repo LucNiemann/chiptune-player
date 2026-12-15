@@ -1,0 +1,154 @@
+/*
+  Chiptune Player (programa) — Copyright (C) 2026 Luc Niemann — SPDX-License-Identifier: GPL-3.0-or-later
+  Downloads dentro do programa: o que o site baixaria pelo navegador (áudio convertido, arquivo com tags,
+  durações) é gravado pelo programa na pasta Downloads/Chiptune Player do computador ou do celular.
+*/
+(function () {
+  var T = null;
+  try { T = window.__TAURI__ || (window.parent && window.parent.__TAURI__) || (window.top && window.top.__TAURI__); } catch (e) {}
+  if (!T || !T.core) return;
+  function aviso(txt, erro) {
+    var d = document.createElement('div');
+    d.textContent = txt;
+    d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;max-width:90vw;' +
+      'background:' + (erro ? '#3a0d0d' : '#0d2a12') + ';color:#d8ffd8;border:1px solid ' + (erro ? '#a33' : '#2f8f3f') + ';' +
+      'border-radius:8px;padding:10px 16px;font:13px/1.35 sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.6);word-break:break-all';
+    (document.body || document.documentElement).appendChild(d);
+    setTimeout(function () { d.remove(); }, erro ? 7000 : 5000);
+  }
+  var pt = !/^en/i.test((window.rgI18n && rgI18n.lang) || navigator.language || 'pt');
+  function salvar(href, nome) {
+    return fetch(href).then(function (r) { return r.arrayBuffer(); }).then(function (b) {
+      return T.core.invoke('salvar_arquivo', new Uint8Array(b), { headers: { 'rg-nome': encodeURIComponent(nome || 'arquivo') } });
+    }).then(function (c) { aviso((pt ? 'Salvo em ' : 'Saved to ') + c); },
+      function (e) { aviso((pt ? 'Não deu para salvar: ' : 'Could not save: ') + e, true); });
+  }
+  function eDownload(a) { return a && a.download && /^(blob:|data:)/.test(a.href || ''); }
+  var clique = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () {
+    if (eDownload(this)) { salvar(this.href, this.download); return; }
+    return clique.apply(this, arguments);
+  };
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest && e.target.closest('a[download]');
+    if (eDownload(a)) { e.preventDefault(); e.stopPropagation(); salvar(a.href, a.download); }
+  }, true);
+})();
+
+/*
+  Pastas e arquivos do computador/celular: o seletor de pastas do Chrome (showDirectoryPicker) não existe no
+  Linux nem no Android, então o programa faz o mesmo papel — o Chiptune Player lê pastas inteiras de música.
+  No PC abre a janela de pastas do sistema; no celular, uma lista de pastas aqui mesmo.
+*/
+(function () {
+  if (window !== window.top) return;
+  var T = window.__TAURI__;
+  if (!T || !T.core) return;
+  var inv = T.core.invoke, ANDROID = /Android/i.test(navigator.userAgent);
+  var pt = !/^en/i.test((window.rgI18n && rgI18n.lang) || navigator.language || 'pt');
+  function L(a, b) { return pt ? a : b; }
+  var SEP = /^[A-Za-z]:\\/.test('') ? '\\' : '/';
+  function junta(c, n) { var s = /\\/.test(c) && !/\//.test(c) ? '\\' : '/'; return c.replace(/[\\/]+$/, '') + s + n; }
+  function ok() { return Promise.resolve('granted'); }
+  // os métodos ficam no protótipo: o Chiptune Player guarda a pasta no IndexedDB (só os dados viajam: tipo,
+  // nome e caminho) e, ao abrir o programa de novo, rgHandleDe devolve a pasta pronta para usar
+  function Arq(c, nome) { this.kind = 'file'; this.name = nome; this.rgCaminho = c; }
+  Arq.prototype.queryPermission = ok; Arq.prototype.requestPermission = ok;
+  Arq.prototype.getFile = function () { var nome = this.name; return inv('ler_arquivo', { caminho: this.rgCaminho }).then(function (b) { return new File([b instanceof ArrayBuffer ? b : new Uint8Array(b)], nome); }); };
+  function Pasta(c, nome) { this.kind = 'directory'; this.name = nome; this.rgCaminho = c; }
+  Pasta.prototype.queryPermission = ok; Pasta.prototype.requestPermission = ok;
+  Pasta.prototype.values = function () {
+    var c = this.rgCaminho, lst = null, i = 0;
+    var p = inv('listar_pasta', { caminho: c }).then(function (r) {
+      lst = r.dirs.map(function (d) { return pasta(junta(c, d), d); }).concat(r.arqs.map(function (a) { return arq(junta(c, a.n), a.n); }));
+    });
+    var it = { next: function () { return p.then(function () { return i < lst.length ? { done: false, value: lst[i++] } : { done: true, value: undefined }; }); } };
+    if (typeof Symbol !== 'undefined' && Symbol.asyncIterator) it[Symbol.asyncIterator] = function () { return it; };
+    return it;
+  };
+  Pasta.prototype.entries = function () { var v = this.values(); return { next: function () { return v.next().then(function (r) { return r.done ? r : { done: false, value: [r.value.name, r.value] }; }); } }; };
+  Pasta.prototype.getDirectoryHandle = function (n) { return Promise.resolve(pasta(junta(this.rgCaminho, n), n)); };
+  Pasta.prototype.getFileHandle = function (n) { return Promise.resolve(arq(junta(this.rgCaminho, n), n)); };
+  function arq(c, nome) { return new Arq(c, nome); }
+  function pasta(c, nome) { return new Pasta(c, nome); }
+  function nomeDe(c) { return String(c).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || c; }
+  window.rgHandleDe = function (h) { return h.kind === 'directory' ? pasta(h.rgCaminho, h.name) : arq(h.rgCaminho, h.name); };
+
+  // ── escolher (PC: janela do sistema; celular: lista aqui) ──
+  function dialogo(op) { return inv('plugin:dialog|open', { options: op }); }
+  function aborta() { var e = new Error('cancelado'); e.name = 'AbortError'; return e; }
+  window.showDirectoryPicker = function () {
+    if (!ANDROID) return dialogo({ directory: true, multiple: false, title: L('Pasta de músicas', 'Music folder') }).then(function (c) {
+      if (!c) throw aborta(); return pasta(c, nomeDe(c));
+    });
+    return escolher(true).then(function (c) { return pasta(c, nomeDe(c)); });
+  };
+  window.showOpenFilePicker = function (o) {
+    if (!ANDROID) return dialogo({ multiple: !(o && o.multiple === false), directory: false, title: L('Músicas', 'Music') }).then(function (cs) {
+      if (!cs || (Array.isArray(cs) && !cs.length)) throw aborta();
+      return (Array.isArray(cs) ? cs : [cs]).map(function (c) { return arq(c, nomeDe(c)); });
+    });
+    return escolher(false).then(function (cs) { return cs.map(function (c) { return arq(c, nomeDe(c)); }); });
+  };
+
+  // lista de pastas do celular: toque numa pasta para entrar; "Usar esta pasta" (ou marque arquivos e "Abrir")
+  function escolher(soPasta) {
+    return new Promise(function (resolve, reject) {
+      var ov = document.createElement('div');
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#050a05;color:#c8f5c8;display:flex;flex-direction:column;font:15px/1.3 sans-serif';
+      ov.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #1f3a1f">' +
+        '<button data-a="sobe" style="background:#0d1f0d;color:#9f9;border:1px solid #2a5a2a;border-radius:6px;padding:8px 12px">&#8593;</button>' +
+        '<div data-c style="flex:1;font-size:12px;color:#7fbf7f;word-break:break-all"></div>' +
+        '<button data-a="x" style="background:none;color:#9f9;border:none;font-size:22px;padding:4px 10px">&#10005;</button></div>' +
+        '<div data-l style="flex:1;overflow:auto"></div>' +
+        '<div style="display:flex;gap:8px;padding:10px;border-top:1px solid #1f3a1f"><button data-a="ok" style="flex:1;background:#123f12;color:#cfc;border:1px solid #3a8a3a;border-radius:8px;padding:12px;font-weight:700"></button></div>';
+      document.body.appendChild(ov);
+      var cur = null, marcados = {}, iniciais = [];
+      var bOk = ov.querySelector('[data-a=ok]');
+      function rotulo() { var n = Object.keys(marcados).length; bOk.textContent = n ? L('Abrir ' + n + ' arquivo(s)', 'Open ' + n + ' file(s)') : (cur ? L('Usar esta pasta', 'Use this folder') : L('Escolha uma pasta', 'Choose a folder')); bOk.disabled = !cur && !n; }
+      function item(txt, ico, fn, on) {
+        var d = document.createElement('div'); d.style.cssText = 'padding:14px 16px;border-bottom:1px solid #0f1f0f;display:flex;gap:10px;align-items:center' + (on ? ';background:#123012' : '');
+        d.innerHTML = '<span style="width:22px;text-align:center">' + ico + '</span><span style="flex:1;word-break:break-all"></span>'; d.lastChild.textContent = txt; d.onclick = fn; return d;
+      }
+      function abre(c) {
+        var l = ov.querySelector('[data-l]'); l.innerHTML = '<div style="padding:16px;color:#6a6">' + L('Lendo...', 'Reading...') + '</div>';
+        if (c == null) {
+          cur = null; ov.querySelector('[data-c]').textContent = L('Escolha onde estão as músicas', 'Choose where your music is'); l.innerHTML = '';
+          iniciais.forEach(function (p) { l.appendChild(item(p, '&#128193;', function () { abre(p); })); }); rotulo(); return;
+        }
+        inv('listar_pasta', { caminho: c }).then(function (r) {
+          cur = c; marcados = {}; ov.querySelector('[data-c]').textContent = c; l.innerHTML = '';
+          r.dirs.forEach(function (d) { l.appendChild(item(d, '&#128193;', function () { abre(junta(c, d)); })); });
+          if (!soPasta) r.arqs.forEach(function (a) {
+            var k = junta(c, a.n), el = item(a.n, '&#9835;', function () { if (marcados[k]) delete marcados[k]; else marcados[k] = 1; el.style.background = marcados[k] ? '#123012' : ''; rotulo(); });
+            l.appendChild(el);
+          });
+          else if (r.arqs.length) { var x = document.createElement('div'); x.style.cssText = 'padding:12px 16px;color:#6a6;font-size:13px'; x.textContent = r.arqs.length + L(' arquivo(s) nesta pasta', ' file(s) in this folder'); l.appendChild(x); }
+          rotulo();
+        }, function (e) {
+          l.innerHTML = '';
+          var m = document.createElement('div'); m.style.cssText = 'padding:16px;line-height:1.5';
+          m.textContent = L('O Android não deixou ler esta pasta. Toque em "Liberar acesso", ative "Permitir acesso para gerenciar todos os arquivos" para o Chiptune Player e volte aqui.',
+            'Android did not allow reading this folder. Tap "Allow access", turn on "Allow access to manage all files" for Chiptune Player and come back.');
+          var b = document.createElement('button'); b.textContent = L('Liberar acesso', 'Allow access');
+          b.style.cssText = 'display:block;margin:14px 0;background:#123f12;color:#cfc;border:1px solid #3a8a3a;border-radius:8px;padding:12px 18px';
+          b.onclick = function () { window.rgAndroidPede('acesso_arquivos'); };
+          m.appendChild(b); l.appendChild(m);
+          var t = setInterval(function () { if (!ov.parentNode) return clearInterval(t); if (document.visibilityState === 'visible') inv('listar_pasta', { caminho: c }).then(function () { clearInterval(t); abre(c); }, function () {}); }, 2000);
+        });
+      }
+      ov.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return; var a = b.getAttribute('data-a');
+        if (a === 'x') { ov.remove(); reject(aborta()); }
+        else if (a === 'sobe') { if (!cur || iniciais.indexOf(cur) >= 0) abre(null); else abre(cur.replace(/[\\/][^\\/]+[\\/]?$/, '') || '/'); }
+        else if (a === 'ok') { var ks = Object.keys(marcados); if (!soPasta && ks.length) { ov.remove(); resolve(ks); } else if (cur && soPasta) { ov.remove(); resolve(cur); } else if (cur && !soPasta) { /* nada marcado: entra como pasta não vale aqui */ } }
+      });
+      inv('pastas_iniciais').then(function (v) { iniciais = v || []; abre(null); });
+    });
+  }
+
+  // pedidos ao Android (o programa do Android lê esta fila: abrir a tela de permissão, aviso de música)
+  var fila = [];
+  window.rgAndroidPede = function (p) { fila.push(p); };
+  window.rgAndroidFila = function () { var r = { pedidos: fila.splice(0), midia: window.rgMidiaEstado || null }; return JSON.stringify(r); };
+})();
