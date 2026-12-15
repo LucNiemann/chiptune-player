@@ -123,6 +123,11 @@ extern "C" {
     fn qsf_add_psf(f: *const u8, len: c_int) -> c_int;
     fn qsf_start(rate: c_int) -> c_int;
     fn qsf_render(buf: *mut i16, frames: c_int) -> c_int;
+    fn ncsf_begin();
+    fn ncsf_add_psf(f: *const u8, len: c_int) -> c_int;
+    fn ncsf_start(rate: c_int) -> c_int;
+    fn ncsf_render(buf: *mut i16, frames: c_int) -> c_int;
+    fn ncsf_mute(m: u32);
 
     fn ASAP_New() -> *mut c_void;
     fn ASAP_Delete(a: *mut c_void);
@@ -149,12 +154,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Ds, Qsf }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Ds, Qsf, Ncsf }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
         match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
-                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Ds => "2sf", Cls::Qsf => "qsf" }
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Ds => "2sf", Cls::Qsf => "qsf", Cls::Ncsf => "ncsf" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -174,6 +179,7 @@ impl Cls {
             "gsf" | "minigsf" => Cls::Gsf,
             "2sf" | "mini2sf" => Cls::Ds,
             "qsf" | "miniqsf" => Cls::Qsf,
+            "ncsf" | "minincsf" => Cls::Ncsf,
             // módulos de tracker que o Furnace abre (o mesmo EXT_FUR do rg-player.js)
             "fur" | "dmf" | "ftm" | "0cc" | "dnm" | "eft" | "tfm" | "tfe" | "vge" | "btm" | "fc" | "fc13" | "fc14" | "smod" => Cls::Fur,
             _ => return None,
@@ -181,7 +187,7 @@ impl Cls {
     }
     /// nível de saída de cada formato (igual ao player web, para os ganhos medidos continuarem valendo)
     /// formatos da família PSF: vêm em vários arquivos (_lib primeiro, a faixa, _lib2...), a duração vem das etiquetas
-    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Qsf) }
+    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Qsf | Cls::Ncsf) }
     pub fn ganho(&self) -> f32 {
         match self { Cls::Gme | Cls::Xmp | Cls::Mdx => 0.5, _ => 1.0 }
     }
@@ -362,28 +368,29 @@ impl Motor {
     fn psf_iniciar(&mut self) -> Result<(), String> {
         unsafe {
             match self.cls {
-                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(), Cls::Gsf => gsf_begin(), Cls::Ds => ds_begin(), Cls::Qsf => qsf_begin(),
+                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(), Cls::Gsf => gsf_begin(), Cls::Ds => ds_begin(), Cls::Qsf => qsf_begin(), Cls::Ncsf => ncsf_begin(),
                 Cls::Psf => { if psx_rg_begin() != 0 { return Err("PSF: a BIOS do PlayStation não abriu".into()); } }
                 _ => {}
             }
             for (k, b) in self.blocos.iter().enumerate() {
                 let r = match self.cls { Cls::Ssf => ssf_add_psf(b.as_ptr(), b.len() as c_int), Cls::Snsf => snsf_add_psf(b.as_ptr(), b.len() as c_int),
                     Cls::Gsf => gsf_add_psf(b.as_ptr(), b.len() as c_int),
-                    Cls::Ds => ds_add_psf(b.as_ptr(), b.len() as c_int), Cls::Qsf => qsf_add_psf(b.as_ptr(), b.len() as c_int), _ => psx_rg_add_psf(b.as_ptr(), b.len() as c_int) };
+                    Cls::Ds => ds_add_psf(b.as_ptr(), b.len() as c_int), Cls::Qsf => qsf_add_psf(b.as_ptr(), b.len() as c_int),
+                    Cls::Ncsf => ncsf_add_psf(b.as_ptr(), b.len() as c_int), _ => psx_rg_add_psf(b.as_ptr(), b.len() as c_int) };
                 if r != 0 { return Err(format!("{} inválido (arquivo {}, {})", self.cls.nome().to_uppercase(), k + 1, r)); }
             }
-            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), Cls::Gsf => gsf_start(self.sr as c_int), Cls::Ds => ds_start(self.sr as c_int), Cls::Qsf => qsf_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
+            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), Cls::Gsf => gsf_start(self.sr as c_int), Cls::Ds => ds_start(self.sr as c_int), Cls::Qsf => qsf_start(self.sr as c_int), Cls::Ncsf => ncsf_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
             if r != 0 { return Err(format!("{}: não carregou", self.cls.nome().to_uppercase())); }
         }
         self.quadros = 0;
-        if matches!(self.cls, Cls::Ssf | Cls::Psf | Cls::Gsf | Cls::Ds) { self.aplicar_mudos(); }
+        if matches!(self.cls, Cls::Ssf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Ncsf) { self.aplicar_mudos(); }
         Ok(())
     }
 
     fn psf_render(&mut self, n: usize) -> usize {
         if self.i16buf.len() < n * 2 { self.i16buf.resize(n * 2, 0); }
         let p = self.i16buf.as_mut_ptr();
-        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), Cls::Gsf => gsf_render(p, n as c_int), Cls::Ds => ds_render(p, n as c_int), Cls::Qsf => qsf_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
+        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), Cls::Gsf => gsf_render(p, n as c_int), Cls::Ds => ds_render(p, n as c_int), Cls::Qsf => qsf_render(p, n as c_int), Cls::Ncsf => ncsf_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
         self.quadros += n as u64;
         got.max(0) as usize
     }
@@ -400,7 +407,7 @@ impl Motor {
                 Cls::Ssf => 32,
                 Cls::Psf => 24,
                 Cls::Gsf => 6,
-                Cls::Ds => 16,
+                Cls::Ds | Cls::Ncsf => 16,
                 Cls::Sap => (self.asap_canais * 4) as usize,
                 _ => 0,
             }
@@ -559,6 +566,7 @@ impl Motor {
                         Cls::Psf => psx_rg_mute(k),
                         Cls::Gsf => gsf_mute(k as c_int),
                         Cls::Ds => ds_mute(k & 0xFFFF),
+                        Cls::Ncsf => ncsf_mute(k & 0xFFFF),
                         Cls::Fur => { let f = self.fur.unwrap(); for (i, m) in self.mudo.iter().enumerate() { (f.mute)(i as c_int, *m as c_int); } }
                         Cls::Sap => ASAP_MutePokeyChannels(self.asap, (k & 0xFF) as c_int),
                         _ => {}
@@ -602,7 +610,7 @@ impl Motor {
                     let nm = if i < 8 { format!("FM {}", i + 1) } else { format!("PCM {}", i - 7) }; nomes.push(nm.clone()); grupos.last_mut().unwrap().voices.push(Voz { idx: i, name: nm });
                 },
                 Cls::Ssf => for i in 0..n { nomes.push(format!("SCSP {}", i + 1)); },
-                Cls::Ds => {
+                Cls::Ds | Cls::Ncsf => {
                     let mut g = Grupo { name: "Nintendo DS SPU".into(), voices: vec![] };
                     for i in 0..n { let nm = format!("Canal {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
                     grupos.push(g);
