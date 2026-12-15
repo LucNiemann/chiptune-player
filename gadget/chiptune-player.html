@@ -146,6 +146,10 @@
 .rexp-ctl-vol{display:flex;align-items:center;gap:5px;flex:1;min-width:0;justify-content:flex-end}
 .rexp-ctl-vol .rvol-segs{height:18px;flex:none;width:90px}
 .rexp-ctl-vol .rvol-pct{font-size:9px;color:#2a5a2a;min-width:28px;text-align:right;flex-shrink:0}
+/* coluna &#250;nica: o volume e os bot&#245;es EQ/DOWNLOAD/&#193;UDIO descem para a linha de baixo quando n&#227;o cabem ao lado do play */
+#rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;row-gap:8px}
+#rexp:not(.wide) .rexp-ctl-search{min-width:150px}
+#rexp:not(.wide) .rexp-ctl-vol{flex:1 0 auto;min-width:max-content;justify-content:center}
 /* tela estreita (celular, janela pequena): os controles em tr&#234;s linhas, sem se atropelar */
 @media (max-width:640px){
 #rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;justify-content:center;row-gap:8px;padding:8px 10px}
@@ -252,10 +256,10 @@
 .rexp-div{flex:none;width:7px;margin:0 -3px;position:relative;z-index:3;cursor:col-resize;touch-action:none}
 .rexp-div::after{content:'';position:absolute;left:3px;top:0;bottom:0;width:1px;background:transparent;transition:background .15s}
 .rexp-div:hover::after,.rexp-div.on::after{background:var(--g);box-shadow:0 0 6px var(--g)}
-.rexp-mid .rexp-ctl-vol{flex:none}
+.rexp-mid .rexp-ctl-vol{flex:0 1 auto;max-width:100%;flex-wrap:wrap;justify-content:center;row-gap:6px}
 #rexp.wide .rexp-sc{display:flex;flex:1.35 1 0;min-width:0;flex-direction:column;border-left:1px solid #152515;background:#020602}
-.rsc-head{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid #152515;flex:none}
-.rsc-t{font-size:10px;letter-spacing:2px;color:#2a6a2a;text-transform:uppercase;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rsc-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 14px;border-bottom:1px solid #152515;flex:none}
+.rsc-t{font-size:10px;letter-spacing:2px;color:#2a6a2a;text-transform:uppercase;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rsc-modes{display:flex;gap:4px;flex:none}
 .rsc-modes button{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:4px 10px;background:transparent;border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer}
 .rsc-modes button:hover{border-color:var(--g2);color:var(--tx)}
@@ -311,7 +315,7 @@
 /* oscilosc&#243;pios em tela cheia: o painel cobre a tela inteira */
 #rexp.scfull .rexp-sc{position:fixed;left:0;top:0;right:0;bottom:0;width:100vw;height:100vh;height:100dvh;z-index:100001;border-left:0}
 .rsc-box canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
-.rsc-msg{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:10px;letter-spacing:1px;color:#2a5a2a;pointer-events:none;padding:0 14px}
+.rsc-msg{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:10px;letter-spacing:1px;color:#2a5a2a;pointer-events:none;padding:0 14px}
 </style>
 
 <div id="rgcp">

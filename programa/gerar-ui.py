@@ -129,6 +129,9 @@ BUILD = os.environ.get('GITHUB_RUN_NUMBER', 'local')
 SELO = '<div id="rg-versao" style="position:fixed;right:6px;bottom:4px;z-index:2147483000;font:9px monospace;color:#2a5a2a;opacity:.7;padding:6px">v%s · build %s</div>' % (VER, BUILD)
 # o idioma segue o do sistema (o botão PT | EN saiu a pedido do Luciano); a escolha que o botão tinha guardado é apagada
 SEGUE_SISTEMA = '<script>try{localStorage.removeItem("rgLang");}catch(e){}</script>'
+# no programa o expandido é a janela toda: em coluna única (janela estreita) ocupa a largura inteira, com fundo sólido
+# (sem o player pequeno aparecendo atrás, que é coisa do blog)
+SEGUE_SISTEMA += '<style>#rexp{background:#040804!important}#rexp:not(.wide) .rexp-panel{width:100vw!important;max-width:none!important;border-left:0;border-right:0}</style>'
 open(os.path.join(UI, 'index.html'), 'w', encoding='utf-8').write(CAB.replace('<body>', '<body>\n' + SEGUE_SISTEMA, 1) + g + SELO + ROD)
 # ── celular (programa para Android): a interface do gadget do celular, só na parte do Chiptune ──
 MOB = os.environ.get('RG_GADGET_MOBILE') or os.path.join(os.path.dirname(REPO), 'registro-gamer', 'gadget-mobile.html')
