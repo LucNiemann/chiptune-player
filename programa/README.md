@@ -2,10 +2,11 @@
 
 O mesmo Chiptune Player do site, como programa instalado:
 
-- **som nativo**: os formatos de chip (VGM/VGZ, NSF/NSFE, SPC, GBS, HES, AY, SID, MOD/XM/S3M/IT, MDX, V2M, MIDI)
-  tocam no motor em C/C++ compilado para o sistema (`motor/` + `src-tauri/src/motor.rs` e `player.rs`),
-  e o som sai direto pela placa de som — continua tocando com a janela minimizada ou a tela do celular apagada;
-- os outros formatos (PSF, GSF, 2SF, USF, SSF, SNSF, Furnace, SAP, AHX...) tocam pelos motores do player web;
+- **som nativo**: os formatos de chip (VGM/VGZ, NSF/NSFE, SPC, GBS, HES, AY, SID, MOD/XM/S3M/IT, MDX, V2M, MIDI,
+  PSF, SSF, SNSF, GSF, 2SF, QSF, SAP e os módulos que o Furnace abre) tocam no motor em C/C++ compilado para o
+  sistema (`motor/` + `src-tauri/src/motor.rs` e `player.rs`), e o som sai direto pela placa de som — continua
+  tocando com a janela minimizada ou a tela do celular apagada;
+- os outros formatos (USF, PSF2, AHX, KSS, MPTM...) tocam pelos motores do player web;
 - a interface é a do site (`ui/`, gerada por `gerar-ui.py`), funciona sem internet; o acervo online continua lá;
 - abre músicas com duplo clique (associação de arquivos) e se atualiza sozinho pelo GitHub (Releases).
 
@@ -23,4 +24,6 @@ sozinhas pelo GitHub Actions (`.github/workflows/programa.yml`) ao criar uma tag
 ## Créditos
 
 Bibliotecas de som: libvgm (ValleyBell), Game Music Emu (Shay Green / libgme), libxmp, libsidplayfp + reSIDfp,
-mdxmini, V2 (Farbrausch / jgilje), FluidLite, zlib. Programa feito com Tauri e cpal.
+mdxmini, V2 (Farbrausch / jgilje), FluidLite, zlib, Highly Theoretical, Highly Experimental e Highly Quixotic
+(Neill Corlett / Christopher Snowhill), snsf9x (Snes9x), viogsf (VBA-M), vio2sf (DeSmuME, Christopher Snowhill),
+lazyusf2, ASAP (Piotr Fusik) e Furnace (tildearrow). Programa feito com Tauri e cpal.

@@ -1,0 +1,1 @@
+vio2sf (DeSmuME 0.x em C, de Christopher Snowhill / kode54), tirado do Cog (losnoco/Cog) no commit 61fff988 — Frameworks/vio2sf

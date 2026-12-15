@@ -157,6 +157,18 @@ add_library(rg_usf STATIC EXCLUDE_FROM_ALL ${FO}/rgusf.c ${LUSRC})
 target_include_directories(rg_usf PRIVATE ${LU} ${FO})
 target_compile_definitions(rg_usf PRIVATE NDEBUG)
 
+# ── 2SF (Nintendo DS): vio2sf (DeSmuME em C, de Christopher Snowhill), aceita rips com estado salvo ──
+file(GLOB DSSRC ${FO}/vio2sf/*.c ${FO}/vio2sf/*.cpp)
+add_library(rg_ds STATIC ${FO}/rg2sf.c ${DSSRC})
+target_include_directories(rg_ds PRIVATE ${FO}/vio2sf ${FO} ${L}/zlib)
+target_compile_definitions(rg_ds PRIVATE NDEBUG)
+
+# ── QSF (Capcom QSound): Highly Quixotic (Neill Corlett / kode54) ──
+file(GLOB HQSRC ${FO}/hq/*.c)
+add_library(rg_qsf STATIC ${FO}/rgqsf.c ${HQSRC})
+target_include_directories(rg_qsf PRIVATE ${FO} ${FO}/hq ${L}/zlib)
+target_compile_definitions(rg_qsf PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG)
+
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
 add_library(rg_sap STATIC ${FO}/asap.c)
 target_include_directories(rg_sap PRIVATE ${FO})
@@ -171,4 +183,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_ds rg_qsf rg_z gme_static xmp_static fluidlite-static)
