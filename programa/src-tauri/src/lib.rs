@@ -364,6 +364,7 @@ pub fn run() {
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]
+            {
             // (e também a cada redimensionamento depois de aberta: vale mesmo se o programa for fechado à força)
             let quer = match ev { tauri::WindowEvent::CloseRequested { .. } => true,
                 tauri::WindowEvent::Resized(_) => JANELA_PRONTA.load(std::sync::atomic::Ordering::Relaxed), _ => false };
@@ -373,6 +374,7 @@ pub fn run() {
                         janela_grava(w.app_handle(), t.width as f64 / sf, t.height as f64 / sf);
                     }
                 }
+            }
             }
             #[cfg(not(desktop))]
             { let _ = (w, ev); }
