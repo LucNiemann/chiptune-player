@@ -140,12 +140,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
         match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
-                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf" }
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -163,6 +163,8 @@ impl Cls {
             "psf" | "minipsf" | "psf1" | "minipsf1" => Cls::Psf,
             "sap" => Cls::Sap,
             "gsf" | "minigsf" => Cls::Gsf,
+            // módulos de tracker que o Furnace abre (o mesmo EXT_FUR do rg-player.js)
+            "fur" | "dmf" | "ftm" | "0cc" | "dnm" | "eft" | "tfm" | "tfe" | "vge" | "btm" | "fc" | "fc13" | "fc14" | "smod" => Cls::Fur,
             _ => return None,
         })
     }
@@ -221,6 +223,8 @@ pub struct Motor {
     i16buf: Vec<i16>,
     asap: *mut c_void,         // SAP: o tocador ASAP
     asap_canais: i32,
+    fur: Option<&'static crate::furnace::Fur>,
+    fur_nomes: Vec<String>,
 }
 unsafe impl Send for Motor {}
 
@@ -235,7 +239,19 @@ impl Motor {
             mdx_caminhos: None, proprio: false, fim: false, dc: [0.0; 4],
             dc_k: 1.0 - 2.0 * std::f32::consts::PI * 10.0 / sr as f32, bl: vec![], br: vec![],
             blocos: vec![], quadros: 0, i16buf: vec![], asap: std::ptr::null_mut(), asap_canais: 1,
+            fur: None, fur_nomes: vec![],
         };
+        if cls == Cls::Fur {
+            let f = crate::furnace::furnace(sr)?;
+            let nm = crate::furnace::cstr(nome.rsplit('/').next().unwrap_or("musica.fur"));
+            unsafe {
+                if (f.load)(m.dados.as_ptr(), m.dados.len() as c_int, nm.as_ptr()) == 0 { return Err(format!("Furnace: {}", crate::furnace::texto((f.error)()))); }
+                if m.faixa > 0 && m.faixa < (f.subsongs)() { (f.subsong)(m.faixa); } else { m.faixa = 0; }
+            }
+            m.fur = Some(f);
+            m.fur_preparar();
+            return Ok(m);
+        }
         if cls == Cls::Sap {
             unsafe {
                 m.asap = ASAP_New();
@@ -323,6 +339,15 @@ impl Motor {
         Ok(m)
     }
 
+    fn fur_preparar(&mut self) {
+        let f = self.fur.unwrap();
+        self.quadros = 0;
+        let n = unsafe { (f.channels)() }.max(0) as usize;
+        self.fur_nomes = (0..n).map(|i| crate::furnace::texto(unsafe { (f.channel_name)(i as c_int) })).collect();
+        self.n_vozes = n;
+        self.mudo = vec![false; n];
+    }
+
     fn psf_iniciar(&mut self) -> Result<(), String> {
         unsafe {
             match self.cls {
@@ -376,7 +401,12 @@ impl Motor {
         if self.bl.len() < n { self.bl.resize(n, 0.0); self.br.resize(n, 0.0); }
         let (bl, br) = (self.bl.as_mut_ptr(), self.br.as_mut_ptr());
         let mut fim = false;
-        if self.cls == Cls::Sap {
+        if self.cls == Cls::Fur {
+            let f = self.fur.unwrap();
+            let r = unsafe { (f.render)(bl, br, n as c_int) };
+            self.quadros += n as u64;
+            if r == 0 { fim = true; }   // a música parou (FFxx)
+        } else if self.cls == Cls::Sap {
             let ch = self.asap_canais as usize;
             if self.i16buf.len() < n * ch { self.i16buf.resize(n * ch, 0); }
             let got = unsafe { ASAP_Generate(self.asap, self.i16buf.as_mut_ptr() as *mut u8, (n * ch * 2) as c_int, ASAP_S16LE) };
@@ -442,6 +472,11 @@ impl Motor {
                     "hasLoop": c.tem_loop, "introMs": c.intro_ms, "loopMs": c.loop_ms, "totalMs": c.total_ms});
             }
         }
+        if self.cls == Cls::Fur {
+            let mut t = [0f64; 3];
+            unsafe { (self.fur.unwrap().times)(t.as_mut_ptr()); }
+            return serde_json::json!({"totalMs": t[0], "loopStartMs": t[1], "hasLoop": t[2] > 0.0 && t[1] < t[0], "own": true});
+        }
         if self.cls == Cls::Sap {
             let (d, lp) = unsafe { let i = ASAP_GetInfo(self.asap); (ASAPInfo_GetDuration(i, self.faixa), ASAPInfo_GetLoop(i, self.faixa)) };
             return serde_json::json!({"durMs": d, "hasLoop": lp, "own": true});
@@ -482,6 +517,7 @@ impl Motor {
                 Cls::Sid => rgm_sid_skip_to_ms(ms),
                 Cls::Mdx => if let Some((a, b)) = &self.mdx_caminhos { rgm_mdx_skip_to_ms(ms, a.as_ptr() as *mut c_char, b.as_ptr() as *mut c_char); },
                 Cls::Sap => { ASAP_Seek(self.asap, ms as c_int); }
+                Cls::Fur => { let got = (self.fur.unwrap().seek)(ms); self.quadros = (got * self.sr as f64 / 1000.0) as u64; }
                 _ => {
                     // PSF: recomeça e emula sem tocar até o ponto (bem mais rápido que o tempo real)
                     let alvo = (ms * self.sr as f64 / 1000.0) as u64;
@@ -509,6 +545,7 @@ impl Motor {
                         Cls::Ssf => ssf_mute(k),
                         Cls::Psf => psx_rg_mute(k),
                         Cls::Gsf => gsf_mute(k as c_int),
+                        Cls::Fur => { let f = self.fur.unwrap(); for (i, m) in self.mudo.iter().enumerate() { (f.mute)(i as c_int, *m as c_int); } }
                         Cls::Sap => ASAP_MutePokeyChannels(self.asap, (k & 0xFF) as c_int),
                         _ => {}
                     }
@@ -551,6 +588,12 @@ impl Motor {
                     let nm = if i < 8 { format!("FM {}", i + 1) } else { format!("PCM {}", i - 7) }; nomes.push(nm.clone()); grupos.last_mut().unwrap().voices.push(Voz { idx: i, name: nm });
                 },
                 Cls::Ssf => for i in 0..n { nomes.push(format!("SCSP {}", i + 1)); },
+                Cls::Fur => {
+                    let sys = crate::furnace::texto((self.fur.unwrap().info)(3));
+                    let mut g = Grupo { name: if sys.is_empty() { "Furnace".into() } else { sys }, voices: vec![] };
+                    for (i, nm) in self.fur_nomes.iter().enumerate() { nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm.clone() }); }
+                    grupos.push(g);
+                }
                 Cls::Gsf => {
                     let mut a = Grupo { name: "Direct Sound".into(), voices: vec![] };
                     let mut b = Grupo { name: "GB APU".into(), voices: vec![] };
@@ -576,10 +619,11 @@ impl Motor {
     }
 
     pub fn num_subfaixas(&self) -> i32 {
-        unsafe { match self.cls { Cls::Gme => rgm_gme_track_count().max(1), Cls::Sid => rgm_sid_songs().max(1), Cls::Sap => ASAPInfo_GetSongs(ASAP_GetInfo(self.asap)).max(1), _ => 1 } }
+        unsafe { match self.cls { Cls::Gme => rgm_gme_track_count().max(1), Cls::Sid => rgm_sid_songs().max(1), Cls::Sap => ASAPInfo_GetSongs(ASAP_GetInfo(self.asap)).max(1),
+            Cls::Fur => (self.fur.unwrap().subsongs)().max(1), _ => 1 } }
     }
     pub fn subfaixa(&self) -> i32 {
-        unsafe { match self.cls { Cls::Gme | Cls::Sap => self.faixa, Cls::Sid => (rgm_sid_current() - 1).max(0), _ => 0 } }
+        unsafe { match self.cls { Cls::Gme | Cls::Sap | Cls::Fur => self.faixa, Cls::Sid => (rgm_sid_current() - 1).max(0), _ => 0 } }
     }
     pub fn tocar_subfaixa(&mut self, i: i32) {
         self.fim = false;
@@ -588,6 +632,7 @@ impl Motor {
                 Cls::Gme => { self.faixa = i; rgm_gme_start(i); let p = self.proprio; self.set_indefinido(p); self.aplicar_mudos(); }
                 Cls::Sid => { if i != self.sid_song { self.sid_song = i; rgm_sid_select((i + 1) as c_uint); self.aplicar_mudos(); } }
                 Cls::Sap => { self.faixa = i; ASAP_PlaySong(self.asap, i, -1); self.aplicar_mudos(); }
+                Cls::Fur => { let f = self.fur.unwrap(); if i >= 0 && i < (f.subsongs)() { (f.subsong)(i); self.faixa = i; self.fur_preparar(); } }
                 _ => {}
             }
         }
@@ -600,6 +645,7 @@ impl Motor {
                 Cls::Xmp => texto(rgm_xmp_title()),
                 Cls::Sid => texto(rgm_sid_info(0)),
                 Cls::Sap => texto(ASAPInfo_GetTitle(ASAP_GetInfo(self.asap))),
+                Cls::Fur => { let f = self.fur.unwrap(); let (t, a) = (crate::furnace::texto((f.info)(0)), crate::furnace::texto((f.info)(1))); if t.is_empty() { t } else if a.is_empty() { t } else { format!("{} - {}", a, t) } }
                 _ => String::new(),   // MDX: o título é Shift-JIS, a interface lê do arquivo
             }
         }

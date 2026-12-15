@@ -6,6 +6,7 @@
 // A janela é a mesma interface do Chiptune Player do site (ui/), e o som dos formatos de chip sai do motor
 // nativo (motor.rs + player.rs). Os outros formatos (PSF, GSF, 2SF, USF, SSF, SNSF, Furnace, SAP, AHX,
 // OpenMPT) continuam tocando pelos motores do player web dentro da janela, até ganharem versão nativa.
+pub mod furnace;
 pub mod gz;
 pub mod motor;
 pub mod player;
@@ -267,6 +268,10 @@ pub fn run() {
             let h = app.handle().clone();
             let pasta = app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir());
             let _ = std::fs::create_dir_all(&pasta);
+            // motor do Furnace (biblioteca à parte, junto do programa)
+            let mut ps = vec![];
+            if let Ok(r) = app.path().resource_dir() { ps.push(r.join("rgfurnace")); ps.push(r); }
+            let _ = furnace::PASTAS.set(ps);
             // banco de sons do MIDI (vai junto do programa)
             if let Ok(r) = app.path().resolve("soundfonts/gmgsx-plus.sf2", tauri::path::BaseDirectory::Resource) {
                 unsafe { motor::MIDI_SF = Some(r); }

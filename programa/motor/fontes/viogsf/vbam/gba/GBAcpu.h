@@ -7,7 +7,11 @@ extern int armExecute(GBASystem *);
 extern int thumbExecute(GBASystem *);
 
 #ifdef __GNUC__
-# define INSN_REGPARM __attribute__((regparm(2)))
+# if defined(__i386__)   /* Registro Gamer: regparm só existe no x86 de 32 bits (ARM, x86-64 e Android não têm) */
+#  define INSN_REGPARM __attribute__((regparm(2)))
+# else
+#  define INSN_REGPARM
+# endif
 # define LIKELY(x) __builtin_expect(!!(x),1)
 # define UNLIKELY(x) __builtin_expect(!!(x),0)
 #else
