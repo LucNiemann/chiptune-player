@@ -36,6 +36,7 @@ body>#rgcp{max-width:420px}
 </style>
 </head>
 <body>
+<script>if(/Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace('movel.html');</script>
 """
 ROD = """
 <script>
@@ -64,4 +65,35 @@ ROD = """
 </html>
 """
 open(os.path.join(UI, 'index.html'), 'w', encoding='utf-8').write(CAB + g + ROD)
+# ── celular (programa para Android): a interface do gadget do celular, só na parte do Chiptune ──
+MOB = os.environ.get('RG_GADGET_MOBILE') or os.path.join(os.path.dirname(REPO), 'registro-gamer', 'gadget-mobile.html')
+if not os.path.exists(MOB): MOB = os.path.join(REPO, 'gadget', 'gadget-mobile.html')
+m = open(MOB, encoding='utf-8').read()
+m = m.replace("var PLAYER='https://lucniemann.github.io/registro-gamer/chiptune-player/';", "var PLAYER=new URL('player/',location.href).href;")
+assert "new URL('player/',location.href)" in m, 'endereco do player nao encontrado no gadget do celular'
+MCAB = """<!DOCTYPE html>
+<!-- Chiptune Player (programa para Android) — gerado de gadget-mobile.html por programa/gerar-ui.py -->
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Chiptune Player</title>
+<style>html,body{background:#070d07;margin:0}</style>
+</head><body>
+"""
+MROD = """
+<script>
+/* Programa: só o Chiptune Player (sem o blog), sem a barra de abas de baixo */
+(function(){
+  function vai(){
+    if(!window.rgm||!document.getElementById('nb-chiptune')){ return setTimeout(vai,100); }
+    window.rgm.goTab('chiptune');
+    var nb=document.getElementById('nb-chiptune'), nav=nb&&nb.parentNode; if(nav) nav.style.display='none';
+    var st=document.createElement('style'); st.textContent='#nav{display:none!important}'; document.head.appendChild(st);
+  }
+  if(document.readyState==='complete') vai(); else window.addEventListener('load',vai);
+})();
+</script>
+</body></html>
+"""
+open(os.path.join(UI, 'movel.html'), 'w', encoding='utf-8').write(MCAB + m + MROD)
+
 print('ui pronta:', sum(len(f) for _, _, f in os.walk(UI)), 'arquivos')

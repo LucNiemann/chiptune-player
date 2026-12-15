@@ -88,7 +88,6 @@ pub struct Player {
     prontos: Arc<AtomicU64>,     // quadros renderizados
     limpar: Arc<AtomicBool>,
     pausa: Arc<AtomicBool>,
-    _stream: Option<cpal::Stream>,
     pub pasta: PathBuf,
 }
 
@@ -103,21 +102,14 @@ impl Player {
         let prontos = Arc::new(AtomicU64::new(0));
         let limpar = Arc::new(AtomicBool::new(false));
         let pausa = Arc::new(AtomicBool::new(false));
-        let (stream, sr) = if com_som {
-            match abrir_saida(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone()) {
-                Ok(x) => x,
-                Err(e) => {   // sem placa de som (ou ocupada): continua, consumindo o som no tempo certo sem tocar
-                    eprintln!("sem saída de som ({}): tocando em silêncio", e);
-                    saida_muda(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), 44100);
-                    (None, 44100)
-                }
-            }
-        } else { (None, 44100) };
+        // a saída de som fica numa thread própria, que também a reabre se o sistema derrubar
+        // (fone desconectado, outro programa pegou o som, Android que fechou o fluxo em segundo plano)
+        let sr = if com_som { iniciar_saida(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone()) } else { 44100 };
         let estado = Arc::new(Mutex::new(Estado {
             faixa: None, volume: 1.0, vol_atual: 1.0, eq: vec![], pre: 1.0, eq_on: false, pausado: false, sr,
             tap: VecDeque::with_capacity(TAP_N), tap_fim: 0,
         }));
-        let p = Player { estado, fila, tocados, prontos, limpar, pausa, _stream: stream, pasta };
+        let p = Player { estado, fila, tocados, prontos, limpar, pausa, pasta };
         if com_som { p.iniciar_threads(eventos); }
         Ok(p)
     }
@@ -334,16 +326,60 @@ fn saida_muda(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: 
     });
 }
 
-fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>) -> Result<(Option<cpal::Stream>, u32), String> {
+/// abre a saída de som e fica vigiando: se o fluxo cair (erro) ou parar de puxar som, abre de novo.
+/// Devolve a taxa de amostragem da placa de som (a primeira abertura).
+fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>) -> u32 {
+    let (tx, rx) = std::sync::mpsc::channel::<u32>();
+    std::thread::Builder::new().name("rg-saida".into()).spawn(move || {
+        let falhou = Arc::new(AtomicBool::new(false));
+        let mut sr0 = 0u32;
+        let mut muda = false;
+        loop {
+            falhou.store(false, Ordering::SeqCst);
+            let r = abrir_saida(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), falhou.clone(), if sr0 > 0 { Some(sr0) } else { None });
+            let stream = match r {
+                Ok((st, sr)) => { if sr0 == 0 { sr0 = sr; let _ = tx.send(sr); } Some(st) }
+                Err(e) => {
+                    eprintln!("sem saída de som ({})", e);
+                    if sr0 == 0 { sr0 = 44100; let _ = tx.send(sr0); }
+                    // sem placa de som: consome o som no tempo certo, em silêncio, e tenta de novo depois
+                    if !muda { muda = true; saida_muda(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), sr0); }
+                    None
+                }
+            };
+            if stream.is_some() && muda { break; }   // (não mistura as duas saídas: com a muda rodando, fica nela)
+            // vigia: erro do sistema, ou fluxo parado com som esperando
+            let mut ultimo = tocados.load(Ordering::Relaxed);
+            let mut parado = std::time::Instant::now();
+            loop {
+                std::thread::sleep(Duration::from_millis(300));
+                if stream.is_none() { if muda { loop { std::thread::sleep(Duration::from_secs(3600)); } } break; }
+                if falhou.load(Ordering::SeqCst) { eprintln!("som: o fluxo caiu, abrindo de novo"); break; }
+                let t = tocados.load(Ordering::Relaxed);
+                let espera = fila.lock().map(|q| q.len() > 4096).unwrap_or(false);
+                if t != ultimo || pausa.load(Ordering::Relaxed) || !espera { ultimo = t; parado = std::time::Instant::now(); }
+                else if parado.elapsed() > Duration::from_millis(1500) { eprintln!("som: o fluxo parou, abrindo de novo"); break; }
+            }
+            drop(stream);
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        loop { std::thread::sleep(Duration::from_secs(3600)); }
+    }).expect("thread da saída de som");
+    rx.recv().unwrap_or(44100)
+}
+
+fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>, falhou: Arc<AtomicBool>, sr_pedida: Option<u32>) -> Result<(cpal::Stream, u32), String> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let host = cpal::default_host();
     let dev = host.default_output_device().ok_or("sem saída de som")?;
     let cfg = dev.default_output_config().map_err(|e| e.to_string())?;
-    let sr = cfg.sample_rate().0;
-    let canais = cfg.channels() as usize;
     let mut conf: cpal::StreamConfig = cfg.clone().into();
+    // reabrindo: mantém a taxa da primeira vez (o motor já está renderizando nela)
+    if let Some(s) = sr_pedida { conf.sample_rate = cpal::SampleRate(s); }
+    let sr = conf.sample_rate.0;
+    let canais = cfg.channels() as usize;
     conf.buffer_size = cpal::BufferSize::Default;
-    let err = |e| eprintln!("som: {}", e);
+    let err = move |e| { eprintln!("som: {}", e); falhou.store(true, Ordering::SeqCst); };
     macro_rules! saida {
         ($t:ty, $conv:expr) => {
             dev.build_output_stream(&conf, move |out: &mut [$t], _: &cpal::OutputCallbackInfo| {
@@ -370,7 +406,7 @@ fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar:
         f => return Err(format!("formato de som {:?} não suportado", f)),
     }.map_err(|e| e.to_string())?;
     st.play().map_err(|e| e.to_string())?;
-    Ok((Some(st), sr))
+    Ok((st, sr))
 }
 
 /// render sem placa de som (teste e conversão): devolve o som final em blocos, até o fim da faixa

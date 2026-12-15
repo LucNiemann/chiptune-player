@@ -9,10 +9,22 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // o Android 15 desenha o programa por baixo da barra do relógio e da barra de navegação:
+    // a interface começa abaixo de uma e termina acima da outra
+    val raiz = findViewById<View>(android.R.id.content)
+    ViewCompat.setOnApplyWindowInsetsListener(raiz) { v, ins ->
+      val b = ins.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+      v.setPadding(b.left, b.top, b.right, b.bottom)
+      WindowInsetsCompat.CONSUMED
+    }
+    window.statusBarColor = 0xFF070D07.toInt()
+    window.navigationBarColor = 0xFF070D07.toInt()
     // aviso de "tocando" (Android 13+ pede permissão) e o serviço que mantém o som com a tela apagada
     if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
     val i = Intent(this, TocandoService::class.java)
