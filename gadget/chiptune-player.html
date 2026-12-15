@@ -1466,7 +1466,7 @@
     s=Math.floor(s); var m=Math.floor(s/60); s=s%60;
     return m+':'+(s<10?'0':'')+s;
   }
-  function folderOf(path){ if(/^https?:\/\//.test(String(path||''))){ var up=String(path); if(/modarchive\.org/.test(up)) return 'The Mod Archive'; var us=up.split('#')[0].split('?')[0].split('/'); try{ return decodeURIComponent(us[us.length-2]||''); }catch(e){ return us[us.length-2]||''; } } if(String(path||'').indexOf('local:')===0){ var lp=String(path).replace(/^local:\/?/,'').split('/'); return lp.length>1?lp[lp.length-2]:rgT('Arquivo local','Local file'); } var p=String(path||'').split('/'); return p.length>1?p[p.length-2]:'Chiptunes'; }
+  function folderOf(path){ if(/^https?:\/\//.test(String(path||''))){ var up=String(path); if(/modarchive\.org/.test(up)) return 'The Mod Archive'; var us=up.split('#')[0].split('?')[0].split('/'); try{ return decodeURIComponent(us[us.length-2]||''); }catch(e){ return us[us.length-2]||''; } } if(String(path||'').indexOf('local:')===0){ var lg=window.rgLocalGame&&window.rgLocalGame[String(path).split('#')[0]]; if(lg) return lg; var lp=String(path).replace(/^local:\/?/,'').split('/'); return lp.length>1?lp[lp.length-2]:rgT('Arquivo local','Local file'); } var p=String(path||'').split('/'); return p.length>1?p[p.length-2]:'Chiptunes'; }
 
   // \u2500\u2500 Arquivos locais: ficam s\u00f3 na mem\u00f3ria enquanto a p\u00e1gina estiver aberta \u2500\u2500
   var LOCAL_DIR={type:'dir',name:'\u0001local',path:'local:',local:true,children:[]};
@@ -1751,11 +1751,15 @@
       window.rgLocalFiles.files[x.name.toLowerCase()]={name:x.name,buf:x.buf};
       if(LIB_RE.test(x.name)||!AUDIO.test(x.name)) return;
       var it={name:x.name,path:'local:/'+x.name,durMs:x.durMs||0};
+      // nome do jogo no "tocando agora": a pasta onde o arquivo est\u00e1 (como no acervo)
+      if(x.pasta){ window.rgLocalGame=window.rgLocalGame||{}; window.rgLocalGame[it.path]=x.pasta; }
       if(x.sub!=null){ it.sub=x.sub; it.label=x.label||(rgT('Faixa ','Track ')+(x.sub+1)); }
       items.push(it);
     });
     if(!items.length){ alert(rgT('Nenhum arquivo de m\u00fasica reconhecido.','No music file recognized.')); return; }
     pb.playList(items,0);
+    // abre a fila (\"Tocando agora\") nas playlists
+    setMode('playlists'); plView='queue'; renderPlaylists();
   };
   function irLocais(){
     loadIndex(function(){

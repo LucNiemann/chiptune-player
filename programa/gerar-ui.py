@@ -103,7 +103,7 @@ ROD = r"""
       var itens=[], vistos={};
       lista.forEach(function(x,i){
         var d=dados[i]; (d.libs||[]).forEach(function(l){ if(!vistos[l.name]){ vistos[l.name]=1; itens.push(l); } });
-        itens.push({name:nome(x.arquivo),buf:d.buf,sub:x.sub,label:x.titulo||null,durMs:x.durMs||0});
+        itens.push({name:nome(x.arquivo),buf:d.buf,sub:x.sub,label:x.titulo||null,durMs:x.durMs||0,pasta:nome(pasta(x.arquivo))});
       });
       window.rgTocarAvulso(itens);
     }).catch(function(e){ console.error('abrir: '+(e&&e.message||e)); alert('N\u00e3o deu para abrir: '+(e&&e.message||e)); });

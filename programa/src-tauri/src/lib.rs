@@ -276,6 +276,16 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_process::init());
     b.setup(|app| {
             let h = app.handle().clone();
+            // janela: cabe na tela (notebook de 768 px de altura) e abre sempre no meio
+            #[cfg(desktop)]
+            if let Some(w) = app.get_webview_window("main") {
+                if let Ok(Some(m)) = w.current_monitor() {
+                    let (sf, ms) = (m.scale_factor(), m.size());
+                    let (mw, mh) = (ms.width as f64 / sf, ms.height as f64 / sf);
+                    let _ = w.set_size(tauri::LogicalSize::new(1360f64.min(mw * 0.94), 860f64.min(mh * 0.90)));
+                }
+                let _ = w.center();
+            }
             let pasta = app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir());
             let _ = std::fs::create_dir_all(&pasta);
             // o Furnace guarda configurações na pasta pessoal: no celular ela não existe, usa a do programa
