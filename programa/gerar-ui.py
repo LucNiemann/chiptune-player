@@ -44,7 +44,7 @@ body>#rgcp{max-width:420px}
 <body>
 <script src="rg-programa.js"></script>
 """
-ROD = """
+ROD = r"""
 <script>
 /* Programa: abre direto na janela expandida, que ocupa a janela inteira; o "fechar" vira minimizar */
 (function(){
@@ -55,16 +55,63 @@ ROD = """
   var ex=document.getElementById('rexp');
   if(ex) ex.addEventListener('click',function(e){ if(e.target===ex) e.stopImmediatePropagation(); },true);
 })();
-/* arquivos abertos com duplo clique (ou "Abrir com...") no Chiptune Player: entram na lista LOCAL e tocam */
+/* arquivos abertos com duplo clique (ou "Abrir com...") no Chiptune Player: tocam na hora, sem ir para a lista LOCAL
+   (como no Winamp). Uma .m3u abre a faixa certa de NSF/GBS/KSS/AY/HES/SAP (linha "arquivo.nsf::NSF,3,Título,2:30,,5").
+   PSF/GSF/SSF/2SF...: as bibliotecas (.psflib, .gsflib...) da mesma pasta vão junto. */
 (function(){
   var T=window.__TAURI__; if(!T) return;
-  function abrir(caminhos){
-    if(!caminhos||!caminhos.length||!window.rgReceberLocais) return;
-    Promise.all(caminhos.map(function(c){ return T.core.invoke('ler_arquivo',{caminho:c}).then(function(b){ return {name:c.split(/[\\/]/).pop(),buf:b instanceof ArrayBuffer?b:new Uint8Array(b).buffer}; }); }))
-      .then(function(l){ window.rgReceberLocais(l); }).catch(function(e){ console.error(e); });
+  var inv=T.core.invoke, LIB=/\.(gsflib|psflib|psf2lib|2sflib|usflib|ssflib|dsflib|snsflib)$/i, PSF=/\.(mini)?(psf|psf2|gsf|2sf|usf|ssf|dsf|snsf|qsf|ncsf)$/i;
+  function pasta(c){ return c.replace(/[\\/][^\\/]*$/,''); }
+  function junta(d,n){ if(/^([A-Za-z]:[\\/]|\/)/.test(n)) return n; var s=/\\/.test(d)&&!/\//.test(d)?'\\':'/'; return d.replace(/[\\/]+$/,'')+s+n.replace(/[\\/]/g,s); }
+  function nome(c){ return c.split(/[\\/]/).pop(); }
+  function bytes(c){ return inv('ler_arquivo',{caminho:c}).then(function(b){ return b instanceof ArrayBuffer?b:new Uint8Array(b).buffer; }); }
+  function tempo(t){ if(!t) return 0; var p=String(t).trim().split(':'), v=0; for(var i=0;i<p.length;i++) v=v*60+(parseFloat(p[i].replace(',','.'))||0); return Math.round(v*1000); }
+  // .m3u: [{arquivo, sub, titulo, durMs}]
+  function m3u(txt,dir){
+    var out=[];
+    String(txt).split(/\r?\n/).forEach(function(l){
+      l=l.trim(); if(!l||l.charAt(0)==='#') return;
+      var m=/^(.*?)::([A-Za-z0-9]+),([$#]?[0-9A-Fa-f]+)?,?(.*)$/.exec(l);
+      if(m){
+        var tipo=m[2].toUpperCase(), n=m[3]||'1', k=/^[$#]/.test(n)?parseInt(n.slice(1),16):parseInt(n,10);
+        var resto=(m[4]||'').split(','), sub=tipo==='KSS'?k:Math.max(0,k-1);
+        out.push({arquivo:junta(dir,m[1].replace(/\\,/g,',')),sub:sub,titulo:(resto[0]||'').replace(/\\,/g,','),durMs:tempo(resto[1])});
+      } else out.push({arquivo:junta(dir,l)});
+    });
+    return out;
   }
-  window.addEventListener('load',function(){ setTimeout(function(){ T.core.invoke('arquivos_iniciais').then(abrir); },800); });
+  // bibliotecas da mesma pasta (PSF e família)
+  function libs(c){
+    return inv('listar_pasta',{caminho:pasta(c)}).then(function(r){
+      return Promise.all(r.arqs.filter(function(a){ return LIB.test(a.n); }).map(function(a){ var k=junta(pasta(c),a.n); return bytes(k).then(function(b){ return {name:a.n,buf:b}; }); }));
+    }).catch(function(){ return []; });
+  }
+  function abrir(caminhos){
+    if(!caminhos||!caminhos.length||!window.rgTocarAvulso) return;
+    var lista=[];
+    Promise.all(caminhos.map(function(c){
+      if(/\.m3u8?$/i.test(c)) return bytes(c).then(function(b){ return m3u(new TextDecoder(/\.m3u8$/i.test(c)?'utf-8':'windows-1252').decode(b),pasta(c)); });
+      return [{arquivo:c}];
+    })).then(function(grupos){
+      grupos.forEach(function(g){ g.forEach(function(x){ lista.push(x); }); });
+      var lidos={};
+      return Promise.all(lista.map(function(x){
+        if(!lidos[x.arquivo]) lidos[x.arquivo]=bytes(x.arquivo).then(function(b){ return PSF.test(x.arquivo)?libs(x.arquivo).then(function(l){ return {buf:b,libs:l}; }):{buf:b,libs:[]}; });
+        return lidos[x.arquivo];
+      }));
+    }).then(function(dados){
+      var itens=[], vistos={};
+      lista.forEach(function(x,i){
+        var d=dados[i]; (d.libs||[]).forEach(function(l){ if(!vistos[l.name]){ vistos[l.name]=1; itens.push(l); } });
+        itens.push({name:nome(x.arquivo),buf:d.buf,sub:x.sub,label:x.titulo||null,durMs:x.durMs||0});
+      });
+      window.rgTocarAvulso(itens);
+    }).catch(function(e){ console.error('abrir: '+(e&&e.message||e)); alert('N\u00e3o deu para abrir: '+(e&&e.message||e)); });
+  }
+  window.addEventListener('load',function(){ setTimeout(function(){ inv('arquivos_iniciais').then(abrir); },800); });
   if(T.event) T.event.listen('rg-abrir',function(ev){ abrir(ev.payload||[]); });
+  // arrastar e soltar músicas na janela: toca também
+  if(T.event) T.event.listen('tauri://drag-drop',function(ev){ var p=ev.payload&&ev.payload.paths; if(p&&p.length) abrir(p); });
 })();
 </script>
 </body>

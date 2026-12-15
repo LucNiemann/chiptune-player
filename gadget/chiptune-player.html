@@ -1740,6 +1740,20 @@
   }
   // programa (Chiptune Player para Windows/Linux): arquivos abertos com duplo clique entram aqui
   window.rgReceberLocais=receberLocais;
+  // programa: tocar arquivos abertos com duplo clique SEM guardar na lista LOCAL (como o Winamp: abre e toca).
+  // lst: [{name, buf, sub?, label?, durMs?}] — os .psflib/.gsflib... vão junto (só ficam na mem\u00f3ria)
+  window.rgTocarAvulso=function(lst){
+    var items=[];
+    lst.forEach(function(x){
+      window.rgLocalFiles.files[x.name.toLowerCase()]={name:x.name,buf:x.buf};
+      if(LIB_RE.test(x.name)||!AUDIO.test(x.name)) return;
+      var it={name:x.name,path:'local:/'+x.name,durMs:x.durMs||0};
+      if(x.sub!=null){ it.sub=x.sub; it.label=x.label||(rgT('Faixa ','Track ')+(x.sub+1)); }
+      items.push(it);
+    });
+    if(!items.length){ alert(rgT('Nenhum arquivo de m\u00fasica reconhecido.','No music file recognized.')); return; }
+    pb.playList(items,0);
+  };
   function irLocais(){
     loadIndex(function(){
       if(indexRoot.indexOf(LOCAL_DIR)<0) indexRoot.unshift(LOCAL_DIR);

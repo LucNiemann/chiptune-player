@@ -254,6 +254,16 @@ fn sys_pt() -> bool { false }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // versão portátil: com um arquivo "portatil" ao lado do programa, tudo que ele guarda (configurações, playlists,
+    // pastas abertas) fica na pasta "dados" junto dele, e nada no AppData do Windows
+    #[cfg(target_os = "windows")]
+    if let Ok(e) = std::env::current_exe() {
+        if let Some(d) = e.parent() {
+            if d.join("portatil").exists() || d.join("portatil.txt").exists() {
+                std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", d.join("dados"));
+            }
+        }
+    }
     let b = tauri::Builder::default();
     #[cfg(desktop)]
     let b = b
