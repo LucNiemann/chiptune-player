@@ -3408,6 +3408,7 @@
     scMin=!!on; expEl.classList.toggle('scmin',scMin);
     try{ localStorage.setItem('rgScopeMin',scMin?'1':'0'); }catch(e){}
     if(scMin&&scCheia) scTelaCheia(false);
+    colunasAplica();
     _visW=0; _lwH=0; scPede();
   }
   expEl.classList.toggle('scmin',scMin);
@@ -3420,7 +3421,9 @@
     if(!expCols) return;
     var L=expCols.querySelector('.rexp-left'), Mi=expCols.querySelector('.rexp-mid');
     L.style.width=colW.e?colW.e+'px':''; 
-    if(colW.m){ Mi.style.flex='0 0 '+colW.m+'px'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; } else { Mi.style.flex=''; Mi.style.maxWidth=''; Mi.style.minWidth=''; }
+    // oscilosc\u00f3pios minimizados: o meio ocupa o espa\u00e7o deles mesmo com a largura escolhida na divis\u00f3ria (ela volta ao restaurar)
+    if(scMin&&expLargo){ Mi.style.flex='1 1 0'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; }
+    else if(colW.m){ Mi.style.flex='0 0 '+colW.m+'px'; Mi.style.maxWidth='none'; Mi.style.minWidth='300px'; } else { Mi.style.flex=''; Mi.style.maxWidth=''; Mi.style.minWidth=''; }
     _visW=0; _lwH=0;
   }
   function colunasArrasto(){
@@ -3476,6 +3479,7 @@
       if(ctl&&busca2) ctl.insertBefore(busca2,ctl.firstChild);
       if(expCols&&expCols.parentNode) expCols.parentNode.removeChild(expCols);
     }
+    if(quer) colunasAplica();
     _lwH=0; _visW=0;
     scPede();
   }

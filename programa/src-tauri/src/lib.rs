@@ -155,6 +155,25 @@ fn pasta_salvar(app: tauri::AppHandle) -> String {
     base.display().to_string()
 }
 
+/// a janela já abriu e se ajustou (os redimensionamentos do início não são escolha da pessoa)
+static JANELA_PRONTA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// tamanho da janela guardado (pixels lógicos) em janela.json, na pasta de configurações do programa
+#[allow(dead_code)]
+fn janela_lida(app: &tauri::AppHandle) -> Option<(f64, f64)> {
+    let c = app.path().app_config_dir().ok()?.join("janela.json");
+    let v: Value = serde_json::from_slice(&std::fs::read(c).ok()?).ok()?;
+    let (w, h) = (v["w"].as_f64()?, v["h"].as_f64()?);
+    if w > 100.0 && h > 100.0 { Some((w, h)) } else { None }
+}
+#[allow(dead_code)]
+fn janela_grava(app: &tauri::AppHandle, w: f64, h: f64) {
+    if let Ok(d) = app.path().app_config_dir() {
+        let _ = std::fs::create_dir_all(&d);
+        let _ = std::fs::write(d.join("janela.json"), json!({"w": w.round(), "h": h.round()}).to_string());
+    }
+}
+
 fn pasta_downloads(app: &tauri::AppHandle) -> std::path::PathBuf {
     #[cfg(target_os = "android")]
     { let _ = app; let p = std::path::PathBuf::from("/storage/emulated/0/Download"); if p.is_dir() { return p; } }
@@ -298,12 +317,15 @@ pub fn run() {
                     // a posição é calculada aqui (no Linux o center() roda antes da janela ter tamanho e deixa o canto no meio)
                     let (sf, ms, mp) = (m.scale_factor(), m.size(), m.position());
                     let (mw, mh) = (ms.width as f64 / sf, ms.height as f64 / sf);
-                    let (lw, lh) = (1360f64.min(mw * 0.94), 860f64.min(mh * 0.90));
+                    // tamanho de fábrica, ou o último que a pessoa deixou (sem maximizar), sempre cabendo na tela
+                    let (mut lw, mut lh) = (1360f64.min(mw * 0.94), 860f64.min(mh * 0.90));
+                    if let Some((gw, gh)) = janela_lida(app.handle()) { lw = gw.max(640.0).min(mw); lh = gh.max(420.0).min(mh * 0.96); }
                     let _ = w.set_size(tauri::LogicalSize::new(lw, lh));
                     let x = mp.x as f64 / sf + (mw - lw) / 2.0;
                     let y = mp.y as f64 / sf + ((mh - lh) / 2.0 - 16.0).max(0.0);   // um pouco acima do meio: a barra de tarefas fica embaixo
                     let _ = w.set_position(tauri::LogicalPosition::new(x, y));
                 } else { let _ = w.center(); }
+                std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_secs(3)); JANELA_PRONTA.store(true, std::sync::atomic::Ordering::Relaxed); });
             }
             let pasta = app.path().app_cache_dir().unwrap_or_else(|_| std::env::temp_dir());
             let _ = std::fs::create_dir_all(&pasta);
@@ -339,6 +361,22 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario])
+        .on_window_event(|w, ev| {
+            // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
+            #[cfg(desktop)]
+            // (e também a cada redimensionamento depois de aberta: vale mesmo se o programa for fechado à força)
+            let quer = match ev { tauri::WindowEvent::CloseRequested { .. } => true,
+                tauri::WindowEvent::Resized(_) => JANELA_PRONTA.load(std::sync::atomic::Ordering::Relaxed), _ => false };
+            if quer && w.label() == "main" {
+                if !w.is_maximized().unwrap_or(false) && !w.is_minimized().unwrap_or(false) {
+                    if let (Ok(t), Ok(sf)) = (w.inner_size(), w.scale_factor()) {
+                        janela_grava(w.app_handle(), t.width as f64 / sf, t.height as f64 / sf);
+                    }
+                }
+            }
+            #[cfg(not(desktop))]
+            { let _ = (w, ev); }
+        })
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o Chiptune Player");
 }
