@@ -126,15 +126,10 @@ ROD = r"""
 import json as _j
 VER = _j.load(open(os.path.join(AQUI, 'src-tauri', 'tauri.conf.json')))['version']
 BUILD = os.environ.get('GITHUB_RUN_NUMBER', 'local')
-# idioma do programa (PT | EN): segue o do sistema na 1ª vez; o botão troca e recarrega a interface
-IDIOMA = ('<div id="rg-idioma" style="position:fixed;right:150px;bottom:6px;z-index:2147483000;display:flex;border:1px solid #1a3a1a;border-radius:99px;overflow:hidden;font:700 9px/1 monospace;opacity:.85">'
-  '<button data-l="pt" style="all:unset;cursor:pointer;padding:4px 7px">PT</button><button data-l="en" style="all:unset;cursor:pointer;padding:4px 7px">EN</button></div>'
-  '<script>(function(){var b=document.getElementById("rg-idioma");function pinta(){var l=(window.rgI18n&&rgI18n.lang)||"pt";'
-  'Array.prototype.forEach.call(b.querySelectorAll("button"),function(x){var on=x.getAttribute("data-l")===l;x.style.background=on?"#39ff14":"transparent";x.style.color=on?"#031":"#2a6a2a";});}'
-  'b.addEventListener("click",function(e){var l=e.target.getAttribute&&e.target.getAttribute("data-l");if(!l||!window.rgI18n||l===rgI18n.lang)return;'
-  'try{localStorage.setItem("rgLang",l);}catch(x){}location.reload();});pinta();})();</script>')
 SELO = '<div id="rg-versao" style="position:fixed;right:6px;bottom:4px;z-index:2147483000;font:9px monospace;color:#2a5a2a;opacity:.7;padding:6px">v%s · build %s</div>' % (VER, BUILD)
-open(os.path.join(UI, 'index.html'), 'w', encoding='utf-8').write(CAB + g + SELO + IDIOMA + ROD)
+# o idioma segue o do sistema (o botão PT | EN saiu a pedido do Luciano); a escolha que o botão tinha guardado é apagada
+SEGUE_SISTEMA = '<script>try{localStorage.removeItem("rgLang");}catch(e){}</script>'
+open(os.path.join(UI, 'index.html'), 'w', encoding='utf-8').write(CAB.replace('<body>', '<body>\n' + SEGUE_SISTEMA, 1) + g + SELO + ROD)
 # ── celular (programa para Android): a interface do gadget do celular, só na parte do Chiptune ──
 MOB = os.environ.get('RG_GADGET_MOBILE') or os.path.join(os.path.dirname(REPO), 'registro-gamer', 'gadget-mobile.html')
 if not os.path.exists(MOB): MOB = os.path.join(REPO, 'gadget', 'gadget-mobile.html')

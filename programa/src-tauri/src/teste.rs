@@ -11,6 +11,7 @@ fn main() {
     let ext = a[1].rsplit('.').next().unwrap_or("");
     let cls = Cls::da_extensao(ext).expect("formato");
     let p = Player::novo(std::env::temp_dir(), Box::new(|_| {}), false).unwrap();
+    if let Some(sr) = std::env::var("RG_SR").ok().and_then(|s| s.parse().ok()) { p.estado.lock().unwrap().sr = sr; }   // taxa da placa de som (padrão 44100)
     p.abrir(cls, dados, &a[1], sub, voltas, None).expect("abrir");
     let mut e = p.estado.lock().unwrap();
     let f = e.faixa.as_mut().unwrap();

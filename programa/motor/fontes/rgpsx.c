@@ -25,7 +25,7 @@ void psx_rg_mute(unsigned caladas) { rg_voice_mask = ~caladas & 0xFFFFFF; }
 
 static unsigned char* bios = 0;
 static void* psx = 0;
-static int ref = 0, primeiro = 1, outRate = 44100, compat = 0;
+static int ref = 0, refTag = 0, primeiro = 1, outRate = 44100, compat = 0;
 static int16_t src[2 * 2048];
 static uint32_t srcN = 0, srcPos = 0;
 static double frac = 0;
@@ -45,7 +45,7 @@ int psx_rg_begin(void) {
   if (psx) free(psx);
   psx = malloc(psx_get_state_size(1));
   psx_clear_state(psx, 1);
-  ref = 0; primeiro = 1; srcN = srcPos = 0; frac = 0; last[0] = last[1] = 0;
+  ref = 0; refTag = 0; primeiro = 1; srcN = srcPos = 0; frac = 0; last[0] = last[1] = 0;
   for (int i = 0; i < nSec; i++) free(secoes[i]);
   nSec = 0;
   return 0;
@@ -76,6 +76,22 @@ int psx_rg_add_psf(const uint8_t* f, int len) {
   if (!psx || len < 16 || memcmp(f, "PSF", 3) != 0 || f[3] != 0x01) return -1;
   uint32_t rsv = le32(f + 4), prg = le32(f + 8);
   if (16ULL + rsv + prg > (unsigned)len) return -2;
+  // etiqueta _refresh (50/60 Hz) manda mais que a região do executável: Crash Team Racing usa a lib europeia com
+  // _refresh=60 e, sem respeitar a etiqueta, o driver do jogo roda a 50 Hz (como o player do site e o foo_psf fazem)
+  {
+    size_t fim = 16 + (size_t)rsv + prg;
+    if (fim + 5 <= (size_t)len && !memcmp(f + fim, "[TAG]", 5)) {
+      const char* t = (const char*)f + fim + 5; size_t n = len - fim - 5;
+      for (size_t i = 0; i + 9 <= n; i++) {
+        if ((i == 0 || t[i - 1] == '\n') && !strncasecmp(t + i, "_refresh=", 9)) {
+          int v = 0; size_t k = i + 9;
+          while (k < n && t[k] == ' ') k++;
+          while (k < n && t[k] >= '0' && t[k] <= '9') v = v * 10 + (t[k++] - '0');
+          if (v == 50 || v == 60) refTag = v;
+        }
+      }
+    }
+  }
   if (!prg) return 0;
   uLongf cap = 0x200800;
   uint8_t* exe = (uint8_t*)malloc(cap);
@@ -88,7 +104,7 @@ int psx_rg_add_psf(const uint8_t* f, int len) {
 int psx_rg_start(int rate) {
   if (!psx) return -1;
   outRate = rate > 0 ? rate : 44100;
-  if (ref) psx_set_refresh(psx, ref);
+  if (refTag) psx_set_refresh(psx, refTag); else if (ref) psx_set_refresh(psx, ref);
   iop_set_compat(psx_get_iop_state(psx), compat);
   srcN = srcPos = 0; frac = 0;
   return 0;
