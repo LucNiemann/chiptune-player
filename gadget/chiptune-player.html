@@ -3373,6 +3373,10 @@
     }
     var host={
       t:rgT, base:PLAYER, programa:PROG, pc:PC, teclado:true,
+      // skins (MAIS > Skin): s\u00f3 as cores mudam; o CSS do gadget \u00e9 lido e recolorido na hora
+      skins:true,
+      raizes:function(){ return [document.getElementById('rgcp'),document.getElementById('rexp')]; },
+      estilos:function(){ return [].slice.call(document.querySelectorAll('style')).filter(function(st){ var x=st.textContent||''; return x.indexOf('#rgcp')>=0||x.indexOf('.rexp')>=0||x.indexOf('#rexp')>=0; }); },
       estado:function(){ var s=pb.state(); return {item:s.item,playing:s.playing,paused:s.paused,posMs:s.posMs,durMs:s.durMs,idx:s.pos,count:s.order.length}; },
       fila:function(){ return pb.queue(); },
       tocarFila:function(i){ pb.playQueuePos(i); },
