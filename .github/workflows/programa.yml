@@ -30,7 +30,7 @@ jobs:
           - { os: windows-11-arm, arq: arm64 }
           - { os: ubuntu-22.04, arq: x64 }
           - { os: ubuntu-22.04-arm, arq: arm64 }
-          - { os: macos-14, arq: arm64 }
+          - { os: macos-latest, arq: arm64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4

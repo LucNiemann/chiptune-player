@@ -228,6 +228,8 @@ add_library(rg_kss STATIC ${KSRC})
 target_include_directories(rg_kss PUBLIC ${KS}/src ${KS}/modules ${KS}/modules/emu76489 ${KS}/modules/emu2149 ${KS}/modules/emu2212
   ${KS}/modules/emu2413 ${KS}/modules/emu8950 ${KS}/modules/kmz80)
 target_compile_definitions(rg_kss PRIVATE EXCLUDE_DRIVER_ALL)
+# o Game Music Emu também traz o emu2413 (OPLL_*, outra versão): o do libkss ganha prefixo próprio para não colidir
+target_compile_definitions(rg_kss PRIVATE OPLL_RateConv_delete=kss_OPLL_RateConv_delete OPLL_RateConv_getData=kss_OPLL_RateConv_getData OPLL_RateConv_new=kss_OPLL_RateConv_new OPLL_RateConv_putData=kss_OPLL_RateConv_putData OPLL_RateConv_reset=kss_OPLL_RateConv_reset OPLL_calc=kss_OPLL_calc OPLL_calcStereo=kss_OPLL_calcStereo OPLL_copyPatch=kss_OPLL_copyPatch OPLL_delete=kss_OPLL_delete OPLL_dumpToPatch=kss_OPLL_dumpToPatch OPLL_forceRefresh=kss_OPLL_forceRefresh OPLL_getDefaultPatch=kss_OPLL_getDefaultPatch OPLL_new=kss_OPLL_new OPLL_patchToDump=kss_OPLL_patchToDump OPLL_reset=kss_OPLL_reset OPLL_resetPatch=kss_OPLL_resetPatch OPLL_setChipType=kss_OPLL_setChipType OPLL_setMask=kss_OPLL_setMask OPLL_setPan=kss_OPLL_setPan OPLL_setPanFine=kss_OPLL_setPanFine OPLL_setPatch=kss_OPLL_setPatch OPLL_setQuality=kss_OPLL_setQuality OPLL_setRate=kss_OPLL_setRate OPLL_toggleMask=kss_OPLL_toggleMask OPLL_writeIO=kss_OPLL_writeIO OPLL_writeReg=kss_OPLL_writeReg)
 target_link_libraries(rg_rgx PRIVATE rg_kss)
 target_compile_definitions(rg_rgx PRIVATE RGX_COM_KSS)
 
