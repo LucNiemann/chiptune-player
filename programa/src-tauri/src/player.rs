@@ -340,6 +340,29 @@ impl Faixa {
     }
 }
 
+// ── saída de som escolhida (MAIS > Saída de áudio): None = a padrão do sistema ──
+static SAIDA_NOME: Mutex<Option<String>> = Mutex::new(None);
+static SAIDA_TROCA: AtomicBool = AtomicBool::new(false);
+
+/// as saídas de som do sistema (nomes) e a escolhida agora (None = a padrão)
+pub fn saidas() -> (Vec<String>, Option<String>, Option<String>) {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    let host = cpal::default_host();
+    let mut v: Vec<String> = vec![];
+    if let Ok(ds) = host.output_devices() { for d in ds { if let Ok(n) = d.name() { if !v.contains(&n) { v.push(n); } } } }
+    let padrao = host.default_output_device().and_then(|d| d.name().ok());
+    (v, padrao, SAIDA_NOME.lock().unwrap().clone())
+}
+
+/// troca a saída de som (None = volta para a padrão); a thread da saída reabre o fluxo
+pub fn escolher_saida(nome: Option<String>) {
+    let nome = nome.filter(|n| !n.is_empty());
+    let mut g = SAIDA_NOME.lock().unwrap();
+    if *g == nome { return; }
+    *g = nome;
+    SAIDA_TROCA.store(true, Ordering::SeqCst);
+}
+
 fn saida_muda(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>, sr: u32) {
     std::thread::spawn(move || {
         let t0 = std::time::Instant::now();
@@ -387,6 +410,7 @@ fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpa
                 std::thread::sleep(Duration::from_millis(300));
                 if stream.is_none() { if muda { loop { std::thread::sleep(Duration::from_secs(3600)); } } break; }
                 if falhou.load(Ordering::SeqCst) { crate::registra("som: o fluxo caiu, abrindo de novo"); break; }
+                if SAIDA_TROCA.swap(false, Ordering::SeqCst) { crate::registra("som: trocando a saída"); break; }
                 let t = tocados.load(Ordering::Relaxed);
                 let espera = fila.lock().map(|q| q.len() > 4096).unwrap_or(false);
                 if t != ultimo || pausa.load(Ordering::Relaxed) || !espera { ultimo = t; parado = std::time::Instant::now(); }
@@ -403,17 +427,24 @@ fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpa
 fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>, falhou: Arc<AtomicBool>, sr_pedida: Option<u32>) -> Result<(cpal::Stream, u32), String> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let host = cpal::default_host();
-    let dev = host.default_output_device().ok_or("sem saída de som")?;
+    // a saída escolhida (se ainda existir); senão, a padrão do sistema
+    let escolhida = SAIDA_NOME.lock().unwrap().clone();
+    let dev = escolhida.and_then(|n| host.output_devices().ok().and_then(|mut ds| ds.find(|d| d.name().map(|x| x == n).unwrap_or(false))))
+        .or_else(|| host.default_output_device()).ok_or("sem saída de som")?;
     let cfg = dev.default_output_config().map_err(|e| e.to_string())?;
     let mut conf: cpal::StreamConfig = cfg.clone().into();
-    // reabrindo: mantém a taxa da primeira vez (o motor já está renderizando nela)
-    if let Some(s) = sr_pedida { conf.sample_rate = cpal::SampleRate(s); }
-    let sr = conf.sample_rate.0;
+    // reabrindo: o motor continua na taxa da primeira vez; se a placa (outra saída) tiver outra taxa, o som é
+    // reamostrado aqui (linear: a diferença é pequena, 44,1 ↔ 48 kHz)
+    let sr_dev = conf.sample_rate.0;
+    let sr = sr_pedida.unwrap_or(sr_dev);
+    let passo = sr as f64 / sr_dev as f64;
     let canais = cfg.channels() as usize;
     conf.buffer_size = cpal::BufferSize::Default;
     let err = move |e| { crate::registra(&format!("som: {}", e)); falhou.store(true, Ordering::SeqCst); };
     macro_rules! saida {
         ($t:ty, $conv:expr) => {
+            {
+            let mut rs: (f64, (f32, f32), (f32, f32)) = (1.0, (0.0, 0.0), (0.0, 0.0));   // reamostragem: fração, quadro anterior, próximo
             dev.build_output_stream(&conf, move |out: &mut [$t], _: &cpal::OutputCallbackInfo| {
                 if limpar.load(Ordering::Relaxed) {
                     if let Ok(mut q) = fila.try_lock() { q.clear(); }
@@ -423,12 +454,27 @@ fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar:
                 if pausa.load(Ordering::Relaxed) { for s in out.iter_mut() { *s = $conv(0.0); } return; }
                 let mut q = match fila.try_lock() { Ok(q) => q, Err(_) => { for s in out.iter_mut() { *s = $conv(0.0); } return; } };
                 let mut tirou = 0u64;
-                for k in 0..quadros {
-                    let (a, b) = if q.len() >= 2 { tirou += 1; (q.pop_front().unwrap(), q.pop_front().unwrap()) } else { (0.0, 0.0) };
-                    for c in 0..canais { out[k * canais + c] = $conv(if c % 2 == 0 { a } else { b }); }
+                if passo == 1.0 {
+                    for k in 0..quadros {
+                        let (a, b) = if q.len() >= 2 { tirou += 1; (q.pop_front().unwrap(), q.pop_front().unwrap()) } else { (0.0, 0.0) };
+                        for c in 0..canais { out[k * canais + c] = $conv(if c % 2 == 0 { a } else { b }); }
+                    }
+                } else {
+                    for k in 0..quadros {
+                        while rs.0 >= 1.0 {
+                            rs.1 = rs.2;
+                            rs.2 = if q.len() >= 2 { tirou += 1; (q.pop_front().unwrap(), q.pop_front().unwrap()) } else { (0.0, 0.0) };
+                            rs.0 -= 1.0;
+                        }
+                        let f = rs.0 as f32;
+                        let (a, b) = (rs.1 .0 + (rs.2 .0 - rs.1 .0) * f, rs.1 .1 + (rs.2 .1 - rs.1 .1) * f);
+                        for c in 0..canais { out[k * canais + c] = $conv(if c % 2 == 0 { a } else { b }); }
+                        rs.0 += passo;
+                    }
                 }
                 tocados.fetch_add(tirou, Ordering::Relaxed);
             }, err, None)
+            }
         };
     }
     let st = match cfg.sample_format() {
@@ -438,6 +484,7 @@ fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar:
         f => return Err(format!("formato de som {:?} não suportado", f)),
     }.map_err(|e| e.to_string())?;
     st.play().map_err(|e| e.to_string())?;
+    if sr_dev != sr { crate::registra(&format!("som: saída a {} Hz, reamostrando de {} Hz", sr_dev, sr)); }
     Ok((st, sr))
 }
 

@@ -38,6 +38,12 @@
   #define EXPORT __declspec(dllexport)
   #define CALL   __cdecl
   typedef HMODULE m64p_dynlib_handle;
+#elif defined(_MSC_VER)
+  /* Chiptune Player: biblioteca estática no Visual Studio (o CMake do programa não define WIN32) */
+  #define IMPORT extern "C"
+  #define EXPORT
+  #define CALL   __cdecl
+  typedef void * m64p_dynlib_handle;
 #else
   #define IMPORT extern "C"
   #define EXPORT __attribute__((visibility("default")))

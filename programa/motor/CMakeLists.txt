@@ -157,7 +157,7 @@ target_include_directories(rg_usf PRIVATE ${LU} ${FO} ${L}/zlib)
 # o vio2sf (2SF) também tem resampler_* e bit_array_* (outras versões): os do USF ganham nomes próprios
 target_compile_definitions(rg_usf PRIVATE NDEBUG bit_array_clear=lu_bit_array_clear bit_array_clear_range=lu_bit_array_clear_range bit_array_create=lu_bit_array_create bit_array_destroy=lu_bit_array_destroy bit_array_dup=lu_bit_array_dup bit_array_mask=lu_bit_array_mask bit_array_merge=lu_bit_array_merge bit_array_reset=lu_bit_array_reset bit_array_set=lu_bit_array_set bit_array_set_range=lu_bit_array_set_range bit_array_test=lu_bit_array_test bit_array_test_range=lu_bit_array_test_range resampler_clear=lu_resampler_clear resampler_create=lu_resampler_create resampler_delete=lu_resampler_delete resampler_dup=lu_resampler_dup resampler_dup_inplace=lu_resampler_dup_inplace resampler_get_free_count=lu_resampler_get_free_count resampler_get_sample=lu_resampler_get_sample resampler_get_sample_count=lu_resampler_get_sample_count resampler_ready=lu_resampler_ready resampler_remove_sample=lu_resampler_remove_sample resampler_set_rate=lu_resampler_set_rate resampler_write_sample=lu_resampler_write_sample)
 if(MSVC)
-  target_compile_definitions(rg_usf PRIVATE _CRT_SECURE_NO_WARNINGS)
+  target_compile_definitions(rg_usf PRIVATE _CRT_SECURE_NO_WARNINGS WIN32)   # o Mupen64Plus espera WIN32 (o CMake via cargo não define)
 endif()
 
 # ── 2SF (Nintendo DS): vio2sf (DeSmuME em C, de Christopher Snowhill), aceita rips com estado salvo ──

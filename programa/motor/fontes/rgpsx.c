@@ -27,7 +27,9 @@ unsigned rg_voice_mask = 0xFFFFFF;    // vozes do SPU que podem tocar (KEY ON da
 static int versao;   /* (definida abaixo) */
 void psx_rg_mute(unsigned caladas) { rg_voice_mask = ~caladas & 0xFFFFFF; }
 // PS2: 24 vozes em cada núcleo do SPU2 (gancho do Tracker aqui sem uso)
+#ifndef RG_PSF2_RIP   /* o rg-rip2.js (importação do Tracker) define o seu */
 void rg_psx_spu2(const unsigned char* ram, uint32 core, uint32 a, uint16 d) { (void)ram; (void)core; (void)a; (void)d; }
+#endif
 unsigned rg_voice_mask2[2] = { 0xFFFFFF, 0xFFFFFF };
 void psx_rg_mute2(unsigned c0, unsigned c1) { rg_voice_mask2[0] = ~c0 & 0xFFFFFF; rg_voice_mask2[1] = ~c1 & 0xFFFFFF; }
 int psx_rg_versao(void) { return versao; }

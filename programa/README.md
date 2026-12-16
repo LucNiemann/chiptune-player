@@ -17,6 +17,9 @@ O mesmo Chiptune Player do site, como programa instalado:
   biblioteca (as pastas da aba LOCAL são lidas de novo ao abrir e ao voltar ao foco), status no Discord
   (precisa da variável `RG_DISCORD_ID` na compilação) e a forma de onda da faixa inteira, calculada pelo
   próprio programa num processo à parte (`chiptune-player --rg-onda ...`).
+- escolha da saída de áudio (PC e Android: as placas de som do sistema; reamostra quando a placa nova tem outra taxa);
+- só no PC: atalhos globais configuráveis (valem com o programa minimizado), e no Windows os botões anterior /
+  tocar-pausar / próxima na miniatura da barra de tarefas (`src-tauri/src/miniatura.rs`).
 
 ## Compilar
 

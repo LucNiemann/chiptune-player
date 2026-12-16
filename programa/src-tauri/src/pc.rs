@@ -16,7 +16,7 @@ static MINI_ANTES: Mutex<Option<(f64, f64, f64, f64)>> = Mutex::new(None);
 // idioma dos textos do PC (menu da bandeja, Discord): a interface avisa qual é (janela_opcoes {pt})
 static IDIOMA_PT: AtomicBool = AtomicBool::new(true);
 #[allow(dead_code)]
-fn pt() -> bool { IDIOMA_PT.load(Ordering::Relaxed) }
+pub(crate) fn pt() -> bool { IDIOMA_PT.load(Ordering::Relaxed) }
 #[cfg(desktop)]
 static ITENS: Mutex<Vec<(&'static str, &'static str, tauri::menu::MenuItem<tauri::Wry>)>> = Mutex::new(Vec::new());
 
@@ -171,6 +171,31 @@ fn discord_thread() -> std::sync::mpsc::Sender<Option<(String, String, i64, i64)
         }
     }).expect("thread do Discord");
     tx
+}
+
+/// atalhos globais (valem com o programa em segundo plano): [ação, tecla] — ex.: ["toggle", "Ctrl+Alt+Space"].
+/// Troca todos de uma vez; devolve as teclas que não deu para registrar (outro programa já usa, ou nome inválido).
+/// A ação vai para a interface no evento "rg-atalho" ("janela" só mostra a janela, aqui mesmo).
+#[tauri::command]
+#[allow(unused_variables)]
+pub fn atalhos_globais(app: tauri::AppHandle, lista: Vec<(String, String)>) -> Vec<String> {
+    let mut falhas = vec![];
+    #[cfg(desktop)]
+    {
+        use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+        let gs = app.global_shortcut();
+        let _ = gs.unregister_all();
+        for (acao, tecla) in lista {
+            if tecla.trim().is_empty() { continue; }
+            let sc = match tecla.parse::<Shortcut>() { Ok(sc) => sc, Err(_) => { falhas.push(tecla); continue; } };
+            let r = gs.on_shortcut(sc, move |app, _sc, ev| {
+                if ev.state() != ShortcutState::Pressed { return; }
+                if acao == "janela" { mostrar_janela(app); } else { let _ = app.emit("rg-atalho", acao.clone()); }
+            });
+            if r.is_err() { falhas.push(tecla); }
+        }
+    }
+    falhas
 }
 
 /// atualiza o status no Discord (ligado=false apaga); ini/fim em ms (relógio do sistema)

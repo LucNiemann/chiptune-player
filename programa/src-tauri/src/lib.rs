@@ -12,6 +12,8 @@ pub mod motor;
 pub mod player;
 pub mod tempo;
 pub mod pc;
+#[cfg(windows)]
+mod miniatura;   // Windows: botões na miniatura da barra de tarefas
 
 /// diário do programa (as últimas mensagens): para achar problema no celular sem ferramenta de programador.
 /// Na tela: tocar 5 vezes no número da versão, no canto de baixo.
@@ -251,6 +253,16 @@ fn iniciar_midia(app: &tauri::App) -> Midia {
     Midia(Mutex::new(mc))
 }
 
+/// saídas de som do sistema (MAIS > Saída de áudio): a lista, a padrão e a escolhida (null = padrão)
+#[tauri::command]
+fn saidas_audio() -> serde_json::Value {
+    let (lista, padrao, atual) = player::saidas();
+    serde_json::json!({ "lista": lista, "padrao": padrao, "atual": atual })
+}
+/// escolhe a saída de som pelo nome (vazio = a padrão do sistema)
+#[tauri::command]
+fn saida_audio(nome: Option<String>) { player::escolher_saida(nome); }
+
 /// o que está tocando (para o painel de mídia do sistema)
 #[tauri::command]
 fn midia_info(title: String, artist: String, album: String, playing: bool, app: tauri::AppHandle) {
@@ -264,6 +276,8 @@ fn midia_info(title: String, artist: String, album: String, playing: bool, app: 
             } }
         }
         pc::bandeja_dica(&app, &if title.is_empty() { String::new() } else if album.is_empty() { title.clone() } else { format!("{} — {}", title, album) });
+        #[cfg(windows)]
+        miniatura::estado(&app, playing);
     }
     #[cfg(not(desktop))]
     { let _ = (title, artist, album, playing, app); }
@@ -339,7 +353,7 @@ pub fn run() {
             if !arqs.is_empty() { let _ = app.emit("rg-abrir", arqs); }
             pc::mostrar_janela(app);
         }))
-        .plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build()).plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_process::init());
     b.setup(|app| {
             let h = app.handle().clone();
             // janela: cabe na tela (notebook de 768 px de altura) e abre sempre no meio
@@ -395,9 +409,11 @@ pub fn run() {
             // ícone na bandeja do sistema (PC)
             #[cfg(desktop)]
             pc::iniciar_bandeja(app);
+            #[cfg(windows)]
+            miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]

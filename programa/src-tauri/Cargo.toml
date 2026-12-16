@@ -38,6 +38,11 @@ tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
 discord-rich-presence = "1.1"
+tauri-plugin-global-shortcut = "2"
+
+[target.'cfg(windows)'.dependencies]
+# botões na miniatura da barra de tarefas (ITaskbarList3); a mesma versão que o Tauri já usa
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [profile.release]
 opt-level = 3

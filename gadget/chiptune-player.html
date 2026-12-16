@@ -333,7 +333,7 @@
     <div class="rnow-p" id="rplinfo"></div>
   </div>
   <!-- Iframe -->
-  <div class="riw" id="riw"><iframe id="rif" src="" scrolling="no" allow="autoplay; midi"></iframe></div>
+  <div class="riw" id="riw"><iframe id="rif" src="" scrolling="no" allow="autoplay; midi; speaker-selection; microphone"></iframe></div>
   <!-- Seek -->
   <div class="rsk" id="rsk">
     <div class="rsk-row">
@@ -690,6 +690,10 @@
     PB.setEq=function(m){ eqMsg=m; if(ready) post(m); };
     var tempoMsg=null;   // velocidade e tom: o \u00faltimo ajuste vai de novo quando o player recarrega
     PB.setTempo=function(m){ tempoMsg=m; if(ready) post(m); };
+    // sa\u00edda de \u00e1udio (navegador): a lista vem do player (setSinkId); a escolha vai de novo quando ele recarrega
+    var sinkMsg=null, sinkEspera=[];
+    PB.setSink=function(id){ sinkMsg={type:'sink',id:id||''}; post(sinkMsg); };
+    PB.sinks=function(revela){ return new Promise(function(ok){ sinkEspera.push(ok); post({type:'sinks',revela:!!revela}); setTimeout(function(){ var i=sinkEspera.indexOf(ok); if(i>=0){ sinkEspera.splice(i,1); ok({lista:[],pode:false}); } },revela?60000:5000); }); };
     // o arquivo que est\u00e1 tocando: {url, nome} (ou {buf, nome} se for do aparelho)
     PB.fonte=function(){ var it=cur(); if(!it) return null; var nome=String(it.name||it.path).split('/').pop();
       if(isLocal(it.path)){ var fs=window.rgLocalFiles?window.rgLocalFiles.filesFor(it.path):[]; return fs.length?{buf:fs[0].buf,nome:fs[0].name||nome}:null; }
@@ -727,6 +731,7 @@
           if(specOn) post({type:'spec',on:true});
           if(eqMsg) post(eqMsg);
           if(tempoMsg) post(tempoMsg);
+          if(sinkMsg) post(sinkMsg);
           q.forEach(post);
           break;
         case 'loaded': onLoaded(d); break;
@@ -740,6 +745,7 @@
         case 'duration': durMs=d.durMs||0; emit('position',{posMs:posMs,durMs:durMs}); break;
         case 'visdata': agc.frame(d.osc||[]); emit('vis',d); break;
         case 'scopeinfo': emit('scopeinfo',d); break;
+        case 'sinks': sinkEspera.splice(0).forEach(function(f){ f(d); }); break;
         case 'scopedata': emit('scopedata',d); break;
         case 'notedata': emit('notedata',d); break;
         case 'scopeactive': emit('scopeactive',d); break;
@@ -3391,7 +3397,17 @@
       // atalhos: no programa sempre; no blog s\u00f3 com o player expandido aberto (sen\u00e3o as setas e o espa\u00e7o rolam a p\u00e1gina)
       ativo:function(){ return PROG||expOpen; },
       mini:PC?function(on){ inv('janela_mini',{on:on}); }:null,
-      ondaNativa:PC?function(it,cb){ ondaPede={k:pb.keyOf(it),cb:cb}; tentaOnda(); }:null
+      ondaNativa:PC?function(it,cb){ ondaPede={k:pb.keyOf(it),cb:cb}; tentaOnda(); }:null,
+      // sa\u00edda de \u00e1udio: no programa, as placas de som do sistema (motor nativo); no navegador, a do player (setSinkId)
+      saidas:PROG?{
+        lista:function(){ return inv('saidas_audio').then(function(r){ return {atual:r.atual||null,lista:(r.lista||[]).map(function(n){ return {id:n,nome:n+(n===r.padrao?rgT(' (padr\u00e3o)',' (default)'):'')}; })}; }); },
+        usa:function(id){ return inv('saida_audio',{nome:id||''}); }
+      }:(window.AudioContext&&AudioContext.prototype.setSinkId||navigator.mediaDevices&&navigator.mediaDevices.selectAudioOutput)?{
+        lista:function(){ return pb.sinks(false).then(function(r){ return {atual:r.atual||null,lista:r.lista||[],
+          revela:r.semNome?function(){ return pb.sinks(true); }:null,
+          nota:r.semNome?rgT('O navegador s\u00f3 mostra os nomes das sa\u00eddas depois de liberar o microfone uma vez (nada \u00e9 gravado).','The browser only shows the output names after allowing the microphone once (nothing is recorded).'):''}; }); },
+        usa:function(id){ pb.setSink(id); }
+      }:null
     };
     // \u2500\u2500 programa de PC: op\u00e7\u00f5es da janela, Discord, biblioteca \u2500\u2500
     var opc={topo:lsG('rgTopo',false),fecharBandeja:lsG('rgFecharBandeja',!/Linux/.test(navigator.userAgent)),bandeja:false,discord:false};
@@ -3445,6 +3461,61 @@
         p.appendChild(nt);
       });
     }
+    // atalhos globais (programa de PC): valem com o programa em segundo plano ou minimizado; a escolha fica neste PC
+    var ATG=[['toggle',rgT('Tocar / pausar','Play / pause'),'Ctrl+Alt+Space'],['next',rgT('Pr\u00f3xima','Next'),'Ctrl+Alt+ArrowRight'],
+      ['prev',rgT('Anterior','Previous'),'Ctrl+Alt+ArrowLeft'],['volup',rgT('Volume +','Volume +'),'Ctrl+Alt+ArrowUp'],
+      ['voldown',rgT('Volume \u2212','Volume \u2212'),'Ctrl+Alt+ArrowDown'],['mute',rgT('Mudo','Mute'),''],
+      ['fwd',rgT('Avan\u00e7ar 10 s','Forward 10 s'),''],['back',rgT('Voltar 10 s','Back 10 s'),''],['janela',rgT('Mostrar a janela','Show the window'),'']];
+    var atgFalhas=[];
+    function atgLe(){ var d={}; ATG.forEach(function(a){ d[a[0]]=a[2]; }); try{ var o=JSON.parse(localStorage.getItem('rgAtalhosG')||'null'); if(o) for(var k in o) d[k]=o[k]; }catch(e){} return d; }
+    function atgAplica(){ var m=atgLe(); return inv('atalhos_globais',{lista:ATG.map(function(a){ return [a[0],m[a[0]]||'']; })}).then(function(f){ atgFalhas=f||[]; },function(){}); }
+    function atgAcao(a){
+      var st=pb.state();
+      if(a==='toggle') pb.toggle(); else if(a==='next') pb.next(); else if(a==='prev') pb.prev();
+      else if(a==='fwd') pb.seek((st.posMs||0)+10000); else if(a==='back') pb.seek(Math.max(0,(st.posMs||0)-10000));
+      else if(a==='volup'||a==='voldown'){ volLevel=Math.max(0,Math.min(2,(volMuted?0:volLevel)+(a==='volup'?0.1:-0.1))); volMuted=false; updateVolUI(); RGX&&RGX.toast(rgT('Volume ','Volume ')+Math.round(volLevel*100)+'%'); }
+      else if(a==='mute'){ if(volMuted){ volMuted=false; volLevel=volPrev||1.0; } else { volPrev=volLevel; volMuted=true; } updateVolUI(); }
+    }
+    function atgTexto(k){ if(!k) return rgT('(nenhum)','(none)'); return k.replace(/Arrow(Left|Right|Up|Down)/,function(m,d){ return {Left:'\u2190',Right:'\u2192',Up:'\u2191',Down:'\u2193'}[d]; }).replace(/Key([A-Z])/,'$1').replace(/Digit(\d)/,'$1').replace(/\+/g,' + '); }
+    function atgJanela(anc){
+      RGX.pop(anc,function(p){
+        var m=atgLe(), grava=null;
+        p.innerHTML='<div class="rgr-tit">'+esc(rgT('Atalhos globais','Global shortcuts'))+'</div>';
+        ATG.forEach(function(a){
+          var l=document.createElement('div'); l.className='rgr-lin';
+          var n=document.createElement('span'); n.style.cssText='flex:1;min-width:0'; n.textContent=a[1];
+          var b=document.createElement('button'); b.type='button'; b.className='rgr-bt'; b.style.minWidth='130px';
+          var falhou=m[a[0]]&&atgFalhas.indexOf(m[a[0]])>=0;
+          b.textContent=atgTexto(m[a[0]])+(falhou?' \u26a0':''); if(falhou) b.title=rgT('Outro programa j\u00e1 usa esta combina\u00e7\u00e3o','Another program already uses this combination');
+          b.addEventListener('click',function(){
+            if(grava) grava.fim(); b.classList.add('on'); b.textContent=rgT('aperte as teclas\u2026','press the keys\u2026');
+            function tecla(e){
+              e.preventDefault(); e.stopPropagation();
+              if(/^(Control|Alt|Shift|Meta|OS)(Left|Right)?$/.test(e.code)) return;
+              if(e.code==='Escape'){ fim(); return; }
+              var k='';
+              if(e.code!=='Backspace'&&e.code!=='Delete'){
+                var mods=(e.ctrlKey?'Ctrl+':'')+(e.altKey?'Alt+':'')+(e.shiftKey?'Shift+':'')+(e.metaKey?'Super+':'');
+                if(!mods&&!/^(F\d+|Media|Audio)/.test(e.code)){ b.textContent=rgT('use Ctrl, Alt ou Shift junto','use Ctrl, Alt or Shift too'); return; }
+                k=mods+e.code;
+              }
+              m[a[0]]=k; try{ localStorage.setItem('rgAtalhosG',JSON.stringify(m)); }catch(x){}
+              fim(); atgAplica().then(function(){ RGX.fechaPop(); atgJanela(anc); });
+            }
+            function fim(){ document.removeEventListener('keydown',tecla,true); b.classList.remove('on'); b.textContent=atgTexto(m[a[0]]); grava=null; }
+            document.addEventListener('keydown',tecla,true); grava={fim:fim};
+          });
+          l.appendChild(n); l.appendChild(b); p.appendChild(l);
+        });
+        var bs=document.createElement('div'); bs.className='rgr-bts';
+        var pd=document.createElement('button'); pd.type='button'; pd.className='rgr-bt'; pd.textContent=rgT('Voltar ao padr\u00e3o','Reset to default');
+        pd.addEventListener('click',function(){ try{ localStorage.removeItem('rgAtalhosG'); }catch(x){} atgAplica().then(function(){ RGX.fechaPop(); atgJanela(anc); }); });
+        bs.appendChild(pd); p.appendChild(bs);
+        var nt=document.createElement('div'); nt.className='rgr-nota';
+        nt.textContent=rgT('Funcionam com o programa minimizado ou na bandeja. Clique num atalho e aperte a combina\u00e7\u00e3o nova; Backspace tira o atalho, Esc cancela.','They work with the program minimized or in the tray. Click a shortcut and press the new combination; Backspace removes it, Esc cancels.');
+        p.appendChild(nt);
+      });
+    }
     function extras(){
       var x=[];
       if(PC){
@@ -3452,6 +3523,7 @@
         if(opc.bandeja) x.push({t:rgT('\u2b07 Fechar continua tocando na bandeja','\u2b07 Closing keeps playing in the tray'),on:opc.fecharBandeja,f:function(){ opc.fecharBandeja=!opc.fecharBandeja; lsS('rgFecharBandeja',opc.fecharBandeja); inv('janela_opcoes',{c:{fecharBandeja:opc.fecharBandeja}}); }});
         if(opc.discord) x.push({t:rgT('\ud83c\udfae Mostrar no Discord','\ud83c\udfae Show on Discord'),on:discordOn,f:function(){ discordOn=!discordOn; lsS('rgDiscord',discordOn); discordAtualiza(true); }});
         x.push({t:rgT('\ud83d\udcc1 Pastas da biblioteca\u2026','\ud83d\udcc1 Library folders\u2026'),f:function(){ bibliotecaJanela(document.querySelector('.rmais-btn')); }});
+        x.push({t:rgT('\u2328 Atalhos globais\u2026','\u2328 Global shortcuts\u2026'),f:function(){ atgJanela(document.querySelector('.rmais-btn')); }});
       }
       if(PROG) x.push({t:rgT('\u23ef Continuar sozinho ao abrir','\u23ef Resume by itself on start'),on:lsG('rgRetomarAuto',false),f:function(){ lsS('rgRetomarAuto',!lsG('rgRetomarAuto',false)); }});
       return x;
@@ -3491,6 +3563,8 @@
         inv('janela_opcoes',{c:{topo:opc.topo,fecharBandeja:opc.fecharBandeja,pt:rgI18n.lang!=='en'}}).then(function(r){ if(r){ opc.bandeja=!!r.bandeja; opc.discord=!!r.discord; discordAtualiza(true); } }).catch(function(){});
         rgI18n.on(function(l){ inv('janela_opcoes',{c:{pt:l!=='en'}}).catch(function(){}); });
         setTimeout(function(){ bibliotecaVarre(false); },2500);
+        atgAplica();
+        if(T.event&&T.event.listen) T.event.listen('rg-atalho',function(ev){ atgAcao(String(ev.payload||'')); });
         window.addEventListener('focus',function(){ if(Date.now()-varridaEm>90000) bibliotecaVarre(false); });
       }
     }

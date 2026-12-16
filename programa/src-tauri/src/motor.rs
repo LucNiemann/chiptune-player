@@ -439,7 +439,7 @@ impl Motor {
                 Cls::Mdx => rgm_mdx_tracks() as usize,
                 Cls::Midi => 16,
                 Cls::Ssf => 32,
-                Cls::Psf => if unsafe { psx_rg_versao() } == 2 { 48 } else { 24 },
+                Cls::Psf => if psx_rg_versao() == 2 { 48 } else { 24 },
                 Cls::Gsf => 6,
                 Cls::Ds | Cls::Ncsf => 16,
                 Cls::Sap => (self.asap_canais * 4) as usize,
