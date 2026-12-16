@@ -123,5 +123,6 @@ void HleShowCFB(void* user_defined)
 
 int HleForwardTask(void* user_defined)
 {
-    /* disabled */
+    /* disabled: nao repassa (sem retorno era comportamento indefinido e erro no Visual Studio) */
+    return -1;
 }

@@ -151,11 +151,14 @@ set_target_properties(rg_gsf PROPERTIES CXX_STANDARD 11)
 set(LU ${FO}/lazyusf2)
 file(GLOB LUSRC ${LU}/ai/*.c ${LU}/api/*.c ${LU}/debugger/*.c ${LU}/main/*.c ${LU}/memory/*.c ${LU}/pi/*.c ${LU}/r4300/*.c
   ${LU}/rdp/*.c ${LU}/ri/*.c ${LU}/rsp/*.c ${LU}/rsp_hle/*.c ${LU}/rsp_lle/*.c ${LU}/si/*.c ${LU}/usf/*.c ${LU}/vi/*.c)
-list(FILTER LUSRC EXCLUDE REGEX "(bench|main_lle)\\.c$")
-# (ainda em teste: trava no começo e não compila no Visual Studio; fica fora do programa por enquanto)
-add_library(rg_usf STATIC EXCLUDE_FROM_ALL ${FO}/rgusf.c ${LUSRC})
-target_include_directories(rg_usf PRIVATE ${LU} ${FO})
-target_compile_definitions(rg_usf PRIVATE NDEBUG)
+list(FILTER LUSRC EXCLUDE REGEX "(bench|main_lle|dbg_print|disassemble_rsp)\\.c$")
+add_library(rg_usf STATIC ${FO}/rgusf.c ${LUSRC})
+target_include_directories(rg_usf PRIVATE ${LU} ${FO} ${L}/zlib)
+# o vio2sf (2SF) também tem resampler_* e bit_array_* (outras versões): os do USF ganham nomes próprios
+target_compile_definitions(rg_usf PRIVATE NDEBUG bit_array_clear=lu_bit_array_clear bit_array_clear_range=lu_bit_array_clear_range bit_array_create=lu_bit_array_create bit_array_destroy=lu_bit_array_destroy bit_array_dup=lu_bit_array_dup bit_array_mask=lu_bit_array_mask bit_array_merge=lu_bit_array_merge bit_array_reset=lu_bit_array_reset bit_array_set=lu_bit_array_set bit_array_set_range=lu_bit_array_set_range bit_array_test=lu_bit_array_test bit_array_test_range=lu_bit_array_test_range resampler_clear=lu_resampler_clear resampler_create=lu_resampler_create resampler_delete=lu_resampler_delete resampler_dup=lu_resampler_dup resampler_dup_inplace=lu_resampler_dup_inplace resampler_get_free_count=lu_resampler_get_free_count resampler_get_sample=lu_resampler_get_sample resampler_get_sample_count=lu_resampler_get_sample_count resampler_ready=lu_resampler_ready resampler_remove_sample=lu_resampler_remove_sample resampler_set_rate=lu_resampler_set_rate resampler_write_sample=lu_resampler_write_sample)
+if(MSVC)
+  target_compile_definitions(rg_usf PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
 
 # ── 2SF (Nintendo DS): vio2sf (DeSmuME em C, de Christopher Snowhill), aceita rips com estado salvo ──
 file(GLOB DSSRC ${FO}/vio2sf/*.c ${FO}/vio2sf/*.cpp)
@@ -210,4 +213,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_ds rg_qsf rg_ncsf rg_rgx rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_z gme_static xmp_static fluidlite-static)

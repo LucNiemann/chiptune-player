@@ -3,11 +3,11 @@
 O mesmo Chiptune Player do site, como programa instalado:
 
 - **som nativo**: os formatos de chip (VGM/VGZ, NSF/NSFE, SPC, GBS, HES, AY, SID, MOD/XM/S3M/IT, MDX, V2M, MIDI,
-  PSF, SSF, SNSF, GSF, 2SF, NCSF, QSF, SAP, os módulos que o Furnace abre e os do motor rgx: AdLib (RAD, A2M, HSC, D00,
+  PSF, PSF2, USF, SSF, SNSF, GSF, 2SF, NCSF, QSF, SAP, os módulos que o Furnace abre e os do motor rgx: AdLib (RAD, A2M, HSC, D00,
   IMF, CMF...), YM, SNDH, PT3, VTX, PSG, PMD, HVL/AHX, PxTone, Organya e klystrack) tocam no motor em C/C++ compilado para o
   sistema (`motor/` + `src-tauri/src/motor.rs` e `player.rs`), e o som sai direto pela placa de som — continua
   tocando com a janela minimizada ou a tela do celular apagada;
-- os outros formatos (USF, PSF2, KSS, MPTM, bytebeat...) tocam pelos motores do player web;
+- os outros formatos (KSS, MPTM, bytebeat...) tocam pelos motores do player web;
 - a interface é a do site (`ui/`, gerada por `gerar-ui.py`), funciona sem internet; o acervo online continua lá;
 - abre músicas com duplo clique (associação de arquivos) e se atualiza sozinho pelo GitHub (Releases).
 - recursos do player (iguais no site e no Android): atalhos de teclado e "pular para" (J), continuar de onde parou,

@@ -104,6 +104,10 @@ void hle_init(struct hle_t* hle,
     hle->dpc_pipebusy = dpc_pipebusy;
     hle->dpc_tmem     = dpc_tmem;
     hle->user_defined = user_defined;
+    /* Chiptune Player: DLists "vao ao plugin de video" (que so levanta a interrupcao do DP) e o audio
+       e feito aqui mesmo; antes ficavam sem valor e a primeira DList travava o jogo para sempre */
+    hle->hle_gfx      = 1;
+    hle->hle_aud      = 0;
 }
 
 void hle_execute(struct hle_t* hle)

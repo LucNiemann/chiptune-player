@@ -109,11 +109,17 @@ extern "C" {
     fn psx_rg_start(rate: c_int) -> c_int;
     fn psx_rg_render(buf: *mut i16, frames: c_int) -> c_int;
     fn psx_rg_mute(caladas: c_uint);
+    fn psx_rg_mute2(c0: c_uint, c1: c_uint);
+    fn psx_rg_versao() -> c_int;
     fn gsf_begin();
     fn gsf_add_psf(f: *const u8, len: c_int) -> c_int;
     fn gsf_start(rate: c_int) -> c_int;
     fn gsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn gsf_mute(m: c_int);
+    fn usf_rg_begin();
+    fn usf_rg_add_psf(f: *const u8, len: c_int) -> c_int;
+    fn usf_rg_start(rate: c_int) -> c_int;
+    fn usf_rg_render(buf: *mut i16, frames: c_int) -> c_int;
     fn ds_begin();
     fn ds_add_psf(f: *const u8, len: c_int) -> c_int;
     fn ds_start(rate: c_int) -> c_int;
@@ -167,12 +173,12 @@ fn texto(p: *const c_char) -> String {
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Ds, Qsf, Ncsf, Rgx }
+pub enum Cls { Vgm, Gme, Xmp, Sid, Mdx, V2m, Midi, Ssf, Snsf, Psf, Sap, Gsf, Fur, Ds, Qsf, Ncsf, Rgx, Usf }
 
 impl Cls {
     pub fn nome(&self) -> &'static str {
         match self { Cls::Vgm => "vgm", Cls::Gme => "gme", Cls::Xmp => "xmp", Cls::Sid => "sid", Cls::Mdx => "mdx", Cls::V2m => "v2m", Cls::Midi => "midi",
-                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Ds => "2sf", Cls::Qsf => "qsf", Cls::Ncsf => "ncsf", Cls::Rgx => "rgx" }
+                     Cls::Ssf => "ssf", Cls::Snsf => "snsf", Cls::Psf => "psf", Cls::Sap => "sap", Cls::Gsf => "gsf", Cls::Fur => "fur", Cls::Ds => "2sf", Cls::Qsf => "qsf", Cls::Ncsf => "ncsf", Cls::Rgx => "rgx", Cls::Usf => "usf" }
     }
     /// a mesma escolha do chipClassFor do rg-player.js (None = formato que o motor nativo não toca)
     pub fn da_extensao(ext: &str) -> Option<Cls> {
@@ -187,9 +193,10 @@ impl Cls {
             "mid" | "midi" | "rmi" | "smf" => Cls::Midi,
             "ssf" | "minissf" => Cls::Ssf,
             "snsf" | "minisnsf" => Cls::Snsf,
-            "psf" | "minipsf" | "psf1" | "minipsf1" => Cls::Psf,
+            "psf" | "minipsf" | "psf1" | "minipsf1" | "psf2" | "minipsf2" => Cls::Psf,   // PSF2 (PS2): o mesmo Highly Experimental
             "sap" => Cls::Sap,
             "gsf" | "minigsf" => Cls::Gsf,
+            "usf" | "miniusf" => Cls::Usf,   // Nintendo 64 (lazyusf2)
             "2sf" | "mini2sf" => Cls::Ds,
             "qsf" | "miniqsf" => Cls::Qsf,
             "ncsf" | "minincsf" => Cls::Ncsf,
@@ -204,7 +211,7 @@ impl Cls {
     }
     /// nível de saída de cada formato (igual ao player web, para os ganhos medidos continuarem valendo)
     /// formatos da família PSF: vêm em vários arquivos (_lib primeiro, a faixa, _lib2...), a duração vem das etiquetas
-    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Qsf | Cls::Ncsf) }
+    pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Qsf | Cls::Ncsf | Cls::Usf) }
     pub fn ganho(&self) -> f32 {
         match self { Cls::Gme | Cls::Xmp | Cls::Mdx => 0.5, _ => 1.0 }
     }
@@ -394,18 +401,19 @@ impl Motor {
     fn psf_iniciar(&mut self) -> Result<(), String> {
         unsafe {
             match self.cls {
-                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(), Cls::Gsf => gsf_begin(), Cls::Ds => ds_begin(), Cls::Qsf => qsf_begin(), Cls::Ncsf => ncsf_begin(),
+                Cls::Ssf => ssf_begin(), Cls::Snsf => snsf_begin(), Cls::Gsf => gsf_begin(), Cls::Usf => usf_rg_begin(), Cls::Ds => ds_begin(), Cls::Qsf => qsf_begin(), Cls::Ncsf => ncsf_begin(),
                 Cls::Psf => { if psx_rg_begin() != 0 { return Err("PSF: a BIOS do PlayStation não abriu".into()); } }
                 _ => {}
             }
             for (k, b) in self.blocos.iter().enumerate() {
                 let r = match self.cls { Cls::Ssf => ssf_add_psf(b.as_ptr(), b.len() as c_int), Cls::Snsf => snsf_add_psf(b.as_ptr(), b.len() as c_int),
                     Cls::Gsf => gsf_add_psf(b.as_ptr(), b.len() as c_int),
+                    Cls::Usf => usf_rg_add_psf(b.as_ptr(), b.len() as c_int),
                     Cls::Ds => ds_add_psf(b.as_ptr(), b.len() as c_int), Cls::Qsf => qsf_add_psf(b.as_ptr(), b.len() as c_int),
                     Cls::Ncsf => ncsf_add_psf(b.as_ptr(), b.len() as c_int), _ => psx_rg_add_psf(b.as_ptr(), b.len() as c_int) };
                 if r != 0 { return Err(format!("{} inválido (arquivo {}, {})", self.cls.nome().to_uppercase(), k + 1, r)); }
             }
-            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), Cls::Gsf => gsf_start(self.sr as c_int), Cls::Ds => ds_start(self.sr as c_int), Cls::Qsf => qsf_start(self.sr as c_int), Cls::Ncsf => ncsf_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
+            let r = match self.cls { Cls::Ssf => ssf_start(self.sr as c_int), Cls::Snsf => snsf_start(self.sr as c_int), Cls::Gsf => gsf_start(self.sr as c_int), Cls::Usf => usf_rg_start(self.sr as c_int), Cls::Ds => ds_start(self.sr as c_int), Cls::Qsf => qsf_start(self.sr as c_int), Cls::Ncsf => ncsf_start(self.sr as c_int), _ => psx_rg_start(self.sr as c_int) };
             if r != 0 { return Err(format!("{}: não carregou", self.cls.nome().to_uppercase())); }
         }
         self.quadros = 0;
@@ -416,7 +424,7 @@ impl Motor {
     fn psf_render(&mut self, n: usize) -> usize {
         if self.i16buf.len() < n * 2 { self.i16buf.resize(n * 2, 0); }
         let p = self.i16buf.as_mut_ptr();
-        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), Cls::Gsf => gsf_render(p, n as c_int), Cls::Ds => ds_render(p, n as c_int), Cls::Qsf => qsf_render(p, n as c_int), Cls::Ncsf => ncsf_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
+        let got = unsafe { match self.cls { Cls::Ssf => ssf_render(p, n as c_int), Cls::Snsf => snsf_render(p, n as c_int), Cls::Gsf => gsf_render(p, n as c_int), Cls::Usf => usf_rg_render(p, n as c_int), Cls::Ds => ds_render(p, n as c_int), Cls::Qsf => qsf_render(p, n as c_int), Cls::Ncsf => ncsf_render(p, n as c_int), _ => psx_rg_render(p, n as c_int) } };
         self.quadros += n as u64;
         got.max(0) as usize
     }
@@ -431,7 +439,7 @@ impl Motor {
                 Cls::Mdx => rgm_mdx_tracks() as usize,
                 Cls::Midi => 16,
                 Cls::Ssf => 32,
-                Cls::Psf => 24,
+                Cls::Psf => if unsafe { psx_rg_versao() } == 2 { 48 } else { 24 },
                 Cls::Gsf => 6,
                 Cls::Ds | Cls::Ncsf => 16,
                 Cls::Sap => (self.asap_canais * 4) as usize,
@@ -602,7 +610,12 @@ impl Motor {
                         Cls::Mdx => rgm_mdx_set_mute_mask(k as c_int),
                         Cls::Midi => rgm_midi_set_mute_mask(k),
                         Cls::Ssf => ssf_mute(k),
-                        Cls::Psf => psx_rg_mute(k),
+                        Cls::Psf => if psx_rg_versao() == 2 {
+                            // PS2: 24 vozes em cada núcleo do SPU2
+                            let (mut c0, mut c1) = (0u32, 0u32);
+                            for (i, m) in self.mudo.iter().enumerate().take(48) { if *m { if i < 24 { c0 |= 1 << i; } else { c1 |= 1 << (i - 24); } } }
+                            psx_rg_mute2(c0, c1);
+                        } else { psx_rg_mute(k) },
                         Cls::Gsf => gsf_mute(k as c_int),
                         Cls::Ds => ds_mute(k & 0xFFFF),
                         Cls::Ncsf => ncsf_mute(k & 0xFFFF),
@@ -678,6 +691,14 @@ impl Motor {
                     let mut g = Grupo { name: "POKEY".into(), voices: vec![] };
                     for i in 0..n { let nm = format!("Ch {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
                     grupos.push(g);
+                }
+                Cls::Psf if n == 48 => {
+                    // PS2: dois núcleos do SPU2 com 24 vozes cada
+                    for c in 0..2 {
+                        let mut g = Grupo { name: format!("PlayStation 2 SPU2 · núcleo {}", c), voices: vec![] };
+                        for i in 0..24 { let nm = format!("Voz {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: c * 24 + i, name: nm }); }
+                        grupos.push(g);
+                    }
                 }
                 Cls::Psf => {
                     let mut g = Grupo { name: "PlayStation SPU".into(), voices: vec![] };
