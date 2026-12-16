@@ -205,6 +205,8 @@ impl Cls {
             // módulos que o libxmp também abre (o site toca pelo libopenmpt)
             "med" | "mmd0" | "mmd1" | "mmd2" | "mmd3" | "mtm" | "669" | "okt" | "okta" | "stm" | "ult" | "far" | "dbm" | "digi" | "psm" | "amf" | "dsm" | "gdm"
               | "mdl" | "ptm" | "umx" | "mt2" | "ice" | "st26" | "wow" | "j2b" | "stx" | "emod" | "rtm" | "abk" | "fnk" | "liq" | "mgt" | "coco" => Cls::Xmp,
+            // o que só o libopenmpt abre: na mesma ligação, o libopenmpt entra quando o libxmp recusa
+            "mo3" | "ams" | "c67" | "m15" | "mms" | "nst" | "plm" | "sfx" | "stp" => Cls::Xmp,
             // os formatos do rgx (AdLib, AY/YM, SNDH, PMD, HVL/AHX, PxTone, Organya, klystrack)
             _ => { let c = CString::new(e.as_str()).unwrap_or_default(); if unsafe { rgx_kind(c.as_ptr()) } > 0 { Cls::Rgx } else { return None } }
         })

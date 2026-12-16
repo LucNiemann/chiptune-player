@@ -12,6 +12,10 @@ baixa mistydemeo/mdxmini         mdxmini        003531a
 baixa jgilje/v2m-player          v2m-player     8a09be0
 baixa divideconcept/FluidLite    FluidLite      4a01cf1
 baixa madler/zlib                zlib           a28e8d5
+# libkss: os chips (emu2149, emu2212, emu2413, emu8950, emu76489, kmz80) vêm como submódulos
+[ -d libkss ] || { git clone -q https://github.com/digital-sound-antiques/libkss libkss; git -C libkss checkout -q f773522; git -C libkss submodule update -q --init --recursive; }
+# libopenmpt: no programa, MO3 e os módulos raros que o libxmp não abre (o mesmo 0.7.22 do importador do Tracker)
+[ -d openmpt ] || git clone -q --depth 1 --branch libopenmpt-0.7.22 https://github.com/OpenMPT/openmpt.git openmpt
 [ -d libsidplayfp ] || { git clone -q --depth 1 --branch v2.16.1 https://github.com/libsidplayfp/libsidplayfp libsidplayfp; }
 # mdxmini: a alteração do Registro Gamer para calar vozes
 if ! grep -q rgm_mdx_mute_mask mdxmini/src/mdxmml_ym2151.c; then (cd mdxmini/src && patch -s -p0 mdxmml_ym2151.c < "$AQUI/alteracoes/mdxmini-silenciar-vozes.patch"); fi

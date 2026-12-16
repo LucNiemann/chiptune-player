@@ -1,13 +1,14 @@
-# Chiptune Player — programa (Windows, Linux e Android)
+# Chiptune Player — programa (Windows, Linux, macOS e Android)
 
 O mesmo Chiptune Player do site, como programa instalado:
 
 - **som nativo**: os formatos de chip (VGM/VGZ, NSF/NSFE, SPC, GBS, HES, AY, SID, MOD/XM/S3M/IT, MDX, V2M, MIDI,
-  PSF, PSF2, USF, SSF, SNSF, GSF, 2SF, NCSF, QSF, SAP, os módulos que o Furnace abre e os do motor rgx: AdLib (RAD, A2M, HSC, D00,
+  PSF, PSF2, USF, SSF, SNSF, GSF, 2SF, NCSF, QSF, SAP, KSS (MSX, Master System, Game Gear), MO3 e os módulos raros
+  do libopenmpt (AMS, C67, M15, MMS, NST, PLM, SFX, STP), os módulos que o Furnace abre e os do motor rgx: AdLib (RAD, A2M, HSC, D00,
   IMF, CMF...), YM, SNDH, PT3, VTX, PSG, PMD, HVL/AHX, PxTone, Organya e klystrack) tocam no motor em C/C++ compilado para o
   sistema (`motor/` + `src-tauri/src/motor.rs` e `player.rs`), e o som sai direto pela placa de som — continua
   tocando com a janela minimizada ou a tela do celular apagada;
-- os outros formatos (KSS, MPTM, bytebeat...) tocam pelos motores do player web;
+- o resto (bytebeat, PDX...) toca pelos motores do player web;
 - a interface é a do site (`ui/`, gerada por `gerar-ui.py`), funciona sem internet; o acervo online continua lá;
 - abre músicas com duplo clique (associação de arquivos) e se atualiza sozinho pelo GitHub (Releases).
 - recursos do player (iguais no site e no Android): atalhos de teclado e "pular para" (J), continuar de onde parou,
@@ -29,7 +30,8 @@ python3 programa/gerar-ui.py         # interface
 cd programa && npm install && npx tauri build
 ```
 
-No Linux precisa de `libwebkit2gtk-4.1-dev libasound2-dev`. As versões para Windows, Linux e Android saem
+No Linux precisa de `libwebkit2gtk-4.1-dev libasound2-dev`. As versões para Windows (x64 e ARM64), Linux (x64 e ARM64),
+macOS (Apple Silicon, sem assinatura da Apple: na primeira vez, botão direito → Abrir) e Android saem
 sozinhas pelo GitHub Actions (`.github/workflows/programa.yml`) ao criar uma tag `v*`.
 
 ## Créditos
@@ -38,4 +40,5 @@ Bibliotecas de som: libvgm (ValleyBell), Game Music Emu (Shay Green / libgme), l
 mdxmini, V2 (Farbrausch / jgilje), FluidLite, zlib, Highly Theoretical, Highly Experimental e Highly Quixotic
 (Neill Corlett / Christopher Snowhill), snsf9x (Snes9x), viogsf (VBA-M), vio2sf (DeSmuME, Christopher Snowhill), SSEQPlayer do in_xsf (Naram Qashat, a partir do FeOS Sound System de fincs),
 lazyusf2, ASAP (Piotr Fusik), Furnace (tildearrow), AdPlug, AtariAudio (Arnaud Carré), ayumi, pt3player, pmdmini/PMDWin/fmgen,
-HivelyTracker, libpxtone, organya.h e klystron (créditos completos em player/LICENCAS.txt). Programa feito com Tauri e cpal.
+HivelyTracker, libpxtone, organya.h, klystron, libkss (Mitsutaka Okazaki / digital-sound-antiques: emu2149, emu2212, emu2413,
+emu8950, emu76489, kmz80 de Mamiya) e libopenmpt (OpenMPT Devs, com minimp3 e stb_vorbis) (créditos completos em player/LICENCAS.txt). Programa feito com Tauri e cpal.

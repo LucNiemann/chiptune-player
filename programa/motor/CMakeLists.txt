@@ -1,6 +1,6 @@
 # Chiptune Player (programa) — motor de som nativo (o mesmo rg-motor do player web, compilado em C/C++)
 # VGM/VGZ/GYM/S98/DRO (libvgm), SPC/NSF/NSFE/GBS/AY/HES (Game Music Emu), MOD/S3M/XM/IT (libxmp),
-# SID/MUS (libsidplayfp + reSIDfp), MDX (mdxmini), V2M (Farbrausch V2) e MIDI (FluidLite).
+# SID/MUS (libsidplayfp + reSIDfp), MDX (mdxmini), V2M (Farbrausch V2), MIDI (FluidLite) e KSS (libkss, no rgx).
 # As bibliotecas ficam em libs/ (baixar.sh). As ligações (ligacoes/) são do Registro Gamer.
 cmake_minimum_required(VERSION 3.16)
 project(rgmotor C CXX)
@@ -72,6 +72,23 @@ add_library(rg_xmp STATIC ${LG}/rgm_xmp.c)
 target_include_directories(rg_xmp PRIVATE ${C} ${L}/libxmp/include)
 target_compile_definitions(rg_xmp PRIVATE LIBXMP_STATIC)
 target_link_libraries(rg_xmp PUBLIC xmp_static)
+
+# ── libopenmpt (OpenMPT Devs, BSD): o que o libxmp não abre — MO3 (samples em MP3/OGG: minimp3 e stb_vorbis, que
+# vêm no próprio OpenMPT) e AMS, C67, M15, MMS, NST, PLM, SFX, STP... A ligação é a mesma do libxmp (rgm_xmp.c) ──
+set(OM ${L}/openmpt)
+file(GLOB OMSRC ${OM}/common/*.cpp ${OM}/soundlib/*.cpp ${OM}/soundlib/plugins/*.cpp ${OM}/soundlib/plugins/dmo/*.cpp ${OM}/sounddsp/*.cpp
+  ${OM}/libopenmpt/libopenmpt_c.cpp ${OM}/libopenmpt/libopenmpt_cxx.cpp ${OM}/libopenmpt/libopenmpt_impl.cpp ${OM}/libopenmpt/libopenmpt_ext_impl.cpp
+  ${OM}/include/minimp3/minimp3.c ${OM}/include/stb_vorbis/stb_vorbis.c)
+add_library(rg_mpt STATIC ${OMSRC})
+target_include_directories(rg_mpt PRIVATE ${OM} ${OM}/src ${OM}/common ${OM}/include)
+target_compile_definitions(rg_mpt PRIVATE LIBOPENMPT_BUILD MPT_WITH_MINIMP3 MPT_WITH_STBVORBIS NDEBUG)
+set_target_properties(rg_mpt PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+if(MSVC)
+  target_compile_options(rg_mpt PRIVATE /bigobj /permissive- /Zc:__cplusplus)
+endif()
+target_include_directories(rg_xmp PRIVATE ${OM})
+target_compile_definitions(rg_xmp PRIVATE RGM_COM_OPENMPT)
+target_link_libraries(rg_xmp PUBLIC rg_mpt)
 
 # ── mdxmini (com a alteração para calar vozes) ──
 set(MX ${L}/mdxmini/src)
@@ -199,6 +216,21 @@ else()
 endif()
 set_target_properties(rg_rgx PROPERTIES CXX_STANDARD 17)
 
+# ── KSS (MSX, Master System, Game Gear): libkss + emu2149/emu2212/emu2413/emu8950/emu76489/kmz80, dentro do rgx ──
+# (sem os drivers MGS/MuSICA/MPK/OPX, que têm licença à parte: EXCLUDE_DRIVER_ALL)
+set(KS ${L}/libkss)
+file(GLOB KSRC ${KS}/src/*.c ${KS}/src/kss/*.c ${KS}/src/vm/*.c ${KS}/src/rconv/*.c ${KS}/src/filters/*.c
+  ${KS}/modules/emu2149/emu2149.c ${KS}/modules/emu2212/emu2212.c ${KS}/modules/emu2413/emu2413.c ${KS}/modules/emu8950/emu8950.c
+  ${KS}/modules/emu8950/emuadpcm.c ${KS}/modules/emu76489/emu76489.c ${KS}/modules/kmz80/kmdmg.c ${KS}/modules/kmz80/kmevent.c
+  ${KS}/modules/kmz80/kmr800.c ${KS}/modules/kmz80/kmz80.c ${KS}/modules/kmz80/kmz80c.c ${KS}/modules/kmz80/kmz80t.c)
+list(FILTER KSRC EXCLUDE REGEX "kss2vgm\\.c$")
+add_library(rg_kss STATIC ${KSRC})
+target_include_directories(rg_kss PUBLIC ${KS}/src ${KS}/modules ${KS}/modules/emu76489 ${KS}/modules/emu2149 ${KS}/modules/emu2212
+  ${KS}/modules/emu2413 ${KS}/modules/emu8950 ${KS}/modules/kmz80)
+target_compile_definitions(rg_kss PRIVATE EXCLUDE_DRIVER_ALL)
+target_link_libraries(rg_rgx PRIVATE rg_kss)
+target_compile_definitions(rg_rgx PRIVATE RGX_COM_KSS)
+
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
 add_library(rg_sap STATIC ${FO}/asap.c)
 target_include_directories(rg_sap PRIVATE ${FO})
@@ -213,4 +245,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_kss rg_mpt rg_z gme_static xmp_static fluidlite-static)

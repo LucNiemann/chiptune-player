@@ -8,6 +8,9 @@
 //   libpxtone (Studio Pixel; versão de Vitaly Novichkov) ......................... PxTone (.ptcop, .pttune)
 //   organya.h (Strultz, zlib) .................................................... Organya (.org, Cave Story)
 //   klystron (Tero Lindeman, MIT) ................................................ klystrack (.kt)
+//   libkss (Mitsutaka Okazaki / digital-sound-antiques, MIT; emu2149, emu2212, emu2413, emu8950, emu76489, kmz80)
+//     ............................................................................ KSS (MSX, Master System, Game Gear) — só no
+//     programa (RGX_COM_KSS); no site o KSS toca pelo NEZplug. Sem os drivers MGS/MuSICA/MPK/OPX (licença à parte).
 // Importação (Tracker/Studio): rgx_set_log() recebe cada escrita no chip de som — 90 = OPL3 (a = banco<<8 | reg),
 // 91 = AY/YM (a = chip<<8 | reg), 92 = OPNA (a = porta<<8 | reg) — com o tempo em segundos.
 // Copyright (C) 2026 Luc Niemann — https://github.com/LucNiemann/registro-gamer · SPDX-License-Identifier: GPL-3.0-or-later
@@ -66,6 +69,14 @@ KPlayer* KSND_CreatePlayerUnregistered(int sample_rate); void KSND_FreePlayer(KP
 void KSND_Stop(KPlayer* player); int KSND_FillBuffer(KPlayer* player, short* buffer, int buffer_length); void KSND_SetLooping(KPlayer* player, int looping);
 void KSND_RgMute(KPlayer* player, unsigned int mask); int KSND_RgLoopPoint(KSong* song);
 }
+
+#ifdef RGX_COM_KSS
+extern "C" {
+#include "kssplay.h"
+#include "vm/vm.h"
+#include "emu76489.h"
+}
+#endif
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -539,6 +550,65 @@ public:
   std::string system() override { return "klystrack"; }
 };
 
+#ifdef RGX_COM_KSS
+// ───────────────────────── KSS (libkss) ─────────────────────────
+// faixas: a lista do próprio arquivo (KSSX com títulos e tempos), senão trk_min..trk_max.
+// vozes (máscara de 32 bits): PSG 3 (ou os 3 tons do SN76489) · SCC 5 · FM-PAC (OPLL) 9 + 5 de bateria · MSX-Audio (Y8950) 9
+class KssEng : public Eng {
+  std::vector<uint8_t> dados; KSS* k = nullptr; KSSPLAY* p = nullptr; uint32_t mudo = 0; bool fim = false, sng = false;
+  struct Grupo { KSS_DEVICE dev; int n; const char* nome; };
+  std::vector<Grupo> gs;
+public:
+  bool abrir(const uint8_t* d, int n, const std::string& nome) {
+    dados.assign(d, d + n);
+    k = KSS_bin2kss(dados.data(), (uint32_t)dados.size(), nome.c_str()); if (!k) return false;
+    p = KSSPLAY_new(RATE, 2, 16); if (!p) return false;
+    KSSPLAY_set_data(p, k);
+    KSSPLAY_set_silent_limit(p, 4000);   // 4 s de silêncio: acabou
+    KSSPLAY_set_master_volume(p, 64);    // +12 dB (cada 32 dobra): o mesmo nível dos outros formatos de chip do player
+    bool sega = k->mode != 0;
+    sng = k->sn76489 || sega;   // (no SN76489 só os 3 tons podem ser calados; o ruído não tem chave no emu76489)
+    gs.push_back({ KSS_DEVICE_PSG, 3, sng ? "SN76489" : "PSG (AY-3-8910)" });
+    if (!sega) gs.push_back({ KSS_DEVICE_SCC, 5, "SCC (Konami)" });
+    if (k->fmpac || k->fmunit) gs.push_back({ KSS_DEVICE_OPLL, 14, "FM-PAC (YM2413)" });
+    if (k->msx_audio) gs.push_back({ KSS_DEVICE_OPL, 9, "MSX-Audio (Y8950)" });
+    return true;
+  }
+  ~KssEng() { if (p) KSSPLAY_delete(p); if (k) KSS_delete(k); }
+  int tracks() override { return k->info_num > 0 ? k->info_num : std::max(1, (int)k->trk_max - (int)k->trk_min + 1); }
+  int musica(int t) { return k->info_num > 0 && t < k->info_num ? k->info[t].song : (int)k->trk_min + t; }
+  bool start(int t) override { KSSPLAY_reset(p, (uint32_t)musica(t), 0); fim = false; mute(mudo); return true; }
+  void render(int16_t* st, int n) override {
+    if (fim) { memset(st, 0, (size_t)n * 4); return; }
+    KSSPLAY_calc(p, st, (uint32_t)n); TEMPO += (double)n / RATE;
+    if (KSSPLAY_get_stop_flag(p)) fim = true;
+  }
+  bool ended() override { return fim; }
+  Info info(int t) override {
+    Info i; if (k->info_num > 0 && t < k->info_num && k->info[t].time_in_ms > 0) i.dur = k->info[t].time_in_ms;
+    return i;
+  }
+  int voices() override { int n = 0; for (auto& g : gs) n += g.n; return std::min(32, n); }
+  std::string voiceName(int v) override {
+    static const char* bat[] = { "Chimbal", "Prato", "Tom", "Caixa", "Bumbo" };
+    for (auto& g : gs) { if (v < g.n) { std::string b = g.nome; b = b.substr(0, b.find(' ')); if (g.dev == KSS_DEVICE_OPLL && v >= 9) return b + " " + bat[v - 9];
+      return b + " " + std::to_string(v + 1); } v -= g.n; }
+    return "";
+  }
+  std::string group() override { std::string r; for (auto& g : gs) r += (r.empty() ? "" : " + ") + std::string(g.nome); return r; }
+  void mute(uint32_t m) override {
+    mudo = m; int base = 0;
+    for (auto& g : gs) {
+      uint32_t mk = (m >> base) & ((1u << g.n) - 1); base += g.n;
+      if (g.dev == KSS_DEVICE_PSG && sng) { if (p->vm && p->vm->sng) for (int c = 0; c < 3; c++) p->vm->sng->mute[c] = (mk >> c) & 1; }
+      else KSSPLAY_set_channel_mask(p, g.dev, mk);
+    }
+  }
+  std::string title() override { const char* t = KSS_get_title(k); std::string r; for (int i = 0; t && t[i]; i++) r += ((unsigned char)t[i] < 0x80) ? t[i] : '?'; return r; }
+  std::string system() override { return k->mode == 1 ? "Sega Master System" : k->mode == 2 ? "Sega Game Gear" : "MSX"; }
+};
+#endif
+
 // ───────────────────────── escolha pela extensão ─────────────────────────
 static const char* EXT_ADLIB[] = { "hsc", "sng", "imf", "wlf", "adlib", "a2m", "a2t", "amd", "xms", "bam", "cmf", "adl", "d00", "dfm", "hsp", "ksm", "mad",
   "mdy", "ims", "mdi", "sci", "laa", "mkj", "cff", "dmo", "dtm", "mtk", "mtr", "rad", "rac", "sat", "sa2", "xad", "bmf", "lds", "plx", "rol", "xmi", "xsm",
@@ -549,7 +619,8 @@ static std::unique_ptr<Eng> E;
 static std::string ERRO;
 static int TRK = 0;
 
-// 0 = não é deste motor; 1 = AdLib, 2 = Atari (YM/SNDH), 3 = AY (PT3/VTX/PSG), 4 = PMD, 5 = HVL/AHX, 6 = PxTone, 7 = Organya, 8 = klystrack
+// 0 = não é deste motor; 1 = AdLib, 2 = Atari (YM/SNDH), 3 = AY (PT3/VTX/PSG), 4 = PMD, 5 = HVL/AHX, 6 = PxTone, 7 = Organya, 8 = klystrack,
+// 9 = KSS (só no programa)
 RGX_API int rgx_kind(const char* ext) {
   std::string e = low(ext ? ext : "");
   if (naLista(EXT_ADLIB, e)) return 1;
@@ -560,6 +631,9 @@ RGX_API int rgx_kind(const char* ext) {
   if (e == "ptcop" || e == "pttune") return 6;
   if (e == "org") return 7;
   if (e == "kt") return 8;
+#ifdef RGX_COM_KSS
+  if (e == "kss") return 9;
+#endif
   return 0;
 }
 
@@ -586,6 +660,9 @@ RGX_API int rgx_open(const char* nome, const uint8_t* d, int n, int rate) {
   if (!E && k == 6) { auto p = std::make_unique<PxtEng>(); if (p->abrir(d, n)) E = std::move(p); }
   if (!E && k == 7) { auto p = std::make_unique<OrgEng>(); if (p->abrir(d, n)) E = std::move(p); }
   if (!E && k == 8) { auto p = std::make_unique<KlysEng>(); if (p->abrir(d, n)) E = std::move(p); }
+#ifdef RGX_COM_KSS
+  if (!E && k == 9) { auto p = std::make_unique<KssEng>(); if (p->abrir(d, n, base(nm))) E = std::move(p); }
+#endif
   if (!E) { ERRO = k ? "arquivo inválido" : "formato não suportado"; return -1; }
   if (!E->start(0)) { E.reset(); ERRO = "não iniciou"; return -2; }
   return 0;
