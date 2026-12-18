@@ -1,0 +1,27 @@
+name: Diag
+on:
+  push:
+    branches: [diag-snsf]
+jobs:
+  win:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Bibliotecas
+        shell: bash
+        run: sh programa/motor/baixar.sh && (python3 programa/gerar-ui.py || python programa/gerar-ui.py)
+      - name: rg-teste
+        working-directory: programa/src-tauri
+        run: cargo build --release --bin rg-teste
+      - name: Testes
+        shell: bash
+        run: |
+          T=programa/src-tauri/target/release/rg-teste.exe
+          for f in diag/*; do echo "=== $f"; $T "$f" "$f.wav" 0 1 20 2>&1 | tail -3; echo "saida=$?"; ls -la "$f.wav" 2>/dev/null; done
+          python -c "
+          import wave,array,glob,math
+          for f in sorted(glob.glob('diag/*.wav')):
+              a=array.array('h',wave.open(f).readframes(10**8))
+              print(f,'pico',max(map(abs,a)) if a else 0,'rms',int(math.sqrt(sum(x*x for x in a)/max(1,len(a)))))
+          "
