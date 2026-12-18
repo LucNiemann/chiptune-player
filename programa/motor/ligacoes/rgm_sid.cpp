@@ -114,6 +114,8 @@ EMSCRIPTEN_KEEPALIVE void rgm_sid_set_speed(double s) {
 EMSCRIPTEN_KEEPALIVE const char* rgm_sid_info(unsigned int i) {
   if (!tune) return "";
   const SidTuneInfo* inf = tune->getInfo();
+  // MUS (Sidplayer): o libsidplayfp guarda os créditos (título, autor...) como comentários, não no cabeçalho
+  if (inf->numberOfInfoStrings() == 0) return i < inf->numberOfCommentStrings() ? inf->commentString(i) : "";
   return i < inf->numberOfInfoStrings() ? inf->infoString(i) : "";
 }
 
