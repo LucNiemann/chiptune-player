@@ -60,7 +60,7 @@ ROD = r"""
    PSF/GSF/SSF/2SF...: as bibliotecas (.psflib, .gsflib...) da mesma pasta vão junto. */
 (function(){
   var T=window.__TAURI__; if(!T) return;
-  var inv=T.core.invoke, LIB=/\.(gsflib|psflib|psf2lib|2sflib|usflib|ssflib|dsflib|snsflib)$/i, PSF=/\.(mini)?(psf|psf2|gsf|2sf|usf|ssf|dsf|snsf|qsf|ncsf)$/i;
+  var inv=T.core.invoke, LIB=/\.(gsflib|psflib|psf2lib|2sflib|usflib|ssflib|dsflib|snsflib|qsflib|ncsflib)$/i, PSF=/\.(mini)?(psf|psf2|gsf|2sf|usf|ssf|dsf|snsf|qsf|ncsf)$/i;
   function pasta(c){ return c.replace(/[\\/][^\\/]*$/,''); }
   function junta(d,n){ if(/^([A-Za-z]:[\\/]|\/)/.test(n)) return n; var s=/\\/.test(d)&&!/\//.test(d)?'\\':'/'; return d.replace(/[\\/]+$/,'')+s+n.replace(/[\\/]/g,s); }
   function nome(c){ return c.split(/[\\/]/).pop(); }

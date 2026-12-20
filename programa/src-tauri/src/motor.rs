@@ -104,6 +104,7 @@ extern "C" {
     fn snsf_add_psf(f: *const u8, len: c_int) -> c_int;
     fn snsf_start(rate: c_int) -> c_int;
     fn snsf_render(buf: *mut i16, frames: c_int) -> c_int;
+    fn snsf_mute(mask: u32);
     fn psx_rg_begin() -> c_int;
     fn psx_rg_add_psf(f: *const u8, len: c_int) -> c_int;
     fn psx_rg_start(rate: c_int) -> c_int;
@@ -419,7 +420,7 @@ impl Motor {
             if r != 0 { return Err(format!("{}: não carregou", self.cls.nome().to_uppercase())); }
         }
         self.quadros = 0;
-        if matches!(self.cls, Cls::Ssf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Ncsf) { self.aplicar_mudos(); }
+        if matches!(self.cls, Cls::Ssf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Ncsf) { self.aplicar_mudos(); }
         Ok(())
     }
 
@@ -441,6 +442,7 @@ impl Motor {
                 Cls::Mdx => rgm_mdx_tracks() as usize,
                 Cls::Midi => 16,
                 Cls::Ssf => 32,
+                Cls::Snsf => 8,   // as 8 vozes do S-DSP
                 Cls::Psf => if psx_rg_versao() == 2 { 48 } else { 24 },
                 Cls::Gsf => 6,
                 Cls::Ds | Cls::Ncsf => 16,
@@ -612,6 +614,7 @@ impl Motor {
                         Cls::Mdx => rgm_mdx_set_mute_mask(k as c_int),
                         Cls::Midi => rgm_midi_set_mute_mask(k),
                         Cls::Ssf => ssf_mute(k),
+                        Cls::Snsf => snsf_mute(k & 0xFF),
                         Cls::Psf => if psx_rg_versao() == 2 {
                             // PS2: 24 vozes em cada núcleo do SPU2
                             let (mut c0, mut c1) = (0u32, 0u32);
@@ -670,6 +673,11 @@ impl Motor {
                     let mut g = Grupo { name: if gn.is_empty() { texto(rgx_str(2)) } else { gn }, voices: vec![] };
                     for i in 0..n { let nm = texto(rgx_voice_name(i as c_int)); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
                     if n > 0 { grupos.push(g); }
+                }
+                Cls::Snsf => {
+                    let mut g = Grupo { name: "Super Nintendo S-DSP".into(), voices: vec![] };
+                    for i in 0..n { let nm = format!("Voz {}", i + 1); nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
+                    grupos.push(g);
                 }
                 Cls::Ds | Cls::Ncsf => {
                     let mut g = Grupo { name: "Nintendo DS SPU".into(), voices: vec![] };
