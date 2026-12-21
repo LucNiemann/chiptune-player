@@ -61,5 +61,13 @@ if os.path.isdir(ic):
         dst = os.path.join(g, 'app/src/main/res', d); os.makedirs(dst, exist_ok=True)
         for f in os.listdir(os.path.join(ic, d)): shutil.copy(os.path.join(ic, d, f), os.path.join(dst, f))
     print('android: ícone copiado')
+# capa animada da notificação: os 12 quadros do site (player/art/chip-N.webp) viram res/drawable-nodpi/rg_chip_N.webp
+art = os.path.normpath(os.path.join(g, '..', '..', '..', '..', 'player', 'art'))
+dn = os.path.join(g, 'app/src/main/res/drawable-nodpi'); os.makedirs(dn, exist_ok=True)
+n = 0
+for i in range(1, 13):
+    f = os.path.join(art, 'chip-%d.webp' % i)
+    if os.path.exists(f): shutil.copy(f, os.path.join(dn, 'rg_chip_%d.webp' % i)); n += 1
+print('android: capa animada,', n, 'quadros')
 print('android: projeto completado')
 PY

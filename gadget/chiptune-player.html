@@ -30,6 +30,8 @@
 .rnow-game{font-size:14px;font-weight:bold;color:#39ff14;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'Oxanium',sans-serif}
 .rnow-game.idle{color:#2a4a2a;font-size:12px;font-weight:normal;font-family:'Share Tech Mono',monospace}
 .rnow-track{font-size:11px;color:#4a8a4a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+/* plataforma e chips da m&#250;sica */
+.rnow-plat{font-size:9px;color:#2f7a2f;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .rnow-p{font-size:10px;color:#2a5a2a;margin-top:1px}
 /* Iframe */
 .riw{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;border:0}
@@ -128,6 +130,7 @@
 .rexp-game{font-family:'Oxanium',sans-serif;font-size:22px;font-weight:800;color:#39ff14;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rexp-game.idle{color:#1e3a1e;font-size:14px;font-weight:400;font-family:'Share Tech Mono',monospace}
 .rexp-track{font-size:12px;color:#4a8a4a;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.rexp-plat{font-size:11px;color:#39a839;letter-spacing:1px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .rexp-info{font-size:10px;color:#2a5a2a}
 .rexp-seek{width:100%;padding:0 24px 8px;flex-shrink:0}
 .rexp-times{display:flex;justify-content:space-between;font-size:11px;color:#2a5a2a;margin-bottom:6px}
@@ -154,7 +157,7 @@
 @media (max-width:640px){
 #rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;justify-content:center;row-gap:8px;padding:8px 10px}
 #rexp:not(.wide) .rexp-ctl-center{order:1;flex:0 0 100%;justify-content:center}
-#rexp:not(.wide) .rexp-ctl-vol{order:2;flex:1 1 100%;justify-content:center;flex-wrap:wrap;row-gap:6px}
+#rexp:not(.wide) .rexp-ctl-vol{order:2;flex:1 1 100%;min-width:0;justify-content:center;flex-wrap:wrap;row-gap:6px}
 #rexp:not(.wide) .rexp-ctl-search{order:3;flex:1 1 100%}
 }
 .rexp-pp{width:50px;height:42px;font-size:22px;background:rgba(57,255,20,.1);border:1px solid var(--g2);border-radius:6px;color:var(--g);cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
@@ -224,8 +227,7 @@
 }
 @media (max-height:520px){
 .rexp-vis-osc{height:40px}
-.rexp-vis-fft{display:none}
-.rexp-vis-div{display:none}
+.rexp-vis-fft{height:56px}
 }
 .rexp-ch.on{display:block}
 .rexp-ch .rch-title{font-size:10px;margin:8px 0 6px}
@@ -274,6 +276,14 @@
 /* modos do espectro (expandido largo): barras e notas (piano em p&#233;) */
 .rvis-modos{display:none;position:absolute;left:8px;top:100px;z-index:2;gap:4px}
 #rexp.wide .rvis-modos{display:flex}
+/* coluna &#250;nica (celular, TV, janela estreita): os modos tamb&#233;m aparecem, mais CANAIS (o oscilosc&#243;pio de cada
+   canal no lugar do espectro, j&#225; que a coluna dos oscilosc&#243;pios s&#243; existe na tela larga) */
+#rexp:not(.wide) .rvis-modos{display:flex}
+#rexp.wide .rvis-modos button[data-m=canais]{display:none}
+#rexp.canais:not(.wide) .rexp-vis{min-height:clamp(180px,36vh,420px)}
+#rexp.canais:not(.wide) .rvis-modos{left:auto;right:8px}
+#rexp.notas:not(.wide) .rexp-vis-fft{height:clamp(150px,26vh,320px)}
+#rexp.canais:not(.wide) .rexp-vis .rsc-box{position:absolute;left:0;top:0;right:0;bottom:0;z-index:1;background:#020602}
 .rvis-modos button{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:3px 8px;background:rgba(2,8,2,.75);border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer}
 .rvis-modos button:hover{border-color:var(--g2);color:var(--g)}
 .rvis-modos button.on{background:rgba(57,255,20,.12);border-color:var(--g);color:var(--g)}
@@ -330,6 +340,7 @@
     <div class="rnow-l">&#9654; NOW PLAYING</div>
     <div class="rnow-game idle" id="rgame">&mdash; selecione uma m&uacute;sica &mdash;</div>
     <div class="rnow-track" id="rnowtrack" style="display:none"></div>
+    <div class="rnow-plat" id="rnowplat" style="display:none"></div>
     <div class="rnow-p" id="rplinfo"></div>
   </div>
   <!-- Iframe -->
@@ -427,11 +438,12 @@
       <div class="rexp-nl">&#9654; NOW PLAYING</div>
       <div class="rexp-game idle" id="rexp-game">&mdash; selecione uma m&uacute;sica &mdash;</div>
       <div class="rexp-track" id="rexp-track" style="display:none"></div>
+      <div class="rexp-plat" id="rexp-plat" style="display:none"></div>
       <div class="rexp-info" id="rexp-info"></div>
     </div>
     <div class="rexp-vis" id="rexp-vis">
       <button class="rvis-tam" id="rexp-vis-tam"></button>
-      <div class="rvis-modos" id="rvis-modos"><button data-m="bars">BARRAS</button><button data-m="notes">NOTAS</button></div>
+      <div class="rvis-modos" id="rvis-modos"><button data-m="bars">BARRAS</button><button data-m="notes">NOTAS</button><button data-m="canais">CANAIS</button></div>
       <canvas class="rexp-vis-osc" id="rexp-vis-osc"></canvas>
       <div class="rexp-vis-div"></div>
       <canvas class="rexp-vis-fft" id="rexp-vis-fft"></canvas>
@@ -776,6 +788,7 @@
           else if(d.action==='prev') PB.prev();
           else if(d.action==='play') PB.resume();
           else if(d.action==='pause') PB.pause();
+          else if(d.action==='seek'&&typeof d.ms==='number') PB.seek(d.ms);   // barra de tempo da notifica\u00e7\u00e3o
           break;
       }
     });
@@ -2570,6 +2583,60 @@
     if(i.hasLoop) return '\u00d7'+st.loops;
     return i.totalMs>0?'sem loop':'';
   }
+  // \u2500\u2500 Plataforma e chips da m\u00fasica (linha embaixo do nome). O mesmo c\u00f3digo no gadget do celular. \u2500\u2500
+  // Plataforma: na cole\u00e7\u00e3o \u00e9 a pasta logo abaixo da raiz ("Commodore 64 (SID)" vira "Commodore 64"); nos arquivos
+  // do aparelho vem do formato e, quando o formato serve a v\u00e1rios aparelhos (VGM, KSS, Furnace...), dos chips.
+  // Chips: os grupos de canais que o player informa (SID, YM2612, SN76489...), sem repetir ("SID \u00d72").
+  function rgPlataformaChips(path,name,groups){
+    var p=String(path||''), ext=(/\.([a-z0-9]+)$/i.exec(String(name||p).split('#')[0])||[])[1]||'', plat='';
+    ext=ext.toLowerCase();
+    if(!/^(https?:|local:)/.test(p)){ var ps=p.split('/'); if(ps.length>=4) plat=ps[1].replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s*$/,'').trim(); }
+    // grupos que s\u00e3o o nome do sistema (Game Music Emu): viram a plataforma e o chip de verdade
+    var SIS={'Nintendo NES':['NES / Famicom','2A03'],'Super Nintendo':['Super Nintendo','S-DSP'],'Game Boy':['Game Boy','DMG'],'PC Engine':['PC Engine','HuC6280'],
+      'TurboGrafx-16':['PC Engine','HuC6280'],'ZX Spectrum':['ZX Spectrum / Amstrad CPC','AY-3-8910'],'Sega Genesis':['Mega Drive / Genesis','YM2612 + SN76489'],
+      'Atari XL':['Atari 8-bit','POKEY'],'MSX':['MSX',''],'Sega SMS':['Master System','SN76489'],'Sega SMS/Genesis':['','']};
+    var nomes=[], cont={};
+    (groups||[]).forEach(function(g){ var n=String(g&&g.name||'').replace(/\s+\d+$/,'').trim(); if(SIS[n]){ if(!plat&&SIS[n][0]&&!/^(vgm|vgz|kss)$/.test(ext)) plat=SIS[n][0]; n=SIS[n][1]; } if(!n) return; if(!cont[n]){ cont[n]=0; nomes.push(n); } cont[n]++; });
+    var tudo=nomes.join(' ');
+    function tem(re){ return re.test(tudo); }
+    if(!plat){
+      var E={nsf:'NES / Famicom',nsfe:'NES / Famicom',spc:'Super Nintendo',snsf:'Super Nintendo',minisnsf:'Super Nintendo',gbs:'Game Boy',
+        gsf:'Game Boy Advance',minigsf:'Game Boy Advance',sid:'Commodore 64',mus:'Commodore 64',psf:'PlayStation',minipsf:'PlayStation',spu:'PlayStation',
+        psf2:'PlayStation 2',minipsf2:'PlayStation 2',usf:'Nintendo 64',miniusf:'Nintendo 64',ssf:'Sega Saturn',minissf:'Sega Saturn',dsf:'Dreamcast',minidsf:'Dreamcast',
+        '2sf':'Nintendo DS',mini2sf:'Nintendo DS',ncsf:'Nintendo DS',minincsf:'Nintendo DS',qsf:'Arcade (Capcom)',miniqsf:'Arcade (Capcom)',hes:'PC Engine',
+        sap:'Atari 8-bit',mdx:'Sharp X68000',s98:'NEC PC-98',m:'NEC PC-98',m2:'NEC PC-98',mz:'NEC PC-98',ym:'Atari ST',sndh:'Atari ST',pt3:'ZX Spectrum',vtx:'ZX Spectrum',psg:'ZX Spectrum',
+        ay:'ZX Spectrum / Amstrad CPC',hvl:'Amiga',ahx:'Amiga',thx:'Amiga',mod:'Amiga',med:'Amiga',okt:'Amiga',wsr:'WonderSwan',mmf:rgT('Celular','Mobile phone'),
+        gym:'Mega Drive / Genesis',pv:'Casio PV-1000',sv:'Watara Supervision',com:'Enterprise 64/128',v2m:'PC',org:'PC',xm:'PC',it:'PC',s3m:'PC',mptm:'PC',mo3:'PC',
+        mid:'MIDI',midi:'MIDI',rmi:'MIDI',smf:'MIDI'};
+      if(/^(hsc|sng|imf|wlf|adlib|a2m|a2t|amd|xms|bam|cmf|adl|d00|dfm|hsp|ksm|mad|mdy|ims|mdi|sci|laa|mkj|cff|dmo|dtm|mtk|mtr|rad|rac|raw|sat|sa2|xad|bmf|lds|plx|rol|xmi|xsm|pis|msc|rix|mkf|jbm|got|sop|hsq|sqx|sdb|agd|ha2|wm|fmk|dro)$/.test(ext)) plat='PC (AdLib)';
+      else if(ext==='prg') plat=tem(/\bVIC\b/)?'VIC-20':(tem(/\bTED\b/)?'Commodore 16 / Plus/4':(tem(/\bPET\b/)?'Commodore PET':'Commodore 64'));
+      else if(E[ext]) plat=E[ext];
+      else if(nomes.length){   // VGM, KSS, Furnace e outros: pelos chips
+        if(tem(/YM2612|YM3438/)) plat=tem(/RF5C|Sega CD/i)?'Mega CD':(tem(/32X|PWM/)?'32X':'Mega Drive / Genesis');
+        else if(tem(/2A03|NES|RP2A/)) plat='NES / Famicom';
+        else if(tem(/DMG|Game Boy|LR35902/)) plat='Game Boy';
+        else if(tem(/HuC6280|PC Engine/)) plat='PC Engine';
+        else if(tem(/S-DSP|SPC700/)) plat='Super Nintendo';
+        else if(tem(/QSound|CPS|YM2151|OKI|MSM|C140|C352|K05|K0|SEGA PCM|SegaPCM|YM2610|YMF271|YMZ/i)) plat='Arcade';
+        else if(tem(/SN76489|SN76496|SEGA PSG/)) plat=tem(/YM2413/)?'Master System (FM)':'Master System / Game Gear';
+        else if(tem(/YM2608|YM2203|PC-?98|PC-?88/)) plat='NEC PC-88 / PC-98';
+        else if(tem(/SCC|K051649/)||(ext==='kss'&&tem(/AY|PSG|YM2149|YM2413/))) plat='MSX';
+        else if(tem(/POKEY/)) plat='Atari 8-bit';
+        else if(tem(/OPL|YM3812|YMF262|YM3526/)) plat='PC (AdLib)';
+        else if(tem(/Paula/i)) plat='Amiga';
+      }
+    }
+    if(!plat&&ext==='kss') plat='MSX';
+    if(ext==='mmf'){ nomes=['Yamaha MA (SMAF)']; cont={'Yamaha MA (SMAF)':1}; }   // o chip do celular (aqui ele toca num OPL3)
+    var ch=nomes.map(function(n){
+      var t=plat&&n.toLowerCase().indexOf(plat.toLowerCase()+' ')===0?n.slice(plat.length+1):n;   // "Super Nintendo S-DSP" na plataforma Super Nintendo: s\u00f3 "S-DSP"
+      return cont[n]>1?t+' \u00d7'+cont[n]:t;
+    });
+    return {plat:plat,chips:ch.join(' + ')};
+  }
+  function rgPlataformaTexto(pc){ if(!pc) return ''; var a=[]; if(pc.plat) a.push(pc.plat); if(pc.chips) a.push(pc.chips); return a.join(' \u00b7 '); }
+  var elPlat=g('rnowplat'), expPlat=g('rexp-plat');
+  function mostraPlat(t){ elPlat.textContent=t; elPlat.style.display=t?'block':'none'; if(expPlat){ expPlat.textContent=t; expPlat.style.display=t?'block':'none'; } }
   pb.on('track',function(e){
     var it=e.item;
     if(e.quiet){   // fila mudou (adicionou/removeu/moveu), a m\u00fasica continua a mesma
@@ -2582,6 +2649,7 @@
     elGame.textContent=folderOf(it.path); elGame.classList.remove('idle');
     elTrack.textContent='\u266a '+stripExt(it.name)+(it.sub!=null?' \u2014 '+(it.label||(rgT('Faixa ','Track ')+(it.sub+1))):'');
     elTrack.style.display='block';
+    if(!e.sameFile) mostraPlat(rgPlataformaTexto(rgPlataformaChips(it.path,it.name,null)));   // os chips chegam quando a m\u00fasica abre
     elInfo.textContent=(e.pos+1)+' / '+e.count+rgT(' na playlist',' in the playlist');
     elTC.textContent='0:00'; elTD.textContent=it.durMs>0?fmt(it.durMs/1000):'...'; elLD.textContent='';
     elFill.style.transition='none'; setBar(0);
@@ -2596,6 +2664,7 @@
     curInfo=e.info;
     var v=e.info.voices;
     if(v&&v.names&&v.names.length) showChannels(v.names,v.mask,v.groups); else hideChannels();
+    if(e.item) mostraPlat(rgPlataformaTexto(rgPlataformaChips(e.item.path,e.item.name,v&&v.groups)));
     elLD.textContent=loopText();
   });
   pb.on('list',function(e){
@@ -3690,7 +3759,18 @@
   })();
   // oscilosc\u00f3pios minimizados: a coluna do meio ganha o espa\u00e7o e o player para de separar os canais
   var scMin=false; try{ scMin=localStorage.getItem('rgScopeMin')==='1'; }catch(e){}
-  function scPede(){ pb.setScopes(expLargo&&scMode==='ch'&&!scMin); visPede(); }
+  function scPede(){ pb.setScopes((expLargo&&scMode==='ch'&&!scMin)||scCanais()); visPede(); }
+  // coluna \u00fanica com o modo CANAIS: os oscilosc\u00f3pios de cada canal ocupam o lugar do espectro
+  function scCanais(){ return expOpen&&!expLargo&&visModo==='canais'; }
+  function scModoEf(){ return scCanais()?'ch':scMode; }
+  function scLugar(){
+    var bx=g('rsc-box'), sc=g('rexp-sc'), vi=g('rexp-vis'), on=scCanais(); if(!bx||!sc||!vi) return;
+    expEl.classList.toggle('canais',on);
+    expEl.classList.toggle('notas',expOpen&&!expLargo&&visModo==='notes');
+    if(on){ if(bx.parentNode!==vi) vi.appendChild(bx); }
+    else if(bx.parentNode!==sc) sc.insertBefore(bx,g('rsc-volta'));
+    _visW=0; _lwH=0;
+  }
   function scMinimiza(on){
     scMin=!!on; expEl.classList.toggle('scmin',scMin);
     try{ localStorage.setItem('rgScopeMin',scMin?'1':'0'); }catch(e){}
@@ -3768,16 +3848,17 @@
     }
     if(quer) colunasAplica();
     _lwH=0; _visW=0;
-    scPede();
+    scLugar(); scPede();
   }
   g('rexpbtn').addEventListener('click',function(){
     expOpen=true; expEl.classList.add('open'); document.body.style.overflow='hidden';
+    scLugar(); scPede();
     // a janela sai do centro e abre at\u00e9 as bordas (s\u00f3 na tela larga)
     var v0=vista(); if(v0.w>=EXP_LARGO_MIN){ expPanel.style.width=Math.min(760,v0.w)+'px'; void expPanel.offsetWidth; }
     syncExp(); _visW=0; _lwH=0; expPanel.scrollTop=0; fitExpList(); expPanel.scrollTop=0;
     setTimeout(function(){ fitExpList(); var on=g('rexp-list').querySelector('li.on'); if(on) rgShowInList(on); },120);
   });
-  function closeExp(){ if(visCheia) visTelaCheia(false); if(scCheia) scTelaCheia(false); expOpen=false; expWide(0); expEl.classList.remove('open'); document.body.style.overflow=''; }
+  function closeExp(){ if(visCheia) visTelaCheia(false); if(scCheia) scTelaCheia(false); expOpen=false; expWide(0); scLugar(); scPede(); expEl.classList.remove('open'); document.body.style.overflow=''; }
   g('rexp-close').addEventListener('click',closeExp);
   expEl.addEventListener('click',function(e){ if(e.target===expEl) closeExp(); });
   expPP.addEventListener('click',function(){ pb.toggle(); });
@@ -4007,9 +4088,9 @@
   }
   var rgV=rgVisMake(), visModo='bars';
   rgV.legY=34;   // a legenda fica abaixo do bot\u00e3o REDUZIR da tela cheia
-  try{ var _vm0=localStorage.getItem('rgVisModo'); if(_vm0==='notes') visModo=_vm0; }catch(e){}
-  // o modo vale no expandido largo (e no espectro em tela cheia); fora dele \u00e9 sempre o de barras
-  function visEf(){ return expOpen&&expLargo?visModo:'bars'; }
+  try{ var _vm0=localStorage.getItem('rgVisModo'); if(_vm0==='notes'||_vm0==='canais') visModo=_vm0; }catch(e){}
+  // o modo vale na janela expandida (CANAIS s\u00f3 na coluna \u00fanica: na tela larga os canais t\u00eam a coluna deles)
+  function visEf(){ return !expOpen?'bars':(expLargo&&visModo==='canais'?'bars':visModo); }
   function visPede(){ var ef=visEf(); pb.setNotes(ef==='notes'); pb.setSpec(ef==='notes'); }
   pb.on('notedata',function(d){ rgV.notedata(d); });
   pb.on('scopeinfo',function(d){ rgV.reset(d||{n:0}); });
@@ -4017,14 +4098,14 @@
     var bx=g('rvis-modos'); if(!bx) return;
     function pinta(){
       bx.querySelectorAll('button').forEach(function(b){ var m=b.getAttribute('data-m'); b.classList.toggle('on',m===visModo);
-        b.textContent=m==='bars'?rgT('BARRAS','BARS'):rgT('NOTAS','NOTES'); });
+        b.textContent=m==='bars'?rgT('BARRAS','BARS'):(m==='canais'?rgT('CANAIS','CHANNELS'):rgT('NOTAS','NOTES')); });
     }
     pinta(); rgI18n.on(pinta);
     bx.addEventListener('click',function(e){
       var b=e.target.closest('button'); if(!b) return; e.stopPropagation();
       visModo=b.getAttribute('data-m'); pinta(); _visW=0;
       try{ localStorage.setItem('rgVisModo',visModo); }catch(x){}
-      visPede();
+      scLugar(); scPede();
     });
   })();
   function drawFFT(ctx,data,w,h){
@@ -4068,8 +4149,8 @@
       }
       // notas: redesenha a cada quadro da tela (as notas descem lisas entre um pacote e outro do player)
       if(ef==='notes'&&!scCheia&&fe&&fe.width>0){ rgV.mask=voiceMask; rgV.solo=soloSet; rgV.notas(fe.getContext('2d'),fe.width,fe.height,esc,rgT('notas do som misturado (este formato ainda n\u00e3o separa os canais)','notes from the mixed sound (this format does not split channels yet)')); }
-      var md=g('rvis-modos'); if(md&&fe&&expLargo){ var tp=(fe.offsetTop+6)+'px'; if(md.style.top!==tp) md.style.top=tp; }
-      if(expLargo&&!scMin) drawScopes(esc);
+      var md=g('rvis-modos'); if(md&&fe){ var tp=(scCanais()?6:fe.offsetTop+6)+'px'; if(md.style.top!==tp) md.style.top=tp; }
+      if((expLargo&&!scMin)||scCanais()) drawScopes(esc);
     }
     if(visData.osc||visData.fft) medirVis(ts);
   }
@@ -4115,7 +4196,7 @@
   (function(){
     var cv=g('rsc-cv'); if(!cv) return;
     function canal(e){
-      var n=_scVis.length; if(scMode!=='ch'||!n) return -1;
+      var n=_scVis.length; if(scModoEf()!=='ch'||!n) return -1;
       var r=cv.getBoundingClientRect(), gr=scGrade(n,r.width,r.height);
       var c=Math.floor((e.clientX-r.left)/(r.width/gr.c)), l=Math.floor((e.clientY-r.top)/(r.height/gr.r)), i=l*gr.c+c;
       return i>=0&&i<n&&c<gr.c?scCanal(i):-1;
@@ -4164,11 +4245,11 @@
     // resolu\u00e7\u00e3o limitada a ~2,2 milh\u00f5es de pixels (tela cheia 4K n\u00e3o vira 33 milh\u00f5es de pixels por quadro)
     var area=cv.offsetWidth*cv.offsetHeight; if(area>0) esc=Math.min(esc,Math.sqrt(2200000/area));
     var mudou=ajustaCanvas(cv,esc); if(mudou) _scMed={};
-    var msg=g('rsc-msg'), nTot=scInfo.n|0, porCanal=scMode==='ch'&&nTot>0, vis=porCanal?scVisiveis():[], n=vis.length;
+    var msg=g('rsc-msg'), nTot=scInfo.n|0, porCanal=scModoEf()==='ch'&&nTot>0, vis=porCanal?scVisiveis():[], n=vis.length;
     var tit=g('rsc-t');
     if(msg){
       var txt='';
-      if(scMode==='ch'&&!n&&pb.state().item) txt=scInfo.why==='formato'?rgT('Este formato ainda n\u00e3o separa os canais: mostrando o som misturado','This format does not split channels yet: showing the mixed sound'):(scInfo.why==='erro'?rgT('N\u00e3o deu para separar os canais desta m\u00fasica: mostrando o som misturado','Could not split this song\u2019s channels: showing the mixed sound'):'');
+      if(scModoEf()==='ch'&&!n&&pb.state().item) txt=scInfo.why==='formato'?rgT('Este formato ainda n\u00e3o separa os canais: mostrando o som misturado','This format does not split channels yet: showing the mixed sound'):(scInfo.why==='erro'?rgT('N\u00e3o deu para separar os canais desta m\u00fasica: mostrando o som misturado','Could not split this song\u2019s channels: showing the mixed sound'):'');
       if(msg.textContent!==txt) msg.textContent=txt;
     }
     if(tit){ var tt=porCanal?(n<nTot?rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' DE '+nTot+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' OF '+nTot+' CHANNELS'):rgT('OSCILOSC\u00d3PIOS \u00b7 '+n+' CANAIS','OSCILLOSCOPES \u00b7 '+n+' CHANNELS')):rgT('OSCILOSC\u00d3PIO \u00b7 SOM MISTURADO','OSCILLOSCOPE \u00b7 MIXED SOUND'); if(tit.textContent!==tt) tit.textContent=tt; }

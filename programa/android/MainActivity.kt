@@ -70,6 +70,8 @@ class MainActivity : TauriActivity() {
         val o = JSONObject(JSONObject("{\"v\":$r}").getString("v"))
         val ps = o.optJSONArray("pedidos")
         if (ps != null) for (k in 0 until ps.length()) if (ps.getString(k) == "acesso_arquivos") pedirAcessoArquivos()
+        val ps2 = o.optJSONObject("pos")
+        if (ps2 != null) TocandoService.posicao(ps2.optLong("pos"), ps2.optLong("dur"))
         val m = o.optJSONObject("midia")
         if (m != null) {
           val chave = m.toString()

@@ -175,7 +175,7 @@
   // pedidos ao Android (o programa do Android lê esta fila: abrir a tela de permissão, aviso de música)
   var fila = [];
   window.rgAndroidPede = function (p) { fila.push(p); };
-  window.rgAndroidFila = function () { var r = { pedidos: fila.splice(0), midia: window.rgMidiaEstado || null }; return JSON.stringify(r); };
+  window.rgAndroidFila = function () { var r = { pedidos: fila.splice(0), midia: window.rgMidiaEstado || null, pos: null }; try { r.pos = window.rgMidiaPos ? window.rgMidiaPos() : null; } catch (e) {} return JSON.stringify(r); };
 })();
 
 /* Diário: erros da interface vão para o diário do programa; 5 toques no número da versão (canto de baixo) mostram tudo */
@@ -211,4 +211,86 @@
       document.body.appendChild(ov);
     });
   }, true);
+})();
+
+/*
+  Android (celular com teclado, TV com controle remoto): as setas andam pela tela. O botão mais perto na
+  direção da seta ganha o destaque verde e o OK (Enter) aperta. Antes as setas iam para os atalhos do player
+  (↑↓ volume, ←→ avançar a música) e o controle da TV ficava preso no volume.
+*/
+(function () {
+  if (window !== window.top || !/Android/i.test(navigator.userAgent)) return;
+  window.rgSetasNavegam = true;
+  var st = document.createElement('style');
+  st.textContent = '.rg-dpad{outline:2px solid #39ff14!important;outline-offset:2px;box-shadow:0 0 10px rgba(57,255,20,.65)!important;border-radius:3px}';
+  (document.head || document.documentElement).appendChild(st);
+  var atual = null;
+  function texto(el) { var t = el && el.tagName; return t === 'INPUT' && !/^(button|checkbox|radio|range|submit)$/i.test(el.type || 'text') || t === 'TEXTAREA' || t === 'SELECT' || (el && el.isContentEditable); }
+  function visivel(r) { return r.width > 2 && r.height > 2; }
+  function naTela(r) { return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; }
+  // o que dá para apertar: botões, links, campos e tudo com a mãozinha do mouse (itens da lista, canais, abas)
+  function alvos() {
+    // com a janela expandida aberta, só ela (o player pequeno fica atrás); fora da tela vale também (rola até lá)
+    var ex = document.querySelector('#rexp.open'), raiz = ex || document.body;
+    var out = [], els = raiz.querySelectorAll('*');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], tg = el.tagName;
+      if (tg === 'svg' || tg === 'path' || tg === 'SCRIPT' || tg === 'STYLE' || el.closest('svg')) continue;
+      var ok = tg === 'BUTTON' || tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA' || (tg === 'A' && el.href);
+      var cs = null;
+      if (!ok) { cs = getComputedStyle(el); if (cs.cursor !== 'pointer') continue; var p = el.parentElement; if (p && getComputedStyle(p).cursor === 'pointer') continue; }
+      if (el.disabled || el.classList.contains('rvol-segs')) continue;   // a régua do volume não (o OK nela zerava o volume): o controle da TV tem os botões de volume
+      var r = el.getBoundingClientRect(); if (!visivel(r)) continue;
+      cs = cs || getComputedStyle(el); if (cs.visibility === 'hidden' || +cs.opacity === 0 || cs.pointerEvents === 'none') continue;
+      // só o que está por cima (o player pequeno fica atrás da janela expandida)
+      if (naTela(r)) {
+        var px = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), py = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
+        var hit = document.elementFromPoint(px, py); if (hit && !(el === hit || el.contains(hit) || hit.contains(el)) && !(ex && !ex.contains(hit))) continue;
+      } else if (!ex) continue;
+      out.push({ el: el, r: r });
+    }
+    return out;
+  }
+  function marca(el) {
+    if (atual && atual !== el) atual.classList.remove('rg-dpad');
+    atual = el; if (!el) return;
+    el.classList.add('rg-dpad');
+    if (el.tabIndex < 0 && !el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
+    try { el.focus({ preventScroll: true }); } catch (e) {}
+    try { el.scrollIntoView({ block: 'center', inline: 'nearest' }); } catch (e) {}
+  }
+  function anda(dir) {
+    var lst = alvos(); if (!lst.length) return;
+    var de = atual && document.contains(atual) ? atual : (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+    if (!de) { lst.sort(function (a, b) { return a.r.top - b.r.top || a.r.left - b.r.left; }); return marca(lst[0].el); }
+    var o = de.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2, melhor = null, nota = 1e12;
+    lst.forEach(function (c) {
+      if (c.el === de || de.contains(c.el) || c.el.contains(de)) return;
+      var r = c.r, cx = r.left + r.width / 2, cy = r.top + r.height / 2, frente, lado;
+      if (dir === 'd') { frente = r.left - o.right; lado = Math.max(0, Math.max(r.top - o.bottom, o.top - r.bottom)); if (cx <= ox) return; }
+      else if (dir === 'e') { frente = o.left - r.right; lado = Math.max(0, Math.max(r.top - o.bottom, o.top - r.bottom)); if (cx >= ox) return; }
+      else if (dir === 'b') { frente = r.top - o.bottom; lado = Math.max(0, Math.max(r.left - o.right, o.left - r.right)); if (cy <= oy) return; }
+      else { frente = o.top - r.bottom; lado = Math.max(0, Math.max(r.left - o.right, o.left - r.right)); if (cy >= oy) return; }
+      var n = Math.max(0, frente) + lado * 3 + Math.abs((dir === 'd' || dir === 'e') ? cy - oy : cx - ox) * 0.3;
+      if (n < nota) { nota = n; melhor = c.el; }
+    });
+    if (melhor) marca(melhor);
+    else if (dir === 'b' || dir === 'c') { var pn = de.closest('.rexp-panel,.rexp-lw') || document.scrollingElement; if (pn) pn.scrollBy(0, dir === 'b' ? 160 : -160); }
+  }
+  var DIR = { ArrowRight: 'd', ArrowLeft: 'e', ArrowDown: 'b', ArrowUp: 'c' };
+  window.addEventListener('keydown', function (e) {
+    var d = DIR[e.key];
+    if (d) {
+      if (texto(e.target) && (d === 'd' || d === 'e')) return;   // dentro de um campo de texto, ←→ andam no texto
+      // na barra de tempo, ←→ voltam e avançam a música (o atalho do player: 5 s)
+      if (atual && document.contains(atual) && /(^|\s)(rexp-bar|rbar)(\s|$)/.test(atual.className) && (d === 'd' || d === 'e')) return;
+      e.preventDefault(); e.stopPropagation(); anda(d); return;
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && atual && document.contains(atual) && !texto(atual)) {
+      var tg = atual.tagName;
+      if (tg !== 'BUTTON' && tg !== 'A' && tg !== 'INPUT') { e.preventDefault(); e.stopPropagation(); atual.click(); }
+    }
+  }, true);
+  // tocar na tela tira o destaque (volta quando usar as setas de novo)
+  window.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && atual) { atual.classList.remove('rg-dpad'); atual = null; } }, true);
 })();
