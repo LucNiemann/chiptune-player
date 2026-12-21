@@ -63,6 +63,7 @@ extern "C" {
     fn rgm_sid_set_speed(s: c_double);
     fn rgm_sid_info(i: c_uint) -> *const c_char;
     fn rgm_sid_skip_to_ms(ms: c_double);
+    fn rgm_sid_fim_ms(max_ms: c_double) -> c_double;
 
     fn rgm_mdx_open(path: *mut c_char, pcmdir: *mut c_char, rate: c_int) -> c_int;
     fn rgm_mdx_close();
@@ -261,6 +262,7 @@ pub struct Motor {
     mudo: Vec<bool>,
     pub faixa: i32,
     sid_song: i32,
+    sid_fim: f64,              // MUS: onde a música acaba (0 = não se sabe: 2:30)
     mdx_caminhos: Option<(CString, CString)>,
     pub proprio: bool,         // a duração é do player (loops medidos): o motor toca sem parar sozinho
     pub fim: bool,
@@ -287,7 +289,7 @@ impl Motor {
         // .mus: o do Sidplayer do C64 (as 3 vozes terminam no HLT, 01 4F) vai ao SID; o do AdLib, ao AdPlug (rgx)
         let cls = if cls == Cls::Sid && nome.to_ascii_lowercase().ends_with(".mus") && !mus_c64(&dados) { Cls::Rgx } else { cls };
         let mut m = Motor {
-            cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], faixa: sub.max(0), sid_song: 0,
+            cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], faixa: sub.max(0), sid_song: 0, sid_fim: 0.0,
             mdx_caminhos: None, proprio: false, fim: false, dc: [0.0; 4],
             dc_k: 1.0 - 2.0 * std::f32::consts::PI * 10.0 / sr as f32, bl: vec![], br: vec![],
             blocos: vec![], quadros: 0, i16buf: vec![], asap: std::ptr::null_mut(), asap_canais: 1,
@@ -363,6 +365,8 @@ impl Motor {
                     m.sid_song = m.faixa;
                     let e = rgm_sid_open(m.dados.as_ptr(), m.dados.len() as c_uint, sr, (m.sid_song + 1) as c_uint);
                     if e != 0 { let t = texto(rgm_sid_error()); return Err(format!("SID: {}", if t.is_empty() { format!("não abriu ({})", e) } else { t })); }
+                    // MUS (Sidplayer): a música acaba (o player para no HLT das 3 vozes); acha onde, varrendo só com o 6510
+                    if nome.to_ascii_lowercase().ends_with(".mus") { m.sid_fim = rgm_sid_fim_ms(360000.0); }
                 }
                 Cls::V2m => {
                     let e = rgm_v2m_open(m.dados.as_ptr(), m.dados.len() as c_int, sr as c_int);
@@ -550,7 +554,7 @@ impl Motor {
                 Cls::Vgm => { rgm_vgm_render(bl, br, n as c_uint); fim = rgm_vgm_ended() != 0; }
                 Cls::Gme => { rgm_gme_render(bl, br, n as c_int); fim = rgm_gme_ended() != 0; }
                 Cls::Xmp => { rgm_xmp_render(bl, br, n as c_int); fim = rgm_xmp_ended() != 0; }
-                Cls::Sid => { let g = rgm_sid_render(bl, br, n as c_uint); fim = g == 0 || (!self.proprio && rgm_sid_pos_ms() > 150000.0); }
+                Cls::Sid => { let g = rgm_sid_render(bl, br, n as c_uint); let lim = if self.sid_fim > 0.0 { self.sid_fim } else { 150000.0 }; fim = g == 0 || (!self.proprio && rgm_sid_pos_ms() > lim); }
                 Cls::Mdx => { rgm_mdx_render(bl, br, n as c_int); fim = rgm_mdx_ended() != 0; }
                 Cls::V2m => { let g = rgm_v2m_render(bl, br, n as u32); fim = g == 0; }
                 Cls::Midi => { rgm_midi_render(bl, br, n as c_int); fim = rgm_midi_ended() != 0; }
@@ -615,7 +619,7 @@ impl Motor {
             match self.cls {
                 Cls::Gme => rgm_gme_len(3) as f64,
                 Cls::Xmp => rgm_xmp_length_ms() as f64 * v,
-                Cls::Sid => 150000.0,
+                Cls::Sid => if self.sid_fim > 0.0 { self.sid_fim } else { 150000.0 },
                 Cls::Mdx => rgm_mdx_length_ms(),
                 Cls::V2m => rgm_v2m_length_ms(),
                 Cls::Midi => rgm_midi_length_ms(),

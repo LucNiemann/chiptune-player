@@ -101,7 +101,8 @@ fn nativo_medir(ext: String, nome: String, sub: i32, ms: f64, p: tauri::State<Pl
 }
 
 /// comandos: {op: dur|seek|pause|resume|stop|volume|eq|mask|sub|loops|speed|info, ...}
-#[tauri::command]
+/// fora da linha da janela (async): o avanço do SID leva um tempo e a janela não pode parar enquanto isso
+#[tauri::command(async)]
 fn nativo_cmd(c: Value, p: tauri::State<Player>, ult: tauri::State<pc::Ultima>) -> Result<Value, String> {
     let op = c["op"].as_str().unwrap_or("");
     let num = |k: &str| c[k].as_f64().unwrap_or(0.0);

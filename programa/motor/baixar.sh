@@ -17,6 +17,8 @@ baixa madler/zlib                zlib           a28e8d5
 # libopenmpt: no programa, MO3 e os módulos raros que o libxmp não abre (o mesmo 0.7.22 do importador do Tracker)
 [ -d openmpt ] || git clone -q --depth 1 --branch libopenmpt-0.7.22 https://github.com/OpenMPT/openmpt.git openmpt
 [ -d libsidplayfp ] || { git clone -q --depth 1 --branch v2.16.1 https://github.com/libsidplayfp/libsidplayfp libsidplayfp; }
+# Registro Gamer: avanço rápido da barra de tempo (o SID não é emulado ciclo a ciclo enquanto avança) e o fim dos MUS
+grep -q rg_sid_avanco libsidplayfp/src/builders/residfp-builder/residfp-emu.cpp || (cd libsidplayfp && patch -s -p1 < "$AQUI/alteracoes/residfp-avanco.patch")
 # mdxmini: a alteração do Registro Gamer para calar vozes
 if ! grep -q rgm_mdx_mute_mask mdxmini/src/mdxmml_ym2151.c; then (cd mdxmini/src && patch -s -p0 mdxmml_ym2151.c < "$AQUI/alteracoes/mdxmini-silenciar-vozes.patch"); fi
 echo "bibliotecas prontas em $AQUI/libs"
