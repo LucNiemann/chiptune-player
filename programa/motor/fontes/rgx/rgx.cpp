@@ -19,6 +19,8 @@
 //     VIC-20, PET e Plus/4 (os programas que o Tracker exporta: tocam sem as ROMs)
 //   KMZ80 (Mamiya, domínio público, a cópia do libkss) + D65010G031 (Furnace, zlib) e DAVE (ep128emu de Istvan Varga,
 //     GPL 2 ou posterior) ......................... ROM do Casio PV-1000 (.pv) e programa do Enterprise (.com) do Tracker
+//   6502 próprio + som do Supervision (núcleo do Potator modificado por AArt1256, do Furnace) ... ROM do Watara
+//     Supervision (.sv) do Tracker
 // Importação (Tracker/Studio): rgx_set_log() recebe cada escrita no chip de som — 90 = OPL3 (a = banco<<8 | reg),
 // 91 = AY/YM (a = chip<<8 | reg), 92 = OPNA (a = porta<<8 | reg) — com o tempo em segundos.
 // Copyright (C) 2026 Luc Niemann — https://github.com/LucNiemann/registro-gamer · SPDX-License-Identifier: GPL-3.0-or-later
@@ -46,6 +48,8 @@ extern "C" {
 }
 #include "z80/d65modified.h"
 #include "z80/dave/dave.hpp"
+// ── ROM do Supervision: 6502 próprio + som do Supervision ──
+#include "sv/supervision.h"
 // ── AdPlug ──
 #include "adplug/adplug.h"
 #include "adplug/fprovide.h"
@@ -1025,6 +1029,75 @@ struct Z80RomEng : Eng {
 };
 #include "z80/dave/dave.cpp"
 
+// ───────────────────────── Watara Supervision (.sv) ─────────────────────────
+// as ROMs que o Tracker exporta (svdrv.asm): o 6502 escreve nos registradores de som; bancos de 16 KB em $8000 ($2026),
+// o último fixo em $C000; o DMA lê as amostras dos primeiros bancos
+struct SvEng : Eng {
+  std::vector<uint8_t> rom; int nb = 0, bank = 0;
+  uint8_t ram[0x2000]; rg6502 cpu; svision_t* sv = nullptr;
+  double acc = 0, y1 = 0, x1L = 0, x1R = 0, yL = 0, yR = 0; int sub = 0; int32_t mixL = 0, mixR = 0; int mixN = 0; bool fim = false;
+  int16_t lastL = 0, lastR = 0;
+  ~SvEng() { delete sv; }
+  bool abrir(const uint8_t* d, int n) {
+    if (n < 0x4000 || n > 0x80000 || (n & 0x3FFF)) return false;
+    rom.assign(d, d + n); nb = n / 0x4000;
+    sv = new svision_t();
+    return true;
+  }
+  uint8_t ler(uint16_t a) {
+    if (a < 0x2000) return ram[a];
+    if (a < 0x8000) return 0;
+    if (a < 0xC000) return rom[(size_t)(bank % nb) * 0x4000 + (a - 0x8000)];
+    return rom[(size_t)(nb - 1) * 0x4000 + (a - 0xC000)];
+  }
+  void esc(uint16_t a, uint8_t v) {
+    if (a < 0x2000) { ram[a] = v; return; }
+    if (a < 0x4000) {
+      if ((a & 0xFF) == 0x26) bank = v >> 5;
+      else if ((a & 0xFF) >= 0x10 && (a & 0xFF) < 0x30) supervision_memorymap_registers_write(sv, a, v);
+    }
+  }
+  static uint8_t rd(void* u, uint16_t a) { return ((SvEng*)u)->ler(a); }
+  static void wr(void* u, uint16_t a, uint8_t v) { ((SvEng*)u)->esc(a, v); }
+  bool start(int) override {
+    memset(ram, 0, sizeof ram); bank = 0;
+    memset(sv, 0, sizeof(svision_t));
+    supervision_sound_set_clock(sv, 4000000);
+    supervision_sound_reset(sv);
+    memcpy(sv->supervision_dma_mem, rom.data(), std::min(rom.size(), sizeof(sv->supervision_dma_mem)));
+    memset(&cpu, 0, sizeof cpu);
+    cpu.rd = rd; cpu.wr = wr; cpu.u = this;
+    rg6502_reset(&cpu, (uint16_t)(ler(0xFFFC) | (ler(0xFFFD) << 8)));
+    acc = 0; sub = 0; mixL = mixR = 0; mixN = 0; fim = false; lastL = lastR = 0; x1L = x1R = yL = yR = 0;
+    return true;
+  }
+  void render(int16_t* st, int n) override {
+    double porQ = 4000000.0 / RATE;
+    for (int i = 0; i < n; i++) {
+      acc += porQ;
+      while (acc > 0) {
+        uint16_t pc = cpu.pc;
+        int c = rg6502_step(&cpu);
+        if (cpu.pc == pc || cpu.jammed) fim = true;   // laço em si mesmo: a música acabou
+        acc -= c; sub += c;
+        while (sub >= 64) {   // o som anda a 4 MHz / 64
+          sub -= 64; uint8_t s[6];
+          supervision_sound_stream_update(sv, s, 2);
+          mixL += s[0]; mixR += s[1]; mixN++;
+        }
+      }
+      // sem o nível médio (a saída do chip só tem valores positivos)
+      double xl = mixN ? (double)mixL / mixN * 192.0 : x1L, xr = mixN ? (double)mixR / mixN * 192.0 : x1R;
+      yL = xl - x1L + 0.995 * yL; x1L = xl; yR = xr - x1R + 0.995 * yR; x1R = xr;
+      mixL = mixR = 0; mixN = 0;
+      st[i * 2] = (int16_t)std::max(-32768.0, std::min(32767.0, yL));
+      st[i * 2 + 1] = (int16_t)std::max(-32768.0, std::min(32767.0, yR));
+    }
+  }
+  bool ended() override { return fim; }
+  std::string system() override { return "Watara Supervision"; }
+};
+
 // 0 = não é deste motor; 1 = AdLib, 2 = Atari (YM/SNDH), 3 = AY (PT3/VTX/PSG), 4 = PMD, 5 = HVL/AHX, 6 = PxTone, 7 = Organya, 8 = klystrack,
 // 9 = KSS (só no programa)
 RGX_API int rgx_kind(const char* ext) {
@@ -1045,6 +1118,7 @@ RGX_API int rgx_kind(const char* ext) {
   if (e == "prg") return 12;
   if (e == "pv") return 13;
   if (e == "com") return 14;
+  if (e == "sv") return 15;
   return 0;
 }
 
@@ -1078,6 +1152,7 @@ RGX_API int rgx_open(const char* nome, const uint8_t* d, int n, int rate) {
   if (!E && k == 11) { auto p = std::make_unique<SpuEng>(); if (p->abrir(d, n)) E = std::move(p); }
   if (!E && k == 12) { auto p = std::make_unique<CbmEng>(); if (p->abrir(d, n)) E = std::move(p); }
   if (!E && (k == 13 || k == 14)) { auto p = std::make_unique<Z80RomEng>(); if (p->abrir(d, n, k - 13)) E = std::move(p); }
+  if (!E && k == 15) { auto p = std::make_unique<SvEng>(); if (p->abrir(d, n)) E = std::move(p); }
   if (!E) { ERRO = k ? "arquivo inválido" : "formato não suportado"; return -1; }
   if (!E->start(0)) { E.reset(); ERRO = "não iniciou"; return -2; }
   return 0;

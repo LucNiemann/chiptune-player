@@ -202,7 +202,7 @@ set(RX ${FO}/rgx)
 file(GLOB RXA ${RX}/adplug/*.cpp ${RX}/adplug/*.c)
 list(FILTER RXA EXCLUDE REGEX "(realopl|analopl)\\.cpp$")
 file(GLOB RXSRC ${RX}/binio/*.cpp ${RX}/atari/*.cpp ${RX}/atari/external/*.cpp ${RX}/atari/external/Musashi/*.cpp ${RX}/pxtone/*.cpp
-  ${RX}/pmd/fmgen/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c ${RX}/wsr/*.c ${RX}/wsr/nec/nec.c ${RX}/cbm/*.c ${RX}/z80/*.c)
+  ${RX}/pmd/fmgen/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c ${RX}/wsr/*.c ${RX}/wsr/nec/nec.c ${RX}/cbm/*.c ${RX}/z80/*.c ${RX}/sv/*.c)
 add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
 target_include_directories(rg_rgx PRIVATE ${RX} ${RX}/adplug ${RX}/binio ${RX}/atari ${RX}/atari/external ${RX}/atari/external/Musashi ${RX}/pxtone
   ${RX}/pxtone/stb_vorbis ${RX}/pmd ${RX}/pmd/pmdwin ${RX}/pmd/fmgen ${RX}/klys/sdl ${RX}/klys/snd ${RX}/klys)
