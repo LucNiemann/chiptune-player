@@ -140,7 +140,8 @@ target_link_libraries(rg_midi PUBLIC fluidlite-static)
 # ── formatos PSF: SSF (Saturn: Highly Theoretical), SNSF (SNES: snsf9x/Snes9x), PSF (PlayStation: Highly Experimental) ──
 # fontes em fontes/ (as mesmas do player web, com as mudanças do Registro Gamer marcadas no código)
 set(FO ${CMAKE_CURRENT_SOURCE_DIR}/fontes)
-add_library(rg_ssf STATIC ${FO}/rgssf.c ${FO}/ht/satsound.c ${FO}/ht/yam.c ${FO}/ht/c68k/c68k.c ${FO}/ht/c68k/c68kexec.c)
+# (o mesmo Highly Theoretical toca o DSF do Dreamcast: AICA + ARM7, ht/dcsound.c e ht/arm.c; rgdsf.c)
+add_library(rg_ssf STATIC ${FO}/rgssf.c ${FO}/rgdsf.c ${FO}/ht/satsound.c ${FO}/ht/dcsound.c ${FO}/ht/arm.c ${FO}/ht/yam.c ${FO}/ht/c68k/c68k.c ${FO}/ht/c68k/c68kexec.c)
 target_include_directories(rg_ssf PRIVATE ${FO} ${FO}/ht ${L}/zlib)
 target_compile_definitions(rg_ssf PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG C68K_NO_JUMP_TABLE)
 set(SN ${FO}/snsf9x)
@@ -201,7 +202,7 @@ set(RX ${FO}/rgx)
 file(GLOB RXA ${RX}/adplug/*.cpp ${RX}/adplug/*.c)
 list(FILTER RXA EXCLUDE REGEX "(realopl|analopl)\\.cpp$")
 file(GLOB RXSRC ${RX}/binio/*.cpp ${RX}/atari/*.cpp ${RX}/atari/external/*.cpp ${RX}/atari/external/Musashi/*.cpp ${RX}/pxtone/*.cpp
-  ${RX}/pmd/fmgen/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c)
+  ${RX}/pmd/fmgen/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c ${RX}/wsr/*.c ${RX}/wsr/nec/nec.c)
 add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
 target_include_directories(rg_rgx PRIVATE ${RX} ${RX}/adplug ${RX}/binio ${RX}/atari ${RX}/atari/external ${RX}/atari/external/Musashi ${RX}/pxtone
   ${RX}/pxtone/stb_vorbis ${RX}/pmd ${RX}/pmd/pmdwin ${RX}/pmd/fmgen ${RX}/klys/sdl ${RX}/klys/snd ${RX}/klys)

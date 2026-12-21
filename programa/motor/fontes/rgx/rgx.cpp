@@ -8,9 +8,11 @@
 //   libpxtone (Studio Pixel; versão de Vitaly Novichkov) ......................... PxTone (.ptcop, .pttune)
 //   organya.h (Strultz, zlib) .................................................... Organya (.org, Cave Story)
 //   klystron (Tero Lindeman, MIT) ................................................ klystrack (.kt)
-//   libkss (Mitsutaka Okazaki / digital-sound-antiques, MIT; emu2149, emu2212, emu2413, emu8950, emu76489, kmz80)
+//   libkss (Mitsutaka Okazaki / digital-sound-antiques, ISC; emu2149, emu2212, emu2413, emu8950, emu76489, kmz80)
 //     ............................................................................ KSS (MSX, Master System, Game Gear) — só no
 //     programa (RGX_COM_KSS); no site o KSS toca pelo NEZplug. Sem os drivers MGS/MuSICA/MPK/OPX (licença à parte).
+//   in_wsr (plugin do Winamp que criou o formato; núcleo do Oswan e o NEC V30MZ de Bryan McPhail, a partir do MAME;
+//     versão do audiodecoder.wsr do Team Kodi, GPL 2 ou posterior) ............. WSR (WonderSwan e WonderSwan Color)
 // Importação (Tracker/Studio): rgx_set_log() recebe cada escrita no chip de som — 90 = OPL3 (a = banco<<8 | reg),
 // 91 = AY/YM (a = chip<<8 | reg), 92 = OPNA (a = porta<<8 | reg) — com o tempo em segundos.
 // Copyright (C) 2026 Luc Niemann — https://github.com/LucNiemann/registro-gamer · SPDX-License-Identifier: GPL-3.0-or-later
@@ -70,6 +72,10 @@ void KSND_Stop(KPlayer* player); int KSND_FillBuffer(KPlayer* player, short* buf
 void KSND_RgMute(KPlayer* player, unsigned int mask); int KSND_RgLoopPoint(KSong* song);
 }
 
+extern "C" {
+#include "wsr/wsr_player.h"
+extern void (*wsr_rg_log)(int tipo, int endereco, int valor);
+}
 #ifdef RGX_COM_KSS
 extern "C" {
 #include "kssplay.h"
@@ -609,9 +615,92 @@ public:
 };
 #endif
 
+// ───────────────────────── WSR (WonderSwan, in_wsr) ─────────────────────────
+// o arquivo é o pedaço da ROM com o tocador do jogo; no fim, 0x20 bytes "WSRF" com a primeira música (byte 5).
+// O número de músicas não vem no arquivo: com um .m3u ao lado (formato do NEZplug: nome.wsr::WSR,$NN,título,tempo,...)
+// vale a lista dele; senão, uma passada rápida acha as músicas que tocam alguma coisa (a partir da primeira).
+// Vozes: 4 canais de onda (o 2 também toca a voz PCM, o 3 tem varredura, o 4 tem ruído).
+static void wsr_log(int tipo, int a, int v) { rlog(tipo ? 94 : 93, a, v); }
+class WsrEng : public Eng {
+  WSRPlayerApi* api = nullptr; std::vector<uint8_t> dados; uint32_t mudo = 0; bool fim = false; double silencio = 0; bool tocou = false;
+  struct Faixa { int n; std::string titulo; double ms; };
+  std::vector<Faixa> fx; std::vector<int16_t> b;
+  static int hex(const std::string& t) { return (int)strtol(t.c_str() + (t.size() && t[0] == '$' ? 1 : 0), nullptr, (t.size() && t[0] == '$') ? 16 : 10); }
+  static double tempo(const std::string& t) {   // h:mm:ss / mm:ss / ss (com ou sem fração)
+    double r = 0; size_t i = 0; while (i <= t.size()) { size_t j = t.find(':', i); if (j == std::string::npos) j = t.size(); r = r * 60 + atof(t.substr(i, j - i).c_str()); i = j + 1; }
+    return r * 1000;
+  }
+  void lerM3u(const std::string& nome) {
+    std::string b0 = low(nome); size_t ponto = b0.find_last_of('.'); if (ponto != std::string::npos) b0 = b0.substr(0, ponto);
+    for (auto& a : ARQ) {
+      if (a.first.size() < 4 || a.first.substr(a.first.size() - 4) != ".m3u") continue;
+      std::string txt(a.second.begin(), a.second.end()), lin; size_t i = 0;
+      while (i < txt.size()) {
+        size_t j = txt.find('\n', i); if (j == std::string::npos) j = txt.size(); lin = txt.substr(i, j - i); i = j + 1;
+        if (!lin.empty() && lin.back() == '\r') lin.pop_back();
+        size_t q = lin.find("::"); if (q == std::string::npos || lin[0] == '#') continue;
+        std::string arq = low(lin.substr(0, q)); size_t pp = arq.find_last_of('.'); if (pp != std::string::npos) arq = arq.substr(0, pp);
+        if (arq != b0) continue;
+        std::vector<std::string> c; std::string cur; bool esc = false;
+        for (char ch : lin.substr(q + 2)) { if (esc) { cur += ch; esc = false; } else if (ch == '\\') esc = true; else if (ch == ',') { c.push_back(cur); cur.clear(); } else cur += ch; }
+        c.push_back(cur);
+        if (c.size() < 2) continue;
+        Faixa f; f.n = hex(c[1]); f.titulo = c.size() > 2 ? c[2] : ""; f.ms = c.size() > 3 && !c[3].empty() ? tempo(c[3]) : -1;
+        if (f.n >= 0 && f.n < 256) fx.push_back(f);
+      }
+    }
+  }
+  bool soa(int n) {   // a música n faz algum som nos primeiros 3 s?
+    api->p_Reset_WSR((unsigned)n); api->p_Set_ChannelMuting(0);
+    int16_t t[2048 * 2];
+    for (int k = 0; k < (RATE * 3) / 2048; k++) { api->p_Update_WSR(t, sizeof t, 2048); for (int i = 0; i < 2048 * 2; i++) if (t[i] > 64 || t[i] < -64) return true; }
+    return false;
+  }
+public:
+  bool abrir(const uint8_t* d, int n, const std::string& nome) {
+    if (n <= 0x20 || memcmp(d + n - 0x20, "WSRF", 4)) return false;
+    dados.assign(d, d + n);
+    api = WSRPlayerSetUp(); if (!api || !api->p_Load_WSR(dados.data(), (unsigned)dados.size())) return false;
+    api->p_Set_Frequency((unsigned)RATE);
+    lerM3u(nome);
+    if (fx.empty()) {
+      int ini = api->p_Get_FirstSong(), vazias = 0;
+      wsr_rg_log = nullptr;
+      for (int m = ini; m < 256 && vazias < 12; m++) { if (soa(m)) { fx.push_back({ m, "", -1 }); vazias = 0; } else vazias++; }
+      if (fx.empty()) fx.push_back({ ini, "", -1 });
+    }
+    return true;
+  }
+  ~WsrEng() { if (api) api->p_Close_WSR(); wsr_rg_log = nullptr; }
+  int tracks() override { return (int)fx.size(); }
+  bool start(int t) override {
+    if (t < 0 || t >= (int)fx.size()) t = 0;
+    wsr_rg_log = wsr_log;
+    api->p_Reset_WSR((unsigned)fx[t].n); api->p_Set_ChannelMuting(mudo); fim = false; silencio = 0; tocou = false;
+    return true;
+  }
+  void render(int16_t* st, int n) override {
+    if (fim) { memset(st, 0, (size_t)n * 4); return; }
+    // em pedaços de até 1024 quadros: no Update_SampleData do in_wsr, quadros x ciclos passa de 32 bits em blocos grandes
+    for (int f = 0; f < n; f += 1024) { int k = std::min(1024, n - f); api->p_Update_WSR(st + f * 2, (unsigned)k * 4, (unsigned)k); }
+    TEMPO += (double)n / RATE;
+    bool som = false; for (int i = 0; i < n * 2; i++) if (st[i] > 64 || st[i] < -64) { som = true; break; }
+    if (som) { tocou = true; silencio = 0; } else { silencio += (double)n / RATE; if (silencio > (tocou ? 4 : 10)) fim = true; }   // 4 s de silêncio: acabou
+  }
+  bool ended() override { return fim; }
+  Info info(int t) override { Info i; if (t >= 0 && t < (int)fx.size() && fx[t].ms > 0) i.dur = fx[t].ms; return i; }
+  int voices() override { return 4; }
+  std::string voiceName(int v) override { static const char* nm[] = { "Onda 1", "Onda 2 / Voz", "Onda 3 / Varredura", "Onda 4 / Ruído" }; return v >= 0 && v < 4 ? nm[v] : ""; }
+  std::string group() override { return "WonderSwan"; }
+  void mute(uint32_t m) override { mudo = m & 15; if (api) api->p_Set_ChannelMuting(mudo); }
+  std::string title() override { return fx.size() && !fx[TRK_ATUAL()].titulo.empty() ? fx[TRK_ATUAL()].titulo : ""; }
+  std::string system() override { return "WonderSwan"; }
+  int TRK_ATUAL();
+};
+
 // ───────────────────────── escolha pela extensão ─────────────────────────
 static const char* EXT_ADLIB[] = { "hsc", "sng", "imf", "wlf", "adlib", "a2m", "a2t", "amd", "xms", "bam", "cmf", "adl", "d00", "dfm", "hsp", "ksm", "mad",
-  "mdy", "ims", "mdi", "sci", "laa", "mkj", "cff", "dmo", "dtm", "mtk", "mtr", "rad", "rac", "sat", "sa2", "xad", "bmf", "lds", "plx", "rol", "xmi", "xsm",
+  "mdy", "ims", "mdi", "sci", "laa", "mkj", "cff", "dmo", "dtm", "mtk", "mtr", "rad", "rac", "raw", "sat", "sa2", "xad", "bmf", "lds", "plx", "rol", "xmi", "xsm",
   "pis", "msc", "rix", "mkf", "jbm", "got", "sop", "hsq", "sqx", "sdb", "agd", "ha2", "wm", "fmk", nullptr };
 static bool naLista(const char** l, const std::string& e) { for (int i = 0; l[i]; i++) if (e == l[i]) return true; return false; }
 
@@ -634,6 +723,7 @@ RGX_API int rgx_kind(const char* ext) {
 #ifdef RGX_COM_KSS
   if (e == "kss") return 9;
 #endif
+  if (e == "wsr") return 10;
   return 0;
 }
 
@@ -663,10 +753,12 @@ RGX_API int rgx_open(const char* nome, const uint8_t* d, int n, int rate) {
 #ifdef RGX_COM_KSS
   if (!E && k == 9) { auto p = std::make_unique<KssEng>(); if (p->abrir(d, n, base(nm))) E = std::move(p); }
 #endif
+  if (!E && k == 10) { auto p = std::make_unique<WsrEng>(); if (p->abrir(d, n, base(nm))) E = std::move(p); }
   if (!E) { ERRO = k ? "arquivo inválido" : "formato não suportado"; return -1; }
   if (!E->start(0)) { E.reset(); ERRO = "não iniciou"; return -2; }
   return 0;
 }
+int WsrEng::TRK_ATUAL() { return TRK >= 0 && TRK < (int)fx.size() ? TRK : 0; }
 RGX_API void rgx_close() { E.reset(); }
 RGX_API int rgx_tracks() { return E ? E->tracks() : 0; }
 RGX_API int rgx_track() { return TRK; }

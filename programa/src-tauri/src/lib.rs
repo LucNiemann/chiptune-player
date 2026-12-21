@@ -26,7 +26,7 @@ pub fn registra(m: &str) {
 #[tauri::command]
 fn diario() -> String { DIARIO.lock().map(|d| d.iter().cloned().collect::<Vec<_>>().join("\n")).unwrap_or_default() }
 
-use motor::Cls;
+use motor::{Cls, Motor};
 use player::{Evento, Player};
 use serde_json::{json, Value};
 use std::sync::Mutex;
@@ -82,6 +82,22 @@ fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, p: tauri::Stat
     if let Some(u) = app.try_state::<pc::Ultima>() { *u.0.lock().unwrap() = Some((ext.clone(), nome.clone(), sub, musica.clone())); }
     if let Err(e) = p.abrir(cls, musica, &nome, sub, voltas, pdx) { registra(&format!("erro ao abrir: {}", e)); return Err(e); }
     Ok(info(&p, voltas))
+}
+
+/// normalização de volume: mede a música que está em `nativo_dados` (sem tirar de lá: o nativo_abrir vem depois) tocando
+/// sem som, o mais rápido possível, até `ms`; a faixa que estava tocando para (os motores em C têm estado global)
+#[tauri::command]
+fn nativo_medir(ext: String, nome: String, sub: i32, ms: f64, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>) -> Result<Value, String> {
+    let cls = Cls::da_extensao(&ext).ok_or("formato não suportado no player nativo")?;
+    let (musica, pdx) = { let d = dados.lock().unwrap(); (d.musica.clone(), d.pdx.clone()) };
+    p.parar();
+    let sr = p.estado.lock().unwrap().sr;
+    let t0 = std::time::Instant::now();
+    let mut m = Motor::abrir(cls, musica, &nome, sub, 1, sr, pdx, p.pasta.clone())?;
+    let (p90, pico, secs) = m.medir_volume(ms.clamp(1000.0, 300000.0), sr as f64);
+    drop(m);
+    registra(&format!("volume medido: {} ({:?} LUFS, pico {:.1} dB, {:.0} s em {} ms)", nome, p90.map(|v| (v * 10.0).round() / 10.0), pico, secs, t0.elapsed().as_millis()));
+    Ok(serde_json::json!({ "p90": p90, "peakDb": pico, "secs": secs }))
 }
 
 /// comandos: {op: dur|seek|pause|resume|stop|volume|eq|mask|sub|loops|speed|info, ...}
@@ -413,7 +429,7 @@ pub fn run() {
             miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]

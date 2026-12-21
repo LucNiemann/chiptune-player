@@ -3,12 +3,14 @@
 O mesmo Chiptune Player do site, como programa instalado:
 
 - **som nativo**: os formatos de chip (VGM/VGZ, NSF/NSFE, SPC, GBS, HES, AY, SID, MOD/XM/S3M/IT, MDX, V2M, MIDI,
-  PSF, PSF2, USF, SSF, SNSF, GSF, 2SF, NCSF, QSF, SAP, KSS (MSX, Master System, Game Gear), MO3 e os módulos raros
+  PSF, PSF2, USF, SSF, DSF (Dreamcast), SNSF, GSF, 2SF, NCSF, QSF, SAP, KSS (MSX, Master System, Game Gear), MO3 e os módulos raros
   do libopenmpt (AMS, C67, M15, MMS, NST, PLM, SFX, STP), os módulos que o Furnace abre e os do motor rgx: AdLib (RAD, A2M, HSC, D00,
-  IMF, CMF...), YM, SNDH, PT3, VTX, PSG, PMD, HVL/AHX, PxTone, Organya e klystrack) tocam no motor em C/C++ compilado para o
+  IMF, CMF...), YM, SNDH, PT3, VTX, PSG, PMD, HVL/AHX, PxTone, Organya, klystrack e WSR do WonderSwan) tocam no motor em C/C++ compilado para o
   sistema (`motor/` + `src-tauri/src/motor.rs` e `player.rs`), e o som sai direto pela placa de som — continua
   tocando com a janela minimizada ou a tela do celular apagada;
 - o resto (bytebeat, PDX...) toca pelos motores do player web;
+- normalização de volume: com o auto volume ligado, a faixa sem ganho medido (arquivo do aparelho, música nova) é
+  medida antes de tocar, no motor nativo (`nativo_medir`), com a mesma conta do site; o ganho fica guardado;
 - a interface é a do site (`ui/`, gerada por `gerar-ui.py`), funciona sem internet; o acervo online continua lá;
 - abre músicas com duplo clique (associação de arquivos) e se atualiza sozinho pelo GitHub (Releases).
 - recursos do player (iguais no site e no Android): atalhos de teclado e "pular para" (J), continuar de onde parou,
@@ -40,5 +42,5 @@ Bibliotecas de som: libvgm (ValleyBell), Game Music Emu (Shay Green / libgme), l
 mdxmini, V2 (Farbrausch / jgilje), FluidLite, zlib, Highly Theoretical, Highly Experimental e Highly Quixotic
 (Neill Corlett / Christopher Snowhill), snsf9x (Snes9x), viogsf (VBA-M), vio2sf (DeSmuME, Christopher Snowhill), SSEQPlayer do in_xsf (Naram Qashat, a partir do FeOS Sound System de fincs),
 lazyusf2, ASAP (Piotr Fusik), Furnace (tildearrow), AdPlug, AtariAudio (Arnaud Carré), ayumi, pt3player, pmdmini/PMDWin/fmgen,
-HivelyTracker, libpxtone, organya.h, klystron, libkss (Mitsutaka Okazaki / digital-sound-antiques: emu2149, emu2212, emu2413,
+HivelyTracker, libpxtone, organya.h, klystron, in_wsr (versão do Kodi), libkss (Mitsutaka Okazaki / digital-sound-antiques: emu2149, emu2212, emu2413,
 emu8950, emu76489, kmz80 de Mamiya) e libopenmpt (OpenMPT Devs, com minimp3 e stb_vorbis) (créditos completos em player/LICENCAS.txt). Programa feito com Tauri e cpal.
