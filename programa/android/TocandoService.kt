@@ -40,11 +40,14 @@ class TocandoService : Service() {
       val mudouDur = d != durMs
       if (!mudouDur && Math.abs(p - previsto) < 1500) return
       posMs = p; durMs = d; posEm = SystemClock.elapsedRealtime()
-      servico?.let { s -> s.laco.post { if (mudouDur) s.meta() ; s.estado() } }
+      servico?.let { s -> s.laco.post { if (mudouDur) s.meta(); s.estado(); if (mudouDur) s.avisa() } }
     }
     fun atualizar(ctx: Context, t: String, a: String, al: String, p: Boolean) {
       if (p != tocando) { posMs = if (tocando) posMs + (SystemClock.elapsedRealtime() - posEm) else posMs; posEm = SystemClock.elapsedRealtime() }
       titulo = if (t.isEmpty()) "Chiptune Player" else t; artista = a; album = al; tocando = p
+      // o serviço já está no ar: atualiza direto (com o programa em segundo plano o Android pode recusar um "start")
+      val sv = servico
+      if (sv != null) { sv.laco.post { sv.meta(); sv.estado(); sv.avisa() }; return }
       val i = Intent(ctx, TocandoService::class.java).setAction("atualizar")
       if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
     }
@@ -54,25 +57,22 @@ class TocandoService : Service() {
   private var sessao: MediaSession? = null
   private val canal = "tocando"
   val laco = Handler(Looper.getMainLooper())
-  // capa animada: os quadros vêm no APK (res/drawable-nodpi/rg_chip_1..12, os mesmos art/chip-N.webp do site)
+  // capa animada: os quadros vêm no APK em assets/rg_chip/1..12.webp, os mesmos art/chip-N.webp do site
+  // (em res/ o compilador tirava do APK, por não ver quem usa)
   private var quadros: List<Bitmap>? = null
   private var quadro = 0
   private fun carregaQuadros(): List<Bitmap> {
     quadros?.let { return it }
-    val op = BitmapFactory.Options().apply { inPreferredConfig = Bitmap.Config.RGB_565 }
-    val l = (1..12).mapNotNull { i ->
-      val id = resources.getIdentifier("rg_chip_$i", "drawable", packageName)
-      if (id == 0) null else try { BitmapFactory.decodeResource(resources, id, op) } catch (e: Exception) { null }
-    }
+    val l = (1..12).mapNotNull { i -> try { assets.open("rg_chip/$i.webp").use { BitmapFactory.decodeStream(it) } } catch (e: Exception) { null } }
     quadros = l; return l
   }
+  private fun capa(): Bitmap? { val q = carregaQuadros(); return if (q.isEmpty()) null else q[quadro % q.size] }
   fun meta() {
     val s = sessao ?: return
     val b = MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, titulo)
       .putString(MediaMetadata.METADATA_KEY_ARTIST, artista).putString(MediaMetadata.METADATA_KEY_ALBUM, album)
     if (durMs > 0) b.putLong(MediaMetadata.METADATA_KEY_DURATION, durMs)
-    val q = carregaQuadros()
-    if (q.isNotEmpty()) b.putBitmap(MediaMetadata.METADATA_KEY_ART, q[quadro % q.size])
+    capa()?.let { b.putBitmap(MediaMetadata.METADATA_KEY_ART, it); b.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it) }
     s.setMetadata(b.build())
   }
   fun estado() {
@@ -82,11 +82,16 @@ class TocandoService : Service() {
       .setState(if (tocando) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
         if (durMs > 0) posMs else PlaybackState.PLAYBACK_POSITION_UNKNOWN, if (tocando) 1f else 0f, posEm).build())
   }
+  // o cartão da barra de notificação só relê a capa e a duração quando a notificação é mandada de novo
+  fun avisa() {
+    if (sessao == null) return
+    try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).notify(1, aviso()) } catch (e: Exception) { }
+  }
   // troca o quadro da capa a cada 0,25 s, só tocando e com a tela acesa (tela apagada: ninguém vê, não gasta bateria)
   private val anima = object : Runnable {
     override fun run() {
       val tela = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
-      if (tocando && tela && sessao != null) { quadro = (quadro + 1) % 12; meta() }
+      if (tocando && tela && sessao != null) { quadro = (quadro + 1) % 12; meta(); avisa() }
       laco.postDelayed(this, 250)
     }
   }
@@ -95,6 +100,23 @@ class TocandoService : Service() {
 
   private fun pi(a: String, cod: Int): PendingIntent =
     PendingIntent.getService(this, cod, Intent(this, TocandoService::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+  private fun aviso(): Notification {
+    val abrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    @Suppress("DEPRECATION")
+    val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, canal) else Notification.Builder(this)
+    fun acaoN(ico: Int, txt: String, a: String, cod: Int) = Notification.Action.Builder(Icon.createWithResource(this, ico), txt, pi(a, cod)).build()
+    return b.setContentTitle(titulo).setContentText(if (artista.isEmpty()) album else artista)
+      .setSmallIcon(applicationInfo.icon).setContentIntent(abrir).setOngoing(true).setShowWhen(false)
+      .also { nb -> capa()?.let { nb.setLargeIcon(it) } }.setOnlyAlertOnce(true)
+      .setVisibility(Notification.VISIBILITY_PUBLIC)
+      .addAction(acaoN(android.R.drawable.ic_media_previous, "Anterior", "prev", 1))
+      .addAction(acaoN(if (tocando) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (tocando) "Pausar" else "Tocar", "toggle", 2))
+      .addAction(acaoN(android.R.drawable.ic_media_next, "Próxima", "next", 3))
+      .setStyle(Notification.MediaStyle().setMediaSession(sessao!!.sessionToken).setShowActionsInCompactView(0, 1, 2))
+      .build()
+  }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     when (intent?.action) {
@@ -117,23 +139,9 @@ class TocandoService : Service() {
         isActive = true
       }
     }
-    val s = sessao!!
     if (servico == null) { servico = this; laco.postDelayed(anima, 250) }
     meta(); estado()
-    val abrir = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-    @Suppress("DEPRECATION")
-    val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, canal) else Notification.Builder(this)
-    fun acaoN(ico: Int, txt: String, a: String, cod: Int) = Notification.Action.Builder(Icon.createWithResource(this, ico), txt, pi(a, cod)).build()
-    val n = b.setContentTitle(titulo).setContentText(if (artista.isEmpty()) album else artista)
-      .setSmallIcon(applicationInfo.icon).setContentIntent(abrir).setOngoing(true).setShowWhen(false)
-      .also { nb -> carregaQuadros().firstOrNull()?.let { nb.setLargeIcon(it) } }   // Android antigo: a capa fica ao lado
-      .setVisibility(Notification.VISIBILITY_PUBLIC)
-      .addAction(acaoN(android.R.drawable.ic_media_previous, "Anterior", "prev", 1))
-      .addAction(acaoN(if (tocando) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (tocando) "Pausar" else "Tocar", "toggle", 2))
-      .addAction(acaoN(android.R.drawable.ic_media_next, "Próxima", "next", 3))
-      .setStyle(Notification.MediaStyle().setMediaSession(s.sessionToken).setShowActionsInCompactView(0, 1, 2))
-      .build()
+    val n = aviso()
     if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     else startForeground(1, n)
     if (trava == null) {
