@@ -5,7 +5,7 @@ O mesmo Chiptune Player do site, como programa instalado:
 - **som nativo**: os formatos de chip (VGM/VGZ, NSF/NSFE, SPC, GBS, HES, AY, SID, MOD/XM/S3M/IT, MDX, V2M, MIDI,
   PSF, PSF2, USF, SSF, DSF (Dreamcast), SNSF, GSF, 2SF, NCSF, QSF, SAP, KSS (MSX, Master System, Game Gear), MO3 e os módulos raros
   do libopenmpt (AMS, C67, M15, MMS, NST, PLM, SFX, STP), os módulos que o Furnace abre e os do motor rgx: AdLib (RAD, A2M, HSC, D00,
-  IMF, CMF...), YM, SNDH, PT3, VTX, PSG, PMD, HVL/AHX, PxTone, Organya, klystrack e WSR do WonderSwan) tocam no motor em C/C++ compilado para o
+  IMF, CMF...), YM, SNDH, PT3, VTX, PSG, PMD, HVL/AHX, PxTone, Organya, klystrack, WSR do WonderSwan e SPU do PlayStation) tocam no motor em C/C++ compilado para o
   sistema (`motor/` + `src-tauri/src/motor.rs` e `player.rs`), e o som sai direto pela placa de som — continua
   tocando com a janela minimizada ou a tela do celular apagada;
 - o resto (bytebeat, PDX...) toca pelos motores do player web;
