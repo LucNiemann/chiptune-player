@@ -284,6 +284,8 @@ static mut MIDI_PRONTO: bool = false;
 impl Motor {
     /// abre os dados (bytes do arquivo); pdx = samples do MDX (nome, bytes), pasta = onde gravar o MDX
     pub fn abrir(cls: Cls, dados: Vec<u8>, nome: &str, sub: i32, voltas: u32, sr: u32, pdx: Option<(String, Vec<u8>)>, pasta: PathBuf) -> Result<Motor, String> {
+        // .mus: o do Sidplayer do C64 (as 3 vozes terminam no HLT, 01 4F) vai ao SID; o do AdLib, ao AdPlug (rgx)
+        let cls = if cls == Cls::Sid && nome.to_ascii_lowercase().ends_with(".mus") && !mus_c64(&dados) { Cls::Rgx } else { cls };
         let mut m = Motor {
             cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], faixa: sub.max(0), sid_song: 0,
             mdx_caminhos: None, proprio: false, fim: false, dc: [0.0; 4],
@@ -849,4 +851,15 @@ impl Drop for Motor {
             }
         }
     }
+}
+
+/// .mus do Sidplayer do C64: cabeçalho de 8 bytes (endereço e os tamanhos das 3 vozes); cada voz termina no HLT (01 4F)
+fn mus_c64(b: &[u8]) -> bool {
+    if b.len() < 8 { return false; }
+    let v1 = 8 + (b[2] as usize | (b[3] as usize) << 8);
+    let v2 = v1 + (b[4] as usize | (b[5] as usize) << 8);
+    let v3 = v2 + (b[6] as usize | (b[7] as usize) << 8);
+    if v3 > b.len() { return false; }
+    let hlt = |o: usize| o >= 2 && b[o - 2] == 0x01 && b[o - 1] == 0x4F;
+    hlt(v1) && hlt(v2) && hlt(v3)
 }
