@@ -43,4 +43,5 @@ mdxmini, V2 (Farbrausch / jgilje), FluidLite, zlib, Highly Theoretical, Highly E
 (Neill Corlett / Christopher Snowhill), snsf9x (Snes9x), viogsf (VBA-M), vio2sf (DeSmuME, Christopher Snowhill), SSEQPlayer do in_xsf (Naram Qashat, a partir do FeOS Sound System de fincs),
 lazyusf2, ASAP (Piotr Fusik), Furnace (tildearrow), AdPlug, AtariAudio (Arnaud Carré), ayumi, pt3player, pmdmini/PMDWin/fmgen,
 HivelyTracker, libpxtone, organya.h, klystron, in_wsr (versão do Kodi), libkss (Mitsutaka Okazaki / digital-sound-antiques: emu2149, emu2212, emu2413,
-emu8950, emu76489, kmz80 de Mamiya) e libopenmpt (OpenMPT Devs, com minimp3 e stb_vorbis) (créditos completos em player/LICENCAS.txt). Programa feito com Tauri e cpal.
+emu8950, emu76489, kmz80 de Mamiya), som do VIC-20 e do TED (VICE), DAVE (ep128emu, Istvan Varga), D65010G031 e som do
+Supervision (do Furnace; núcleo do Potator), yamaha-smaf-player (SMAF) e libopenmpt (OpenMPT Devs, com minimp3 e stb_vorbis) (créditos completos em player/LICENCAS.txt). Programa feito com Tauri e cpal.
