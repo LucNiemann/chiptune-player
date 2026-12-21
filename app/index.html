@@ -181,8 +181,11 @@ body>#rgcp{max-width:420px}
 @media (max-width:640px){
 #rexp:not(.wide) .rexp-ctl{flex-wrap:wrap;justify-content:center;row-gap:8px;padding:8px 10px}
 #rexp:not(.wide) .rexp-ctl-center{order:1;flex:0 0 100%;justify-content:center}
-#rexp:not(.wide) .rexp-ctl-vol{order:2;flex:1 1 100%;min-width:0;justify-content:center;flex-wrap:wrap;row-gap:6px}
+#rexp:not(.wide) .rexp-ctl-vol{order:2;flex:1 1 100%;min-width:0;justify-content:center;flex-wrap:wrap;row-gap:8px}
 #rexp:not(.wide) .rexp-ctl-search{order:3;flex:1 1 100%}
+/* volume numa linha; EQ, DOWNLOAD, AUDIO e MAIS juntos na de baixo */
+#rexp:not(.wide) .rexp-ctl-vol::after{content:"";order:1;flex:0 0 100%;height:0;margin-top:-8px}
+#rexp:not(.wide) .rexp-ctl-vol .req-btn{order:2;margin-left:0;padding:5px 11px}
 }
 .rexp-pp{width:50px;height:42px;font-size:22px;background:rgba(57,255,20,.1);border:1px solid var(--g2);border-radius:6px;color:var(--g);cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit}
 .rexp-pp:hover{background:rgba(57,255,20,.2)}.rexp-pp:disabled{opacity:.3;cursor:default}
@@ -792,6 +795,7 @@ body>#rgcp{max-width:420px}
           q.forEach(post);
           break;
         case 'loaded': onLoaded(d); break;
+        case 'plataforma': emit('plataforma',d); break;
         case 'position':
           if(typeof d.posMs==='number'){
             if(d.posMs!==lastPosMs){ lastPosMs=d.posMs; lastAdvance=Date.now(); }
@@ -1916,7 +1920,7 @@ body>#rgcp{max-width:420px}
   var expTC=g('rexp-tc'), expTD=g('rexp-td'), expFill=g('rexp-fill'), expThumb=g('rexp-thumb'), expBar=g('rexp-bar');
   var expPP=g('rexp-pp'), expLV=g('rexp-lv'), expLD=g('rexp-ld');
 
-  var RG_PLAYER_VERSAO=34;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
+  var RG_PLAYER_VERSAO=35;   // sobe a cada mudan\u00e7a do player (o navegador busca o player novo)
   var pb=RGPlayback({
     playerBase:PLAYER, rawBase:RAW, iframe:elIF, version:RG_PLAYER_VERSAO,
     silenceUrl:'https://lucniemann.github.io/registro-gamer/silence.mp3',
@@ -2610,60 +2614,11 @@ body>#rgcp{max-width:420px}
     if(i.hasLoop) return '\u00d7'+st.loops;
     return i.totalMs>0?'sem loop':'';
   }
-  // \u2500\u2500 Plataforma e chips da m\u00fasica (linha embaixo do nome). O mesmo c\u00f3digo no gadget do celular. \u2500\u2500
-  // Plataforma: na cole\u00e7\u00e3o \u00e9 a pasta logo abaixo da raiz ("Commodore 64 (SID)" vira "Commodore 64"); nos arquivos
-  // do aparelho vem do formato e, quando o formato serve a v\u00e1rios aparelhos (VGM, KSS, Furnace...), dos chips.
-  // Chips: os grupos de canais que o player informa (SID, YM2612, SN76489...), sem repetir ("SID \u00d72").
-  function rgPlataformaChips(path,name,groups){
-    var p=String(path||''), ext=(/\.([a-z0-9]+)$/i.exec(String(name||p).split('#')[0])||[])[1]||'', plat='';
-    ext=ext.toLowerCase();
-    if(!/^(https?:|local:)/.test(p)){ var ps=p.split('/'); if(ps.length>=4) plat=ps[1].replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+-\s*$/,'').trim(); }
-    // grupos que s\u00e3o o nome do sistema (Game Music Emu): viram a plataforma e o chip de verdade
-    var SIS={'Nintendo NES':['NES / Famicom','2A03'],'Super Nintendo':['Super Nintendo','S-DSP'],'Game Boy':['Game Boy','DMG'],'PC Engine':['PC Engine','HuC6280'],
-      'TurboGrafx-16':['PC Engine','HuC6280'],'ZX Spectrum':['ZX Spectrum / Amstrad CPC','AY-3-8910'],'Sega Genesis':['Mega Drive / Genesis','YM2612 + SN76489'],
-      'Atari XL':['Atari 8-bit','POKEY'],'MSX':['MSX',''],'Sega SMS':['Master System','SN76489'],'Sega SMS/Genesis':['','']};
-    var nomes=[], cont={};
-    (groups||[]).forEach(function(g){ var n=String(g&&g.name||'').replace(/\s+\d+$/,'').trim(); if(SIS[n]){ if(!plat&&SIS[n][0]&&!/^(vgm|vgz|kss)$/.test(ext)) plat=SIS[n][0]; n=SIS[n][1]; } if(!n) return; if(!cont[n]){ cont[n]=0; nomes.push(n); } cont[n]++; });
-    var tudo=nomes.join(' ');
-    function tem(re){ return re.test(tudo); }
-    if(!plat){
-      var E={nsf:'NES / Famicom',nsfe:'NES / Famicom',spc:'Super Nintendo',snsf:'Super Nintendo',minisnsf:'Super Nintendo',gbs:'Game Boy',
-        gsf:'Game Boy Advance',minigsf:'Game Boy Advance',sid:'Commodore 64',mus:'Commodore 64',psf:'PlayStation',minipsf:'PlayStation',spu:'PlayStation',
-        psf2:'PlayStation 2',minipsf2:'PlayStation 2',usf:'Nintendo 64',miniusf:'Nintendo 64',ssf:'Sega Saturn',minissf:'Sega Saturn',dsf:'Dreamcast',minidsf:'Dreamcast',
-        '2sf':'Nintendo DS',mini2sf:'Nintendo DS',ncsf:'Nintendo DS',minincsf:'Nintendo DS',qsf:'Arcade (Capcom)',miniqsf:'Arcade (Capcom)',hes:'PC Engine',
-        sap:'Atari 8-bit',mdx:'Sharp X68000',s98:'NEC PC-98',m:'NEC PC-98',m2:'NEC PC-98',mz:'NEC PC-98',ym:'Atari ST',sndh:'Atari ST',pt3:'ZX Spectrum',vtx:'ZX Spectrum',psg:'ZX Spectrum',
-        ay:'ZX Spectrum / Amstrad CPC',hvl:'Amiga',ahx:'Amiga',thx:'Amiga',mod:'Amiga',med:'Amiga',okt:'Amiga',wsr:'WonderSwan',mmf:rgT('Celular','Mobile phone'),
-        gym:'Mega Drive / Genesis',pv:'Casio PV-1000',sv:'Watara Supervision',com:'Enterprise 64/128',v2m:'PC',org:'PC',xm:'PC',it:'PC',s3m:'PC',mptm:'PC',mo3:'PC',
-        mid:'MIDI',midi:'MIDI',rmi:'MIDI',smf:'MIDI'};
-      if(/^(hsc|sng|imf|wlf|adlib|a2m|a2t|amd|xms|bam|cmf|adl|d00|dfm|hsp|ksm|mad|mdy|ims|mdi|sci|laa|mkj|cff|dmo|dtm|mtk|mtr|rad|rac|raw|sat|sa2|xad|bmf|lds|plx|rol|xmi|xsm|pis|msc|rix|mkf|jbm|got|sop|hsq|sqx|sdb|agd|ha2|wm|fmk|dro)$/.test(ext)) plat='PC (AdLib)';
-      else if(ext==='prg') plat=tem(/\bVIC\b/)?'VIC-20':(tem(/\bTED\b/)?'Commodore 16 / Plus/4':(tem(/\bPET\b/)?'Commodore PET':'Commodore 64'));
-      else if(E[ext]) plat=E[ext];
-      else if(nomes.length){   // VGM, KSS, Furnace e outros: pelos chips
-        if(tem(/YM2612|YM3438/)) plat=tem(/RF5C|Sega CD/i)?'Mega CD':(tem(/32X|PWM/)?'32X':'Mega Drive / Genesis');
-        else if(tem(/2A03|NES|RP2A/)) plat='NES / Famicom';
-        else if(tem(/DMG|Game Boy|LR35902/)) plat='Game Boy';
-        else if(tem(/HuC6280|PC Engine/)) plat='PC Engine';
-        else if(tem(/S-DSP|SPC700/)) plat='Super Nintendo';
-        else if(tem(/QSound|CPS|YM2151|OKI|MSM|C140|C352|K05|K0|SEGA PCM|SegaPCM|YM2610|YMF271|YMZ/i)) plat='Arcade';
-        else if(tem(/SN76489|SN76496|SEGA PSG/)) plat=tem(/YM2413/)?'Master System (FM)':'Master System / Game Gear';
-        else if(tem(/YM2608|YM2203|PC-?98|PC-?88/)) plat='NEC PC-88 / PC-98';
-        else if(tem(/SCC|K051649/)||(ext==='kss'&&tem(/AY|PSG|YM2149|YM2413/))) plat='MSX';
-        else if(tem(/POKEY/)) plat='Atari 8-bit';
-        else if(tem(/OPL|YM3812|YMF262|YM3526/)) plat='PC (AdLib)';
-        else if(tem(/Paula/i)) plat='Amiga';
-      }
-    }
-    if(!plat&&ext==='kss') plat='MSX';
-    if(ext==='mmf'){ nomes=['Yamaha MA (SMAF)']; cont={'Yamaha MA (SMAF)':1}; }   // o chip do celular (aqui ele toca num OPL3)
-    var ch=nomes.map(function(n){
-      var t=plat&&n.toLowerCase().indexOf(plat.toLowerCase()+' ')===0?n.slice(plat.length+1):n;   // "Super Nintendo S-DSP" na plataforma Super Nintendo: s\u00f3 "S-DSP"
-      return cont[n]>1?t+' \u00d7'+cont[n]:t;
-    });
-    return {plat:plat,chips:ch.join(' + ')};
-  }
-  function rgPlataformaTexto(pc){ if(!pc) return ''; var a=[]; if(pc.plat) a.push(pc.plat); if(pc.chips) a.push(pc.chips); return a.join(' \u00b7 '); }
+  // \u2500\u2500 Plataforma e chips da m\u00fasica (linha embaixo do nome): quem diz \u00e9 o player, pelos chips que est\u00e1 tocando
+  // (rg-player.js, plataformaDe). Sem plataforma reconhecida (m\u00fasica multichip), aparecem s\u00f3 os chips. \u2500\u2500
   var elPlat=g('rnowplat'), expPlat=g('rexp-plat');
   function mostraPlat(t){ elPlat.textContent=t; elPlat.style.display=t?'block':'none'; if(expPlat){ expPlat.textContent=t; expPlat.style.display=t?'block':'none'; } }
+  pb.on('plataforma',function(d){ var pt=d.plat==='Celular'?rgT('Celular','Mobile phone'):d.plat; mostraPlat([pt,d.chips].filter(Boolean).join(' \u00b7 ')); });
   pb.on('track',function(e){
     var it=e.item;
     if(e.quiet){   // fila mudou (adicionou/removeu/moveu), a m\u00fasica continua a mesma
@@ -2676,7 +2631,7 @@ body>#rgcp{max-width:420px}
     elGame.textContent=folderOf(it.path); elGame.classList.remove('idle');
     elTrack.textContent='\u266a '+stripExt(it.name)+(it.sub!=null?' \u2014 '+(it.label||(rgT('Faixa ','Track ')+(it.sub+1))):'');
     elTrack.style.display='block';
-    if(!e.sameFile) mostraPlat(rgPlataformaTexto(rgPlataformaChips(it.path,it.name,null)));   // os chips chegam quando a m\u00fasica abre
+    if(!e.sameFile) mostraPlat('');   // chega quando a m\u00fasica abre
     elInfo.textContent=(e.pos+1)+' / '+e.count+rgT(' na playlist',' in the playlist');
     elTC.textContent='0:00'; elTD.textContent=it.durMs>0?fmt(it.durMs/1000):'...'; elLD.textContent='';
     elFill.style.transition='none'; setBar(0);
@@ -2691,7 +2646,6 @@ body>#rgcp{max-width:420px}
     curInfo=e.info;
     var v=e.info.voices;
     if(v&&v.names&&v.names.length) showChannels(v.names,v.mask,v.groups); else hideChannels();
-    if(e.item) mostraPlat(rgPlataformaTexto(rgPlataformaChips(e.item.path,e.item.name,v&&v.groups)));
     elLD.textContent=loopText();
   });
   pb.on('list',function(e){
@@ -3099,7 +3053,7 @@ body>#rgcp{max-width:420px}
         ov=document.createElement('div');
         ov.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100008;background:rgba(0,0,0,.65);display:flex;padding:3vh 3vw';
         fr=document.createElement('iframe'); fr.allow='autoplay';
-        fr.src=base+'audio.html?v=3&lang='+(window.rgI18n&&rgI18n.lang||'pt');
+        fr.src=base+'audio.html?v=4&lang='+(window.rgI18n&&rgI18n.lang||'pt');
         fr.style.cssText='flex:1;border:1px solid #1f4a1f;border-radius:10px;background:#0c0a14;min-width:0';
         ov.appendChild(fr);
         ov.addEventListener('click',function(e){ if(e.target===ov) C.fecha(); });
@@ -3685,7 +3639,7 @@ body>#rgcp{max-width:420px}
         window.addEventListener('focus',function(){ if(Date.now()-varridaEm>90000) bibliotecaVarre(false); });
       }
     }
-    var sc=document.createElement('script'); sc.src=PLAYER+'rg-recursos.js?v=2'; sc.async=true; sc.onload=init;
+    var sc=document.createElement('script'); sc.src=PLAYER+'rg-recursos.js?v=3'; sc.async=true; sc.onload=init;
     (document.head||document.documentElement).appendChild(sc);
   })();
 

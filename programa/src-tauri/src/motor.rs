@@ -793,7 +793,9 @@ impl Motor {
                 _ => for i in 0..n { nomes.push(format!("Ch {}", i + 1)); },
             }
         }
-        serde_json::json!({"names": nomes, "mask": self.mudo.iter().map(|m| !m).collect::<Vec<_>>(), "groups": grupos})
+        // Furnace: os chips um por um (o nome do sistema pode ser só "multi-system"); vazio com a biblioteca antiga
+        let chips: Vec<String> = if self.cls == Cls::Fur { crate::furnace::texto(unsafe { (self.fur.unwrap().info)(6) }).split('|').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect() } else { vec![] };
+        serde_json::json!({"chips": chips, "names": nomes, "mask": self.mudo.iter().map(|m| !m).collect::<Vec<_>>(), "groups": grupos})
     }
 
     pub fn num_subfaixas(&self) -> i32 {

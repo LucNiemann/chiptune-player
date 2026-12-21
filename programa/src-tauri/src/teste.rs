@@ -17,6 +17,11 @@ fn main() {
     let f = e.faixa.as_mut().unwrap();
     let info = f.motor.dur_info(voltas, player::FADE_MS);
     eprintln!("{} vozes={} sub={}/{} titulo={:?} dur={}", cls.nome(), f.motor.vozes()["names"].as_array().unwrap().len(), f.motor.subfaixa(), f.motor.num_subfaixas(), f.motor.titulo(), info);
+    // os chips que o motor informa (a linha "plataforma e chips" do player sai daqui)
+    let vz = f.motor.vozes();
+    eprintln!("chips={}", vz["groups"].as_array().unwrap().iter().map(|g| g["name"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join(" | "));
+    eprintln!("chips do Furnace={}", vz["chips"]); eprintln!("canais={}", vz["names"].as_array().unwrap().iter().map(|g| g.as_str().unwrap_or("").to_string()).collect::<Vec<_>>().join(","));
+    if std::env::var("RG_SO_INFO").is_ok() { return; }
     // RG_SEEK=ms: mede quanto o avanço leva (a barra de tempo)
     if let Some(ms) = std::env::var("RG_SEEK").ok().and_then(|s| s.parse::<f64>().ok()) {
         let t = std::time::Instant::now(); f.motor.seek(ms);
