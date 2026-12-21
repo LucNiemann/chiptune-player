@@ -230,12 +230,14 @@
   function naTela(r) { return r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth; }
   // o que dá para apertar: botões, links, campos e tudo com a mãozinha do mouse (itens da lista, canais, abas)
   function alvos() {
-    // com a janela expandida aberta, só ela (o player pequeno fica atrás); fora da tela vale também (rola até lá)
-    var ex = document.querySelector('#rexp.open'), raiz = ex || document.body;
-    var out = [], els = raiz.querySelectorAll('*');
+    // em tela cheia, só o que está nela; na janela expandida vale também o que está fora da tela (rola até lá);
+    // menu ou janelinha aberta por cima (MAIS, timer...): o que ela cobre não conta
+    var ex = document.querySelector('#rexp.open'), ch = document.querySelector('#rexp.visfull .rexp-vis,#rexp.scfull .rexp-sc');
+    var meio = document.elementFromPoint(innerWidth / 2, innerHeight / 2), modal = !!(ex && meio && !ex.contains(meio));
+    var out = [], els = (ch && !modal ? ch : document.body).querySelectorAll('*');
     for (var i = 0; i < els.length; i++) {
       var el = els[i], tg = el.tagName;
-      if (tg === 'svg' || tg === 'path' || tg === 'SCRIPT' || tg === 'STYLE' || el.closest('svg')) continue;
+      if (tg === 'CANVAS' || tg === 'svg' || tg === 'path' || tg === 'SCRIPT' || tg === 'STYLE' || el.closest('svg')) continue;
       var ok = tg === 'BUTTON' || tg === 'INPUT' || tg === 'SELECT' || tg === 'TEXTAREA' || (tg === 'A' && el.href);
       var cs = null;
       if (!ok) { cs = getComputedStyle(el); if (cs.cursor !== 'pointer') continue; var p = el.parentElement; if (p && getComputedStyle(p).cursor === 'pointer') continue; }
@@ -245,10 +247,12 @@
       // só o que está por cima (o player pequeno fica atrás da janela expandida)
       if (naTela(r)) {
         var px = Math.min(innerWidth - 1, Math.max(0, r.left + r.width / 2)), py = Math.min(innerHeight - 1, Math.max(0, r.top + r.height / 2));
-        var hit = document.elementFromPoint(px, py); if (hit && !(el === hit || el.contains(hit) || hit.contains(el)) && !(ex && !ex.contains(hit))) continue;
-      } else if (!ex) continue;
+        var hit = document.elementFromPoint(px, py); if (!hit || (!(el === hit || el.contains(hit)) && !hit.closest('#rg-versao'))) continue;
+      } else if (!ex || modal || ch || !ex.contains(el)) continue;
       out.push({ el: el, r: r });
     }
+    // menu ou janelinha aberta (fora da janela expandida): as setas ficam só nela
+    if (ex) { var m = out.filter(function (c) { return !ex.contains(c.el) && !c.el.closest('#rg-versao'); }); if (m.length) return m; }
     return out;
   }
   function marca(el) {
@@ -262,6 +266,7 @@
   function anda(dir) {
     var lst = alvos(); if (!lst.length) return;
     var de = atual && document.contains(atual) ? atual : (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
+    if (de && !lst.some(function (c) { return c.el === de; }) && lst.every(function (c) { return !document.querySelector('#rexp.open') || !document.querySelector('#rexp').contains(c.el); })) de = null;   // o menu acabou de abrir: começa no primeiro item
     if (!de) { lst.sort(function (a, b) { return a.r.top - b.r.top || a.r.left - b.r.left; }); return marca(lst[0].el); }
     var o = de.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2, melhor = null, nota = 1e12;
     lst.forEach(function (c) {
@@ -275,6 +280,7 @@
       if (n < nota) { nota = n; melhor = c.el; }
     });
     if (melhor) marca(melhor);
+    else if ((dir === 'd' || dir === 'e') && de.closest('.rgr-pop')) { marca(document.querySelector('#rexp .rmais-btn')); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); }   // ← ou → na beirada fecha o menu
     else if (dir === 'b' || dir === 'c') { var pn = de.closest('.rexp-panel,.rexp-lw') || document.scrollingElement; if (pn) pn.scrollBy(0, dir === 'b' ? 160 : -160); }
   }
   var DIR = { ArrowRight: 'd', ArrowLeft: 'e', ArrowDown: 'b', ArrowUp: 'c' };

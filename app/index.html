@@ -300,14 +300,17 @@ body>#rgcp{max-width:420px}
 /* modos do espectro (expandido largo): barras e notas (piano em p&#233;) */
 .rvis-modos{display:none;position:absolute;left:8px;top:100px;z-index:2;gap:4px}
 #rexp.wide .rvis-modos{display:flex}
-/* coluna &#250;nica (celular, TV, janela estreita): os modos tamb&#233;m aparecem, mais CANAIS (o oscilosc&#243;pio de cada
-   canal no lugar do espectro, j&#225; que a coluna dos oscilosc&#243;pios s&#243; existe na tela larga) */
-#rexp:not(.wide) .rvis-modos{display:flex}
+/* coluna &#250;nica (celular, TV, janela estreita), como na vers&#227;o do celular: a tela normal fica limpa, s&#243; com o
+   bot&#227;o TELA CHEIA no canto; na tela cheia aparecem OSCILOSC&#211;PIOS, BARRAS e NOTAS, numa faixa no alto */
+#rexp:not(.wide) .rvis-tam{display:inline-flex}
+#rexp.visfull:not(.wide) .rvis-modos{display:flex;left:8px;top:8px!important}
+#rexp.visfull:not(.wide) .rexp-vis{padding-top:44px;box-sizing:border-box;background:#020602}
+#rexp.visfull:not(.wide) .rvis-modos button,#rexp.visfull:not(.wide) .rvis-tam{padding:7px 9px}
+#rexp.visfull:not(.wide) .rvis-modos button[data-m=canais]{order:-1}
 #rexp.wide .rvis-modos button[data-m=canais]{display:none}
-#rexp.canais:not(.wide) .rexp-vis{min-height:clamp(180px,36vh,420px)}
-#rexp.canais:not(.wide) .rvis-modos{left:auto;right:8px}
-#rexp.notas:not(.wide) .rexp-vis-fft{height:clamp(150px,26vh,320px)}
-#rexp.canais:not(.wide) .rexp-vis .rsc-box{position:absolute;left:0;top:0;right:0;bottom:0;z-index:1;background:#020602}
+#rexp.canais:not(.wide) .rexp-vis .rsc-box{position:absolute;left:0;top:44px;right:0;bottom:0;z-index:1;background:#020602}
+#rexp.canais:not(.wide) .rexp-vis .rexp-vis-fft{visibility:hidden}
+#rexp.visfull,#rexp.scfull{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .rvis-modos button{font-family:'Share Tech Mono',monospace;font-size:10px;letter-spacing:1px;padding:3px 8px;background:rgba(2,8,2,.75);border:1px solid #1a3a1a;border-radius:3px;color:#2a6a2a;cursor:pointer}
 .rvis-modos button:hover{border-color:var(--g2);color:var(--g)}
 .rvis-modos button.on{background:rgba(57,255,20,.12);border-color:var(--g);color:var(--g)}
@@ -467,7 +470,7 @@ body>#rgcp{max-width:420px}
     </div>
     <div class="rexp-vis" id="rexp-vis">
       <button class="rvis-tam" id="rexp-vis-tam"></button>
-      <div class="rvis-modos" id="rvis-modos"><button data-m="bars">BARRAS</button><button data-m="notes">NOTAS</button><button data-m="canais">CANAIS</button></div>
+      <div class="rvis-modos" id="rvis-modos"><button data-m="bars">BARRAS</button><button data-m="notes">NOTAS</button><button data-m="canais">OSCILOSC&#211;PIOS</button></div>
       <canvas class="rexp-vis-osc" id="rexp-vis-osc"></canvas>
       <div class="rexp-vis-div"></div>
       <canvas class="rexp-vis-fft" id="rexp-vis-fft"></canvas>
@@ -3746,7 +3749,7 @@ body>#rgcp{max-width:420px}
     var alvo=scCheia?g('rexp-sc'):(visCheia?g('rexp-vis'):null);
     if(!fsCtl){
       fsCtl=document.createElement('div'); fsCtl.className='rfs-ctl';
-      document.addEventListener('mousemove',function(){ if(fsCtl.parentNode) fsMostra(); });
+      document.addEventListener('mousemove',function(){ if(fsCtl.parentNode&&Date.now()-fsToque>900) fsMostra(); });
     }
     if(alvo&&fsCtl.parentNode===alvo) return;
     // devolve as pe\u00e7as para onde estavam (de tr\u00e1s para frente: cada uma volta antes da seguinte)
@@ -3761,22 +3764,57 @@ body>#rgcp{max-width:420px}
   }
   function fsMostra(){
     fsCtl.classList.add('show'); clearTimeout(fsTimer);
-    fsTimer=setTimeout(function esconde(){ if(fsCtl.matches(':hover')){ fsTimer=setTimeout(esconde,1500); return; } fsCtl.classList.remove('show'); },2500);
+    fsTimer=setTimeout(function esconde(){ if(Date.now()-fsToque>8000&&fsCtl.matches(':hover')){ fsTimer=setTimeout(esconde,1500); return; } fsCtl.classList.remove('show'); },2500);
   }
+  // dedo na tela cheia (igual \u00e0 vers\u00e3o do celular): segurar mostra os controles; com eles abertos, um toque fora
+  // fecha; nas barras e nas notas um toque simples tamb\u00e9m mostra (nos oscilosc\u00f3pios ele cala ou solta o canal).
+  // Teclado e controle da TV: qualquer tecla mostra.
+  var fsToque=-1e9;
+  (function(){
+    var t=null,x0=0,y0=0,engole=false;
+    function cheia(){ return !!(fsCtl&&fsCtl.parentNode); }
+    function para(){ clearTimeout(t); t=null; }
+    window.addEventListener('pointerdown',function(e){
+      if(e.pointerType==='mouse') return; fsToque=Date.now(); engole=false; para();
+      if(!cheia()) return;
+      if(fsCtl.contains(e.target)){ fsMostra(); return; }
+      if(e.target.closest&&e.target.closest('button')) return;
+      if(fsCtl.classList.contains('show')){ clearTimeout(fsTimer); fsCtl.classList.remove('show'); engole=true; return; }
+      if(!(e.target.closest&&e.target.closest('.rsc-box'))){ fsMostra(); return; }
+      x0=e.clientX; y0=e.clientY;
+      t=setTimeout(function(){ t=null; engole=true; fsToque=Date.now(); fsMostra(); try{ navigator.vibrate&&navigator.vibrate(12); }catch(x){} },450);
+    },true);
+    window.addEventListener('pointermove',function(e){ if(t&&(Math.abs(e.clientX-x0)>10||Math.abs(e.clientY-y0)>10)) para(); },true);
+    window.addEventListener('pointerup',para,true); window.addEventListener('pointercancel',para,true);
+    window.addEventListener('click',function(e){ if(!engole) return; engole=false; if(cheia()&&!fsCtl.contains(e.target)){ e.preventDefault(); e.stopPropagation(); } },true);
+    // segurar o dedo viraria "bot\u00e3o direito" (solo do canal): em tela cheia n\u00e3o
+    window.addEventListener('contextmenu',function(e){ if(cheia()&&Date.now()-fsToque<3000){ e.preventDefault(); e.stopPropagation(); } },true);
+    window.addEventListener('keydown',function(e){ if(cheia()&&e.key!=='Escape') fsMostra(); },true);
+  })();
+  // no programa do Android a tela cheia do sistema fecha sozinha na hora: l\u00e1 o painel s\u00f3 cobre a janela do programa,
+  // e o bot\u00e3o Voltar do aparelho (ou do controle da TV) sai da tela cheia em vez de fechar o programa
+  var PROG_AND=!!window.__TAURI__&&/Android/i.test(navigator.userAgent), CHEIA_SIS=!PROG_AND, cheiaHist=false;
+  function cheiaVolta(on){
+    if(!PROG_AND) return;
+    try{ if(on&&!cheiaHist){ history.pushState({rgCheia:1},''); cheiaHist=true; } else if(!on&&cheiaHist){ cheiaHist=false; history.back(); } }catch(e){}
+  }
+  if(PROG_AND) window.addEventListener('popstate',function(){ if(!cheiaHist) return; cheiaHist=false; if(visCheia) visTelaCheia(false); if(scCheia) scTelaCheia(false); });
   function visTelaCheia(on){
     on=!!on; if(on===visCheia) return; visCheia=on;
-    var b=g('rexp-vis-tam'); expEl.classList.toggle('visfull',on); _visW=0; fsCtlSync();
+    var b=g('rexp-vis-tam'); expEl.classList.toggle('visfull',on); _visW=0; fsCtlSync(); cheiaVolta(on);
     var UP='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="10,1 15,1 15,6"/><polyline points="6,15 1,15 1,10"/><line x1="15" y1="1" x2="9" y2="7"/><line x1="1" y1="15" x2="7" y2="9"/></svg>';
     var DN='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="9,7 15,7 15,1"/><polyline points="7,9 1,9 1,15"/><line x1="9" y1="7" x2="15" y2="1"/><line x1="7" y1="9" x2="1" y2="15"/></svg>';
     if(b){ b.innerHTML=on?DN+rgT('REDUZIR','REDUCE'):UP+rgT('TELA CHEIA','FULL SCREEN'); b.title=on?rgT('Voltar ao player (Esc)','Back to the player (Esc)'):rgT('Espectro em tela cheia','Spectrum in full screen'); }
+    if(visTelaCheia.pronta){ scLugar(); scPede(); }     // na coluna \u00fanica os modos s\u00f3 valem em tela cheia
     try{
+      if(on&&!CHEIA_SIS) return;
       if(on){ var v=g('rexp-vis'); if(v&&v.requestFullscreen&&!document.fullscreenElement) v.requestFullscreen().catch(function(){}); }
       else if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(function(){});
     }catch(e){}
   }
   (function(){
     var b=g('rexp-vis-tam'); if(!b) return;
-    visCheia=true; visTelaCheia(false);      // desenha o bot\u00e3o no estado normal
+    visCheia=true; visTelaCheia(false); visTelaCheia.pronta=true;      // desenha o bot\u00e3o no estado normal
     b.addEventListener('click',function(e){ e.stopPropagation(); visTelaCheia(!visCheia); });
     document.addEventListener('fullscreenchange',function(){ if(!document.fullscreenElement&&visCheia) visTelaCheia(false); });
     document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&visCheia){ e.preventDefault(); visTelaCheia(false); } });
@@ -3784,13 +3822,12 @@ body>#rgcp{max-width:420px}
   // oscilosc\u00f3pios minimizados: a coluna do meio ganha o espa\u00e7o e o player para de separar os canais
   var scMin=false; try{ scMin=localStorage.getItem('rgScopeMin')==='1'; }catch(e){}
   function scPede(){ pb.setScopes((expLargo&&scMode==='ch'&&!scMin)||scCanais()); visPede(); }
-  // coluna \u00fanica com o modo CANAIS: os oscilosc\u00f3pios de cada canal ocupam o lugar do espectro
-  function scCanais(){ return expOpen&&!expLargo&&visModo==='canais'; }
+  // coluna \u00fanica em tela cheia, no modo OSCILOSC\u00d3PIOS: os oscilosc\u00f3pios de cada canal ocupam o lugar do espectro
+  function scCanais(){ return expOpen&&!expLargo&&visCheia&&visModo==='canais'; }
   function scModoEf(){ return scCanais()?'ch':scMode; }
   function scLugar(){
     var bx=g('rsc-box'), sc=g('rexp-sc'), vi=g('rexp-vis'), on=scCanais(); if(!bx||!sc||!vi) return;
     expEl.classList.toggle('canais',on);
-    expEl.classList.toggle('notas',expOpen&&!expLargo&&visModo==='notes');
     if(on){ if(bx.parentNode!==vi) vi.appendChild(bx); }
     else if(bx.parentNode!==sc) sc.insertBefore(bx,g('rsc-volta'));
     _visW=0; _lwH=0;
@@ -4113,8 +4150,8 @@ body>#rgcp{max-width:420px}
   var rgV=rgVisMake(), visModo='bars';
   rgV.legY=34;   // a legenda fica abaixo do bot\u00e3o REDUZIR da tela cheia
   try{ var _vm0=localStorage.getItem('rgVisModo'); if(_vm0==='notes'||_vm0==='canais') visModo=_vm0; }catch(e){}
-  // o modo vale na janela expandida (CANAIS s\u00f3 na coluna \u00fanica: na tela larga os canais t\u00eam a coluna deles)
-  function visEf(){ return !expOpen?'bars':(expLargo&&visModo==='canais'?'bars':visModo); }
+  // o modo vale na tela larga e, na coluna \u00fanica, s\u00f3 em tela cheia (OSCILOSC\u00d3PIOS \u00e9 s\u00f3 dela: na larga os canais t\u00eam a coluna deles)
+  function visEf(){ return !expOpen||(!expLargo&&!visCheia)||(expLargo&&visModo==='canais')?'bars':visModo; }
   function visPede(){ var ef=visEf(); pb.setNotes(ef==='notes'); pb.setSpec(ef==='notes'); }
   pb.on('notedata',function(d){ rgV.notedata(d); });
   pb.on('scopeinfo',function(d){ rgV.reset(d||{n:0}); });
@@ -4122,7 +4159,7 @@ body>#rgcp{max-width:420px}
     var bx=g('rvis-modos'); if(!bx) return;
     function pinta(){
       bx.querySelectorAll('button').forEach(function(b){ var m=b.getAttribute('data-m'); b.classList.toggle('on',m===visModo);
-        b.textContent=m==='bars'?rgT('BARRAS','BARS'):(m==='canais'?rgT('CANAIS','CHANNELS'):rgT('NOTAS','NOTES')); });
+        b.textContent=m==='bars'?rgT('BARRAS','BARS'):(m==='canais'?rgT('OSCILOSC\u00d3PIOS','OSCILLOSCOPES'):rgT('NOTAS','NOTES')); });
     }
     pinta(); rgI18n.on(pinta);
     bx.addEventListener('click',function(e){
@@ -4173,7 +4210,7 @@ body>#rgcp{max-width:420px}
       }
       // notas: redesenha a cada quadro da tela (as notas descem lisas entre um pacote e outro do player)
       if(ef==='notes'&&!scCheia&&fe&&fe.width>0){ rgV.mask=voiceMask; rgV.solo=soloSet; rgV.notas(fe.getContext('2d'),fe.width,fe.height,esc,rgT('notas do som misturado (este formato ainda n\u00e3o separa os canais)','notes from the mixed sound (this format does not split channels yet)')); }
-      var md=g('rvis-modos'); if(md&&fe){ var tp=(scCanais()?6:fe.offsetTop+6)+'px'; if(md.style.top!==tp) md.style.top=tp; }
+      var md=g('rvis-modos'); if(md&&fe){ var tp=(fe.offsetTop+6)+'px'; if(md.style.top!==tp) md.style.top=tp; }
       if((expLargo&&!scMin)||scCanais()) drawScopes(esc);
     }
     if(visData.osc||visData.fft) medirVis(ts);
@@ -4205,8 +4242,9 @@ body>#rgcp{max-width:420px}
   function scPintaCheia(){ var b=g('rsc-full'); if(!b) return; b.innerHTML=(scCheia?SVG_REDUZ+rgT('REDUZIR','REDUCE'):SVG_AMPLIA+rgT('TELA CHEIA','FULL SCREEN')); b.title=scCheia?rgT('Voltar ao player (Esc)','Back to the player (Esc)'):rgT('Oscilosc\u00f3pios em tela cheia','Oscilloscopes in full screen'); }
   function scTelaCheia(on){
     on=!!on; if(on===scCheia) return; scCheia=on;
-    expEl.classList.toggle('scfull',on); scPintaCheia(); fsCtlSync();
+    expEl.classList.toggle('scfull',on); scPintaCheia(); fsCtlSync(); cheiaVolta(on);
     try{
+      if(on&&!CHEIA_SIS) return;
       if(on){ var sc=g('rexp-sc'); if(sc&&sc.requestFullscreen&&!document.fullscreenElement) sc.requestFullscreen().catch(function(){}); }
       else if(document.fullscreenElement&&document.exitFullscreen) document.exitFullscreen().catch(function(){});
     }catch(e){}
