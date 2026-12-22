@@ -1,0 +1,85 @@
+CHIPTUNE PLAYER — TEXTOS PARA O PLAY CONSOLE
+(copie e cole cada parte no campo indicado)
+
+============ PORTUGUÊS (Brasil) ============
+NOME DO APP
+Chiptune Player
+
+BREVE DESCRIÇÃO
+Toque música de videogame do seu aparelho com o som do chip original.
+
+DESCRIÇÃO COMPLETA
+O Chiptune Player toca música de videogame e de computadores antigos emulando o chip de som original, nota por nota, direto dos arquivos que você tem no aparelho.
+
+RECONHECE O CHIP
+Mostra na hora qual chip está tocando e de que plataforma ele é, sem depender de etiquetas no arquivo.
+
+VEJA A MÚSICA
+• Osciloscópio separado para cada canal
+• Notas caindo num piano, com cor por canal
+• Barras de espectro em tela cheia
+• Cale ou deixe sozinho qualquer canal com um toque
+
+DEZENAS DE FORMATOS
+VGM, VGZ, NSF, SPC, GBS, SID, HES, AY, KSS, SAP, GSF, USF, SSF, DSF, 2SF, S98, GYM, YM, MDX, PMD, MOD, XM, S3M, IT, MIDI, projetos do Furnace, DefleMask e FamiTracker, formatos AdLib e muitos outros.
+
+OUÇA DO SEU JEITO
+• Continua tocando com a tela apagada, com controles na notificação
+• Equalizador de até 31 faixas e volume igualado entre as músicas
+• Playlists, favoritas e mais tocadas
+• Número de repetições do loop, velocidade e tom
+• Timer para desligar
+• Converte para MP3, FLAC, WAV, OGG e outros
+
+SEM PROPAGANDA, SEM CADASTRO
+Funciona sem internet, não coleta nenhum dado e tem o código aberto (GPL 3).
+
+O aplicativo não vem com músicas: ele toca os arquivos que você já tem.
+
+============ ENGLISH (United States) ============
+APP NAME
+Chiptune Player
+
+SHORT DESCRIPTION
+Play the game music files on your device with the sound of the original chip.
+
+FULL DESCRIPTION
+Chiptune Player plays music from video games and classic computers by emulating the original sound chip, note by note, straight from the files on your device.
+
+KNOWS THE CHIP
+It shows right away which chip is playing and which platform it belongs to, without relying on file tags.
+
+SEE THE MUSIC
+• A separate oscilloscope for every channel
+• Notes falling onto a piano, one color per channel
+• Full-screen spectrum bars
+• Mute or solo any channel with a tap
+
+DOZENS OF FORMATS
+VGM, VGZ, NSF, SPC, GBS, SID, HES, AY, KSS, SAP, GSF, USF, SSF, DSF, 2SF, S98, GYM, YM, MDX, PMD, MOD, XM, S3M, IT, MIDI, Furnace, DefleMask and FamiTracker projects, AdLib formats and many more.
+
+LISTEN YOUR WAY
+• Keeps playing with the screen off, with controls in the notification
+• Equalizer with up to 31 bands and volume matched between tracks
+• Playlists, favorites and most played
+• Loop count, speed and pitch
+• Sleep timer
+• Converts to MP3, FLAC, WAV, OGG and more
+
+NO ADS, NO ACCOUNT
+Works offline, collects no data and is open source (GPL 3).
+
+The app comes with no music: it plays the files you already have.
+
+============ O QUE RESPONDER NOS FORMULÁRIOS ============
+Categoria: Música e áudio
+E-mail de contato: luciano_333_games@hotmail.com
+Política de privacidade: https://lucniemann.github.io/chiptune-player/privacidade.html
+Gratuito: sim · Contém anúncios: não · Compras no app: não
+Acesso ao app: todas as funções disponíveis sem login
+Segurança dos dados: não coleta nem compartilha dados do usuário
+Público-alvo: 13 anos ou mais
+Classificação de conteúdo: tipo "Todos os outros tipos de app"; responda "não" a violência, sexo, linguagem, drogas e apostas
+Serviço em primeiro plano: tipo "Reprodução de mídia" (media playback).
+  Texto: "Continua tocando a música que a pessoa iniciou quando ela apaga a tela ou troca de app, com anterior, pausar e próxima na notificação."
+  O Google pede o link de um vídeo: grave a tela abrindo uma música, saindo do app e usando os botões da notificação, e suba no YouTube como "não listado".
