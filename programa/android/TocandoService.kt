@@ -77,6 +77,13 @@ class TocandoService : Service() {
   }
   fun estado() {
     val s = sessao ?: return
+    // sempre com a posição de agora: a cada notificação reenviada (a capa animada manda 4 por segundo) o cartão do Android
+    // recomeça a barra pela posição gravada aqui; com a do começo da música, ela voltava ao início sem parar
+    if (tocando) {
+      val agora = SystemClock.elapsedRealtime()
+      posMs += agora - posEm; if (durMs in 1 until posMs) posMs = durMs
+      posEm = agora
+    }
     s.setPlaybackState(PlaybackState.Builder()
       .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_SEEK_TO)
       .setState(if (tocando) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
@@ -91,7 +98,7 @@ class TocandoService : Service() {
   private val anima = object : Runnable {
     override fun run() {
       val tela = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
-      if (tocando && tela && sessao != null) { quadro = (quadro + 1) % 12; meta(); avisa() }
+      if (tocando && tela && sessao != null) { quadro = (quadro + 1) % 12; estado(); meta(); avisa() }
       laco.postDelayed(this, 250)
     }
   }
