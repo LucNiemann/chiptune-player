@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
@@ -28,6 +29,20 @@ class MainActivity : TauriActivity() {
   private var webView: WebView? = null
   private val laco = Handler(Looper.getMainLooper())
   private var ultimo = ""
+
+  // versão da Play Store: pastas e arquivos pelo seletor do Android (Arquivos.kt)
+  private val arquivos = Arquivos(this)
+  private val pedePasta = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> arquivos.escolheuPasta(u) }
+  private val pedeArquivos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> arquivos.escolheuArquivos(l) }
+  fun abrePasta() { runOnUiThread { try { pedePasta.launch(null) } catch (e: Exception) { arquivos.nada() } } }
+  fun abreArquivos() { runOnUiThread { try { pedeArquivos.launch(arrayOf("*/*")) } catch (e: Exception) { arquivos.nada() } } }
+  override fun onWebViewCreate(webView: WebView) {
+    super.onWebViewCreate(webView)
+    webView.addJavascriptInterface(arquivos, "RgSaf")   // antes de a página carregar
+  }
+  private fun declara(p: String): Boolean = try {
+    packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions?.contains(p) == true
+  } catch (e: Exception) { false }
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -45,8 +60,7 @@ class MainActivity : TauriActivity() {
     run { window.statusBarColor = 0xFF070D07.toInt(); window.navigationBarColor = 0xFF070D07.toInt() }
     // aviso de "tocando" (Android 13+ pede permissão) e o serviço que mantém o som com a tela apagada
     if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
-    val i = Intent(this, TocandoService::class.java)
-    if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+    // o serviço só entra quando a primeira música toca (TocandoService.atualizar)
     laco.postDelayed(object : Runnable { override fun run() { conversa(); laco.postDelayed(this, 1000) } }, 2000)
   }
 
@@ -86,6 +100,7 @@ class MainActivity : TauriActivity() {
 
   private fun pedirAcessoArquivos() {
     if (Build.VERSION.SDK_INT >= 30) {
+      if (!declara("android.permission.MANAGE_EXTERNAL_STORAGE")) return
       if (Environment.isExternalStorageManager()) return
       try { startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))) }
       catch (e: Exception) { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }

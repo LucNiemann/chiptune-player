@@ -1,0 +1,83 @@
+# Versão da Play Store: pacote AAB assinado (só este formato entra na loja). Sem acervo online, sem a BIOS do PlayStation
+# e sem "acesso a todos os arquivos" (RG_LOJA=1: programa/gerar-ui.py, android/aplicar.sh e motor/CMakeLists.txt).
+# Rodar à mão: Actions → Play Store → Run workflow. Sai no rascunho "teste", com um APK igual para testar no celular.
+name: Play Store
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  aab:
+    runs-on: ubuntu-22.04
+    env:
+      RG_LOJA: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-linux-android,armv7-linux-androideabi' }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: programa/src-tauri, prefix-key: loja }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - name: Bibliotecas de som e interface
+        run: |
+          echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
+          echo "ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> $GITHUB_ENV
+          sudo apt-get update -qq; sudo apt-get install -y -qq timgm6mb-soundfont
+          sh programa/motor/baixar.sh
+          python3 programa/gerar-ui.py
+          cd programa && npm install
+      - name: Projeto Android
+        working-directory: programa
+        run: |
+          npx tauri android init --ci
+          sh android/aplicar.sh src-tauri/gen/android
+      - name: Motor do Furnace (64 e 32 bits), enxuto
+        run: |
+          T=$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin
+          for abi in arm64-v8a armeabi-v7a; do
+            D=programa/src-tauri/gen/android/app/src/main/jniLibs/$abi
+            FURNACE_BUILD=$RUNNER_TEMP/fur-$abi sh programa/furnace/compilar.sh $D \
+              -DCMAKE_TOOLCHAIN_FILE=$NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static -DWITH_LOCALE=OFF -DUSE_MOMO=OFF -DHAVE_FSEEKO=1
+            $T/llvm-strip --strip-unneeded $D/librgfurnace.so
+          done
+          ls -la programa/src-tauri/gen/android/app/src/main/jniLibs/*
+      - name: Chave do Android
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KSP: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KS" ] || { echo "falta a chave do Android nos segredos"; exit 1; }
+          echo "$KS" | base64 -d > $RUNNER_TEMP/chave.jks
+          cat > programa/src-tauri/gen/android/keystore.properties <<FIM
+          storeFile=$RUNNER_TEMP/chave.jks
+          storePassword=$KSP
+          keyAlias=chiptuneplayer
+          keyPassword=$KSP
+          FIM
+      - name: Compilar
+        working-directory: programa
+        run: |
+          # o versionCode tem que subir a cada envio para a loja
+          echo '{"version":"1.0.0","bundle":{"android":{"versionCode":'$((1000 + ${{ github.run_number }}))'}}}' > loja.json
+          npx tauri android build --aab --apk --target aarch64 --target armv7 --config loja.json
+      - name: Conferir e juntar
+        run: |
+          mkdir -p saida; N=${{ github.run_number }}
+          cp "$(find programa/src-tauri/gen/android -name '*release*.aab' | head -1)" saida/Chiptune-Player-PlayStore-$N.aab
+          cp "$(find programa/src-tauri/gen/android -name '*release*.apk' | head -1)" saida/Chiptune-Player-PlayStore-$N-teste.apk
+          ls -la saida; A=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $A/aapt2 dump badging saida/*.apk | grep -E "package:|sdkVersion|targetSdk|uses-permission|native-code"
+          ! $A/aapt2 dump badging saida/*.apk | grep -q MANAGE_EXTERNAL_STORAGE
+          jarsigner -verify saida/*.aab | head -2
+      - uses: actions/upload-artifact@v4
+        with: { name: play-store, path: saida/* }
+      - name: Rascunho "teste"
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          REPO=${{ github.repository }}; ID=$(gh api "repos/$REPO/releases?per_page=50" --jq '.[]|select(.tag_name=="teste")|.id' | head -1)
+          [ -n "$ID" ] || exit 0
+          for A in $(gh api "repos/$REPO/releases/$ID/assets?per_page=100" --jq '.[]|select(.name|test("PlayStore"))|.id'); do gh api -X DELETE "repos/$REPO/releases/assets/$A"; done
+          for f in saida/*; do curl -sS -f -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/octet-stream" --data-binary @"$f" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$(basename "$f")" >/dev/null; done

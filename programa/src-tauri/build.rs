@@ -46,5 +46,6 @@ fn main() {
     println!("cargo:rerun-if-changed=../motor/CMakeLists.txt");
     println!("cargo:rerun-if-changed=../motor/ligacoes");
     println!("cargo:rerun-if-changed=../motor/fontes");
+    println!("cargo:rerun-if-env-changed=RG_LOJA");
     tauri_build::build()
 }

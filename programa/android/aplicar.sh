@@ -7,7 +7,7 @@ AQUI=$(cd "$(dirname "$0")" && pwd)
 G="$1"
 K="$G/app/src/main/java/io/github/lucniemann/chiptuneplayer"
 mkdir -p "$K"
-cp "$AQUI/MainActivity.kt" "$AQUI/TocandoService.kt" "$K/"
+cp "$AQUI/MainActivity.kt" "$AQUI/TocandoService.kt" "$AQUI/Arquivos.kt" "$K/"
 python3 - "$G" <<'PY'
 import re, sys, os
 g = sys.argv[1]
@@ -16,8 +16,12 @@ s = open(m).read()
 perms = ['android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
          'android.permission.POST_NOTIFICATIONS', 'android.permission.WAKE_LOCK', 'android.permission.INTERNET',
          'android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE']
+# versão da Play Store: sem "todos os arquivos"; ler/gravar pelo caminho só até o Android 10 (salvar em Download)
+loja = os.environ.get('RG_LOJA') == '1'
+if loja: perms = [p for p in perms if 'MANAGE_EXTERNAL' not in p]
 for p in perms:
-    if p not in s: s = s.replace('<application', '<uses-permission android:name="%s" />\n    <application' % p, 1)
+    ate = ' android:maxSdkVersion="29"' if loja and 'EXTERNAL_STORAGE' in p else ''
+    if p not in s: s = s.replace('<application', '<uses-permission android:name="%s"%s />\n    <application' % (p, ate), 1)
 if 'TocandoService' not in s:
     s = s.replace('</application>', '    <service android:name=".TocandoService" android:exported="false" android:foregroundServiceType="mediaPlayback" />\n    </application>', 1)
 # Android 10: arquivos pelo caminho, como antes (do 11 em diante vale o "acesso a todos os arquivos")

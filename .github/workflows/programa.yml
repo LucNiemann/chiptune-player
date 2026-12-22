@@ -129,7 +129,8 @@ jobs:
         run: |
           for abi in arm64-v8a armeabi-v7a; do
             FURNACE_BUILD=$RUNNER_TEMP/fur-$abi sh programa/furnace/compilar.sh programa/src-tauri/gen/android/app/src/main/jniLibs/$abi \
-              -DCMAKE_TOOLCHAIN_FILE=$NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static -DWITH_LOCALE=OFF -DUSE_MOMO=OFF
+              -DCMAKE_TOOLCHAIN_FILE=$NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=$abi -DANDROID_PLATFORM=android-26 -DANDROID_STL=c++_static -DWITH_LOCALE=OFF -DUSE_MOMO=OFF -DHAVE_FSEEKO=1
+            $NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip --strip-unneeded programa/src-tauri/gen/android/app/src/main/jniLibs/$abi/librgfurnace.so   # 108 MB viram 7
           done
           ls -la programa/src-tauri/gen/android/app/src/main/jniLibs/*
       - name: Chave do Android
@@ -164,7 +165,7 @@ jobs:
           ID=""
           for i in $(seq 1 20); do ID=$(gh api "repos/$REPO/releases?per_page=50" --jq ".[]|select(.tag_name==\"$R\")|.id" | head -1); [ -n "$ID" ] && break; sleep 30; done
           [ -n "$ID" ] || { echo "release $R não encontrada"; exit 1; }
-          for A in $(gh api "repos/$REPO/releases/$ID/assets" --jq '.[]|select(.name|endswith(".apk"))|.id'); do gh api -X DELETE "repos/$REPO/releases/assets/$A"; done
+          for A in $(gh api "repos/$REPO/releases/$ID/assets" --jq '.[]|select(.name|test("Android.*apk$"))|.id'); do gh api -X DELETE "repos/$REPO/releases/assets/$A"; done
           for f in saida/*.apk; do
             curl -sS -f -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/vnd.android.package-archive" \
               --data-binary @"$f" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$(basename "$f")" >/dev/null

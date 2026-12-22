@@ -156,6 +156,9 @@ file(GLOB HESRC ${FO}/he/*.c)
 add_library(rg_psx STATIC ${FO}/rgpsx.c ${HESRC})
 target_include_directories(rg_psx PRIVATE ${FO} ${FO}/he ${L}/zlib)
 target_compile_definitions(rg_psx PRIVATE EMU_COMPILE EMU_LITTLE_ENDIAN NDEBUG)
+if("$ENV{RG_LOJA}" STREQUAL "1")   # versão da Play Store: sem a BIOS do PlayStation (PSF e PSF2 não abrem)
+  target_compile_definitions(rg_psx PRIVATE RG_SEM_BIOS)
+endif()
 
 # ── GSF (Game Boy Advance): viogsf (VBA-M, de kode54) ──
 set(VG ${FO}/viogsf/vbam)

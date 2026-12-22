@@ -13,7 +13,9 @@
 #include "he/iop.h"
 #include "he/r3000.h"
 #include "he/bios.h"
+#ifndef RG_SEM_BIOS
 #include "he/hebios_z.h"
+#endif
 
 #ifdef _MSC_VER
 #define strncasecmp _strnicmp
@@ -49,6 +51,9 @@ static uint8_t* fs[16]; static uint32_t fsTam[16]; static int nFs = 0;   // áre
 static uint32_t le32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
 
 int psx_rg_begin(void) {
+#ifdef RG_SEM_BIOS
+  (void)bios; return -1;   /* versão da Play Store: sem a BIOS */
+#else
   if (!bios) {
     uLongf n = HEBIOS_RAW;
     bios = (unsigned char*)malloc(HEBIOS_RAW);
@@ -67,6 +72,7 @@ int psx_rg_begin(void) {
   nFs = 0;
   psx_rg_mute2(0, 0);
   return 0;
+#endif
 }
 
 // ── PSF2: sistema de arquivos virtual (especificação do PSF2, Neill Corlett) ──

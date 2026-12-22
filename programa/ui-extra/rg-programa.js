@@ -46,7 +46,7 @@
         if (onde) h['rg-caminho'] = encodeURIComponent(onde);
         return T.core.invoke('salvar_arquivo', new Uint8Array(b), { headers: h }).then(function (c) { aviso((pt ? 'Salvo em ' : 'Saved to ') + c); });
       });
-    }).catch(function (e) { aviso((pt ? 'Não deu para salvar: ' : 'Could not save: ') + e, true); });
+    }).catch(function (e) { if (ANDROID && window.rgAndroidPede) window.rgAndroidPede('acesso_arquivos'); aviso((pt ? 'Não deu para salvar: ' : 'Could not save: ') + e, true); });
   }
   function eDownload(a) { return a && a.download && /^(blob:|data:)/.test(a.href || ''); }
   var clique = HTMLAnchorElement.prototype.click;
@@ -77,14 +77,38 @@
   function ok() { return Promise.resolve('granted'); }
   // os métodos ficam no protótipo: o Chiptune Player guarda a pasta no IndexedDB (só os dados viajam: tipo,
   // nome e caminho) e, ao abrir o programa de novo, rgHandleDe devolve a pasta pronta para usar
+  // Android, versão da Play Store: as pastas e os arquivos são os que a pessoa escolhe no seletor do próprio Android
+  // (sem a permissão de "todos os arquivos"). A ponte é window.RgSaf (Arquivos.kt); o "caminho" é "saf:pasta|documento".
+  var SAF = window.RG_LOJA && window.RgSaf || null, safEspera = null;
+  function eSaf(c) { return String(c).indexOf('saf:') === 0; }
+  function falta(m) { var e = new Error(m); e.name = 'NotFoundError'; return e; }
+  function safListar(c) {
+    return new Promise(function (sim, nao) { setTimeout(function () {
+      var r = null; try { r = JSON.parse(SAF.listar(c)); } catch (e) {}
+      if (r) sim(r); else nao(falta(L('A pasta não está mais acessível: abra ela de novo.', 'The folder is no longer accessible: open it again.')));
+    }, 0); });
+  }
+  function safAcha(c, n, dir) { return safListar(c).then(function (r) { for (var i = 0; i < r.length; i++) if (r[i].n === n && !!r[i].d === dir) return r[i]; throw falta(n); }); }
+  function safLer(c) {
+    return new Promise(function (sim, nao) { setTimeout(function () {
+      var s = ''; try { s = SAF.ler(c); } catch (e) {}
+      if (!s) return nao(falta(L('O arquivo não está mais acessível: abra a pasta de novo.', 'The file is no longer accessible: open the folder again.')));
+      var b = atob(s.slice(1)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); sim(u);
+    }, 0); });
+  }
+  function safPede(soPasta) {
+    if (safEspera) { safEspera.nao(aborta()); safEspera = null; }
+    return new Promise(function (sim, nao) { safEspera = { sim: sim, nao: nao }; if (soPasta) SAF.escolherPasta(); else SAF.escolherArquivos(); });
+  }
+  window.rgSafEscolhido = function (r) { var e = safEspera; safEspera = null; if (e) { if (r && r.length) e.sim(r); else e.nao(aborta()); } };
   function Arq(c, nome) { this.kind = 'file'; this.name = nome; this.rgCaminho = c; }
   Arq.prototype.queryPermission = ok; Arq.prototype.requestPermission = ok;
-  Arq.prototype.getFile = function () { var nome = this.name; return inv('ler_arquivo', { caminho: this.rgCaminho }).then(function (b) { return new File([b instanceof ArrayBuffer ? b : new Uint8Array(b)], nome); }); };
+  Arq.prototype.getFile = function () { var nome = this.name; if (eSaf(this.rgCaminho)) return safLer(this.rgCaminho).then(function (b) { return new File([b], nome); }); return inv('ler_arquivo', { caminho: this.rgCaminho }).then(function (b) { return new File([b instanceof ArrayBuffer ? b : new Uint8Array(b)], nome); }); };
   function Pasta(c, nome) { this.kind = 'directory'; this.name = nome; this.rgCaminho = c; }
   Pasta.prototype.queryPermission = ok; Pasta.prototype.requestPermission = ok;
   Pasta.prototype.values = function () {
     var c = this.rgCaminho, lst = null, i = 0;
-    var p = inv('listar_pasta', { caminho: c }).then(function (r) {
+    var p = eSaf(c) ? safListar(c).then(function (r) { lst = r.map(function (x) { return x.d ? pasta(x.c, x.n) : arq(x.c, x.n); }); }) : inv('listar_pasta', { caminho: c }).then(function (r) {
       lst = r.dirs.map(function (d) { return pasta(junta(c, d), d); }).concat(r.arqs.map(function (a) { return arq(junta(c, a.n), a.n); }));
     });
     var it = { next: function () { return p.then(function () { return i < lst.length ? { done: false, value: lst[i++] } : { done: true, value: undefined }; }); } };
@@ -92,8 +116,8 @@
     return it;
   };
   Pasta.prototype.entries = function () { var v = this.values(); return { next: function () { return v.next().then(function (r) { return r.done ? r : { done: false, value: [r.value.name, r.value] }; }); } }; };
-  Pasta.prototype.getDirectoryHandle = function (n) { return Promise.resolve(pasta(junta(this.rgCaminho, n), n)); };
-  Pasta.prototype.getFileHandle = function (n) { return Promise.resolve(arq(junta(this.rgCaminho, n), n)); };
+  Pasta.prototype.getDirectoryHandle = function (n) { if (eSaf(this.rgCaminho)) return safAcha(this.rgCaminho, n, true).then(function (x) { return pasta(x.c, x.n); }); return Promise.resolve(pasta(junta(this.rgCaminho, n), n)); };
+  Pasta.prototype.getFileHandle = function (n) { if (eSaf(this.rgCaminho)) return safAcha(this.rgCaminho, n, false).then(function (x) { return arq(x.c, x.n); }); return Promise.resolve(arq(junta(this.rgCaminho, n), n)); };
   function arq(c, nome) { return new Arq(c, nome); }
   function pasta(c, nome) { return new Pasta(c, nome); }
   function nomeDe(c) { return String(c).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || c; }
@@ -106,6 +130,7 @@
     if (!ANDROID) return dialogo({ directory: true, multiple: false, title: L('Pasta de músicas', 'Music folder') }).then(function (c) {
       if (!c) throw aborta(); return pasta(c, nomeDe(c));
     });
+    if (SAF) return safPede(true).then(function (r) { return pasta(r[0].c, r[0].n); });
     return escolher(true).then(function (c) { return pasta(c, nomeDe(c)); });
   };
   window.showOpenFilePicker = function (o) {
@@ -113,6 +138,7 @@
       if (!cs || (Array.isArray(cs) && !cs.length)) throw aborta();
       return (Array.isArray(cs) ? cs : [cs]).map(function (c) { return arq(c, nomeDe(c)); });
     });
+    if (SAF) return safPede(false).then(function (r) { return r.map(function (x) { return arq(x.c, x.n); }); });
     return escolher(false).then(function (cs) { return cs.map(function (c) { return arq(c, nomeDe(c)); }); });
   };
 
