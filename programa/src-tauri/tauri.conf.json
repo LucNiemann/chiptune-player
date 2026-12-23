@@ -46,6 +46,14 @@
       "rgfurnace/*": "rgfurnace/"
     },
     "windows": {
+      "wix": {
+        "language": {
+          "pt-BR": {
+            "localePath": "wix/pt-BR.wxl"
+          },
+          "en-US": {}
+        }
+      },
       "nsis": {
         "installMode": "both",
         "languages": [

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization Culture="pt-br" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+<String Id="LaunchApp">Abrir o Chiptune Player</String>
+<String Id="DowngradeErrorMessage">Uma versão mais nova do Chiptune Player já está instalada.</String>
+<String Id="PathEnvVarFeature">Põe a pasta do Chiptune Player na variável PATH do sistema, para abrir o programa pelo terminal em qualquer pasta.</String>
+<String Id="InstallAppFeature">Instala o Chiptune Player.</String>
+</WixLocalization>
