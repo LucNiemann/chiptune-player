@@ -11,6 +11,7 @@ const L=__LISTA__;
 for(const c of L){sd=vd=0;med=[];load=som=vivo=0;ns=0;maior=0;qd=0;ini=performance.now();ult=ini;
  window.__TAURI__.event.emit('rg-abrir',[c]);
  await dorme(7000);
+ {const t0=performance.now();let n=-9,pr=0,ok=0,tot=0,lento=0;while(performance.now()-t0<3000){const a=performance.now();const b=await inv('nativo_quadro',{n:0,canais:true});lento=Math.max(lento,performance.now()-a);const f=new Float32Array(b instanceof ArrayBuffer?b:new Uint8Array(b).buffer);n=f[1];tot++;if(n>0&&f.slice(8+n).some(x=>Math.abs(x)>.002)){ok++;if(!pr)pr=performance.now()-t0}await dorme(10)}log('RES   direto: n='+n+' primeiro '+Math.round(pr)+' ms, com som '+ok+'/'+tot+', pedido mais lento '+Math.round(lento)+' ms; janela '+innerWidth+'x'+innerHeight+' vu='+[].slice.call(document.querySelectorAll('#rvis-modos button')).map(b=>b.textContent+(b.classList.contains('on')?'*':'')))}
  const cv=document.getElementById('rsc-cv');
  log('RES '+c.split('/').pop()+' | carregou '+Math.round(load)+' ms, canais vivos em '+Math.round(vivo)+' ms | canais/s '+(sd/7).toFixed(0)+' (n='+ns+') vis/s '+(vd/7).toFixed(0)+' | tela '+(qd/7).toFixed(0)+' q/s, maior trava '+Math.round(maior)+' ms | volume '+med.join(' ')+' | '+document.getElementById('rsc-t').textContent);}
 log('FIM');})()
