@@ -79,28 +79,29 @@
   // nome e caminho) e, ao abrir o programa de novo, rgHandleDe devolve a pasta pronta para usar
   // Android, versão da Play Store: as pastas e os arquivos são os que a pessoa escolhe no seletor do próprio Android
   // (sem a permissão de "todos os arquivos"). A ponte é window.RgSaf (Arquivos.kt); o "caminho" é "saf:pasta|documento".
-  var SAF = window.RG_LOJA && window.RgSaf || null, safEspera = null;
+  // No APK do site as pastas seguem pela lista daqui; "Abrir arquivo" usa o seletor do Android nas duas versões.
+  var PONTE = ANDROID && window.RgSaf || null, SAF = window.RG_LOJA && PONTE || null, safEspera = null;
   function eSaf(c) { return String(c).indexOf('saf:') === 0; }
   function falta(m) { var e = new Error(m); e.name = 'NotFoundError'; return e; }
   function safListar(c) {
     return new Promise(function (sim, nao) { setTimeout(function () {
-      var r = null; try { r = JSON.parse(SAF.listar(c)); } catch (e) {}
+      var r = null; try { r = JSON.parse(PONTE.listar(c)); } catch (e) {}
       if (r) sim(r); else nao(falta(L('A pasta não está mais acessível: abra ela de novo.', 'The folder is no longer accessible: open it again.')));
     }, 0); });
   }
   function safAcha(c, n, dir) { return safListar(c).then(function (r) { for (var i = 0; i < r.length; i++) if (r[i].n === n && !!r[i].d === dir) return r[i]; throw falta(n); }); }
   function safLer(c) {
     return new Promise(function (sim, nao) { setTimeout(function () {
-      var s = ''; try { s = SAF.ler(c); } catch (e) {}
+      var s = ''; try { s = PONTE.ler(c); } catch (e) {}
       if (!s) return nao(falta(L('O arquivo não está mais acessível: abra a pasta de novo.', 'The file is no longer accessible: open the folder again.')));
       var b = atob(s.slice(1)), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); sim(u);
     }, 0); });
   }
   function safPede(soPasta) {
     if (safEspera) { safEspera.nao(aborta()); safEspera = null; }
-    return new Promise(function (sim, nao) { safEspera = { sim: sim, nao: nao }; if (soPasta) SAF.escolherPasta(); else SAF.escolherArquivos(); });
+    return new Promise(function (sim, nao) { safEspera = { sim: sim, nao: nao }; if (soPasta) PONTE.escolherPasta(); else PONTE.escolherArquivos(); });
   }
-  window.rgSafEscolhido = function (r) { var e = safEspera; safEspera = null; if (e) { if (r && r.length) e.sim(r); else e.nao(aborta()); } };
+  window.rgSafEscolhido = function (r) { var e = safEspera; safEspera = null; if (e) { if (r === 'sem') { var x = new Error('sem seletor'); x.name = 'SemSeletor'; e.nao(x); } else if (r && r.length) e.sim(r); else e.nao(aborta()); } };
   function Arq(c, nome) { this.kind = 'file'; this.name = nome; this.rgCaminho = c; }
   Arq.prototype.queryPermission = ok; Arq.prototype.requestPermission = ok;
   Arq.prototype.getFile = function () { var nome = this.name; if (eSaf(this.rgCaminho)) return safLer(this.rgCaminho).then(function (b) { return new File([b], nome); }); return inv('ler_arquivo', { caminho: this.rgCaminho }).then(function (b) { return new File([b instanceof ArrayBuffer ? b : new Uint8Array(b)], nome); }); };
@@ -138,8 +139,10 @@
       if (!cs || (Array.isArray(cs) && !cs.length)) throw aborta();
       return (Array.isArray(cs) ? cs : [cs]).map(function (c) { return arq(c, nomeDe(c)); });
     });
-    if (SAF) return safPede(false).then(function (r) { return r.map(function (x) { return arq(x.c, x.n); }); });
-    return escolher(false).then(function (cs) { return cs.map(function (c) { return arq(c, nomeDe(c)); }); });
+    function lista() { return escolher(false).then(function (cs) { return cs.map(function (c) { return arq(c, nomeDe(c)); }); }); }
+    if (!PONTE) return lista();
+    // aparelho sem o seletor do Android (algumas TVs): a lista daqui
+    return safPede(false).then(function (r) { return r.map(function (x) { return arq(x.c, x.n); }); }, function (e) { if (e && e.name === 'SemSeletor' && !SAF) return lista(); throw e; });
   };
 
   // lista de pastas do celular: toque numa pasta para entrar; "Usar esta pasta" (ou marque arquivos e "Abrir")
@@ -156,7 +159,7 @@
       document.body.appendChild(ov);
       var cur = null, marcados = {}, iniciais = [];
       var bOk = ov.querySelector('[data-a=ok]');
-      function rotulo() { var n = Object.keys(marcados).length; bOk.textContent = n ? L('Abrir ' + n + ' arquivo(s)', 'Open ' + n + ' file(s)') : (cur ? L('Usar esta pasta', 'Use this folder') : L('Escolha uma pasta', 'Choose a folder')); bOk.disabled = !cur && !n; }
+      function rotulo() { var n = Object.keys(marcados).length; bOk.textContent = n ? L('Abrir ' + n + ' arquivo(s)', 'Open ' + n + ' file(s)') : !soPasta ? L('Escolha um arquivo', 'Choose a file') : cur ? L('Usar esta pasta', 'Use this folder') : L('Escolha uma pasta', 'Choose a folder'); bOk.disabled = !n && (!soPasta || !cur); bOk.style.opacity = bOk.disabled ? 0.5 : 1; }
       function item(txt, ico, fn, on) {
         var d = document.createElement('div'); d.style.cssText = 'padding:14px 16px;border-bottom:1px solid #0f1f0f;display:flex;gap:10px;align-items:center' + (on ? ';background:#123012' : '');
         d.innerHTML = '<span style="width:22px;text-align:center">' + ico + '</span><span style="flex:1;word-break:break-all"></span>'; d.lastChild.textContent = txt; d.onclick = fn; return d;
@@ -164,7 +167,7 @@
       function abre(c) {
         var l = ov.querySelector('[data-l]'); l.innerHTML = '<div style="padding:16px;color:#6a6">' + L('Lendo...', 'Reading...') + '</div>';
         if (c == null) {
-          cur = null; ov.querySelector('[data-c]').textContent = L('Escolha onde estão as músicas', 'Choose where your music is'); l.innerHTML = '';
+          cur = null; ov.querySelector('[data-c]').textContent = soPasta ? L('Escolha onde estão as músicas', 'Choose where your music is') : L('Entre na pasta e toque no arquivo', 'Go into the folder and tap the file'); l.innerHTML = '';
           iniciais.forEach(function (p) { l.appendChild(item(p, '&#128193;', function () { abre(p); })); }); rotulo(); return;
         }
         inv('listar_pasta', { caminho: c }).then(function (r) {

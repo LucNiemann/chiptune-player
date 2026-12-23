@@ -24,6 +24,8 @@ class Arquivos(private val tela: MainActivity) {
   }
   private fun manda(a: JSONArray) { tela.runOnUiThread { tela.web()?.evaluateJavascript("window.rgSafEscolhido&&window.rgSafEscolhido($a)", null) } }
   fun nada() = manda(JSONArray())
+  // aparelho sem o seletor do Android: a interface mostra a lista dela
+  fun semSeletor() { tela.runOnUiThread { tela.web()?.evaluateJavascript("window.rgSafEscolhido&&window.rgSafEscolhido('sem')", null) } }
   private fun guarda(u: Uri) { try { tela.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (e: Exception) { } }
   private fun nome(u: Uri): String {
     try {

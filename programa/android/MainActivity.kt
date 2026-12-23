@@ -30,12 +30,12 @@ class MainActivity : TauriActivity() {
   private val laco = Handler(Looper.getMainLooper())
   private var ultimo = ""
 
-  // versão da Play Store: pastas e arquivos pelo seletor do Android (Arquivos.kt)
+  // seletor do Android (Arquivos.kt): arquivos nas duas versões; pastas só na da Play Store
   private val arquivos = Arquivos(this)
   private val pedePasta = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> arquivos.escolheuPasta(u) }
   private val pedeArquivos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> arquivos.escolheuArquivos(l) }
   fun abrePasta() { runOnUiThread { try { pedePasta.launch(null) } catch (e: Exception) { arquivos.nada() } } }
-  fun abreArquivos() { runOnUiThread { try { pedeArquivos.launch(arrayOf("*/*")) } catch (e: Exception) { arquivos.nada() } } }
+  fun abreArquivos() { runOnUiThread { try { pedeArquivos.launch(arrayOf("*/*")) } catch (e: Exception) { arquivos.semSeletor() } } }
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.addJavascriptInterface(arquivos, "RgSaf")   // antes de a página carregar
