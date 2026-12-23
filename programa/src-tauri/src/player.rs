@@ -77,7 +77,7 @@ pub struct Estado {
     eq_on: bool,
     pub pausado: bool,
     pub sr: u32,
-    tap: VecDeque<f32>,
+    tap: VecDeque<[f32; 2]>,   // esquerdo e direito
     tap_fim: u64,             // quadro (do contador de renderizados) da última amostra do tap
     pub tempo: crate::tempo::Tempo,   // velocidade e tom
 }
@@ -186,9 +186,26 @@ impl Player {
         for i in 0..n {
             let q = t as i64 - n as i64 + i as i64;   // quadro que queremos
             let k = q - (fim as i64 - len as i64);
-            if k >= 0 && (k as u64) < len { v[i] = e.tap[k as usize]; }
+            if k >= 0 && (k as u64) < len { let a = e.tap[k as usize]; v[i] = (a[0] + a[1]) * 0.5; }
         }
         v
+    }
+
+    /// VU meter: [RMS esq., RMS dir., pico esq., pico dir.] do que está saindo agora (antes do volume, últimos ~45 ms)
+    pub fn niveis(&self) -> [f32; 4] {
+        let t = self.tocados.load(Ordering::Relaxed);
+        let e = self.estado.lock().unwrap();
+        let (n, len) = (2048i64, e.tap.len() as i64);
+        let ini = e.tap_fim as i64 - len;
+        let mut o = [0f32; 4];
+        for q in (t as i64 - n)..(t as i64) {
+            let k = q - ini;
+            if k < 0 || k >= len { continue; }
+            let a = e.tap[k as usize];
+            for c in 0..2 { o[c] += a[c] * a[c]; o[c + 2] = o[c + 2].max(a[c].abs()); }
+        }
+        for c in 0..2 { o[c] = (o[c] / n as f32).sqrt(); }
+        o
     }
 
     pub fn abrir(&self, cls: Cls, dados: Vec<u8>, nome: &str, sub: i32, voltas: u32, pdx: Option<(String, Vec<u8>)>) -> Result<(), String> {
@@ -283,7 +300,7 @@ impl Estado {
         // guarda o som (antes do volume) para o espectro e o osciloscópio da interface
         for i in 0..n {
             if self.tap.len() >= TAP_N { self.tap.pop_front(); }
-            self.tap.push_back((l[i] + r[i]) * 0.5);
+            self.tap.push_back([l[i], r[i]]);
         }
         self.tap_fim = quadro + n as u64;
         // equalizador + volume (com rampa curta, sem estalo) + limitador

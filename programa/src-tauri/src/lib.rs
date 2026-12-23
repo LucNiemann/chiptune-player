@@ -145,6 +145,10 @@ fn nativo_amostras(n: usize, p: tauri::State<Player>) -> tauri::ipc::Response {
     tauri::ipc::Response::new(b)
 }
 
+/// níveis esquerdo e direito para o VU meter
+#[tauri::command]
+fn nativo_niveis(p: tauri::State<Player>) -> [f32; 4] { p.niveis() }
+
 /// arquivos passados ao abrir o programa (duplo clique num .nsf, "Abrir com...")
 #[tauri::command]
 fn arquivos_iniciais() -> Vec<String> {
@@ -430,7 +434,7 @@ pub fn run() {
             miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_cmd, nativo_amostras, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]
