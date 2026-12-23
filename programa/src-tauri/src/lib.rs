@@ -6,6 +6,7 @@
 // A janela é a mesma interface do Chiptune Player do site (ui/), e o som dos formatos de chip sai do motor
 // nativo (motor.rs + player.rs). Os outros formatos (PSF, GSF, 2SF, USF, SSF, SNSF, Furnace, SAP, AHX,
 // OpenMPT) continuam tocando pelos motores do player web dentro da janela, até ganharem versão nativa.
+pub mod canais;
 pub mod furnace;
 pub mod gz;
 pub mod motor;
@@ -32,19 +33,23 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use tauri::{Emitter, Manager};
 
-struct Dados { musica: Vec<u8>, pdx: Option<(String, Vec<u8>)> }
+// a música pedida por último (id) e a que foi medida (para terminar de medir depois que ela já estiver tocando)
+struct Dados { musica: Vec<u8>, pdx: Option<(String, Vec<u8>)>, id: u32, medida: Option<std::sync::Arc<Vec<u8>>> }
+/// abrir e medir mexem nos motores em C, que têm estado global: um de cada vez
+static MOTORES: Mutex<()> = Mutex::new(());
 
 /// bytes do arquivo (vêm crus, sem passar por JSON): 'musica' ou 'pdx' (samples do MDX), no cabeçalho rg-slot
-#[tauri::command]
-fn nativo_dados(req: tauri::ipc::Request, dados: tauri::State<Mutex<Dados>>) -> Result<(), String> {
+/// (async = fora da linha da janela, como tudo que pode demorar: a janela nunca para esperando). Devolve o número do pedido.
+#[tauri::command(async)]
+fn nativo_dados(req: tauri::ipc::Request, dados: tauri::State<Mutex<Dados>>) -> Result<u32, String> {
     let tauri::ipc::InvokeBody::Raw(b) = req.body() else { return Err("esperava bytes".into()) };
     let slot = req.headers().get("rg-slot").and_then(|v| v.to_str().ok()).unwrap_or("musica").to_string();
     let mut d = dados.lock().unwrap();
     if slot == "pdx" {
         let nome = desfazer_url(req.headers().get("rg-nome").and_then(|v| v.to_str().ok()).unwrap_or(""));
         d.pdx = Some((nome, b.clone()));
-    } else { d.musica = b.clone(); d.pdx = None; }
-    Ok(())
+    } else { d.musica = b.clone(); d.id = d.id.wrapping_add(1); }
+    Ok(d.id)
 }
 
 /// o nome vem com encodeURIComponent (cabeçalho só aceita ASCII)
@@ -70,12 +75,13 @@ fn info(p: &Player, voltas: u32) -> Value {
 #[tauri::command]
 fn nativo_suporta(ext: String) -> bool { Cls::da_extensao(&ext).is_some() }
 
-#[tauri::command]
-fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>, app: tauri::AppHandle) -> Result<Value, String> {
+#[tauri::command(async)]
+fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, id: Option<u32>, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>, app: tauri::AppHandle) -> Result<Value, String> {
     #[cfg(not(desktop))]
     let _ = &app;
     let cls = Cls::da_extensao(&ext).ok_or("formato não suportado no player nativo")?;
-    let (musica, pdx) = { let mut d = dados.lock().unwrap(); (std::mem::take(&mut d.musica), d.pdx.take()) };
+    let _um = MOTORES.lock().unwrap_or_else(|e| e.into_inner());
+    let (musica, pdx) = { let mut d = dados.lock().unwrap(); if id.map(|i| i != d.id).unwrap_or(false) { return Err("outra música foi pedida".into()); } (std::mem::take(&mut d.musica), d.pdx.take()) };
     registra(&format!("abrir {} ({}, {} bytes, faixa {})", nome, cls.nome(), musica.len(), sub));
     // (PC) guarda uma cópia para a forma de onda, calculada num processo à parte (pc.rs)
     #[cfg(desktop)]
@@ -86,18 +92,57 @@ fn nativo_abrir(ext: String, nome: String, sub: i32, voltas: u32, p: tauri::Stat
 
 /// normalização de volume: mede a música que está em `nativo_dados` (sem tirar de lá: o nativo_abrir vem depois) tocando
 /// sem som, o mais rápido possível, até `ms`; a faixa que estava tocando para (os motores em C têm estado global)
-#[tauri::command]
-fn nativo_medir(ext: String, nome: String, sub: i32, ms: f64, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>) -> Result<Value, String> {
+/// teto: tempo máximo de espera (ms). Se não der tempo, volta "cortada" e o nativo_volume termina a conta com a música tocando
+#[tauri::command(async)]
+fn nativo_medir(ext: String, nome: String, sub: i32, ms: f64, teto: Option<f64>, id: Option<u32>, p: tauri::State<Player>, dados: tauri::State<Mutex<Dados>>) -> Result<Value, String> {
     let cls = Cls::da_extensao(&ext).ok_or("formato não suportado no player nativo")?;
-    let (musica, pdx) = { let d = dados.lock().unwrap(); (d.musica.clone(), d.pdx.clone()) };
+    let _um = MOTORES.lock().unwrap_or_else(|e| e.into_inner());
+    let (musica, pdx) = { let mut d = dados.lock().unwrap(); if id.map(|i| i != d.id).unwrap_or(false) { return Err("outra música foi pedida".into()); } d.medida = Some(std::sync::Arc::new(d.musica.clone())); (d.musica.clone(), d.pdx.clone()) };
     p.parar();
     let sr = p.estado.lock().unwrap().sr;
     let t0 = std::time::Instant::now();
     let mut m = Motor::abrir(cls, musica, &nome, sub, 1, sr, pdx, p.pasta.clone())?;
-    let (p90, pico, secs) = m.medir_volume(ms.clamp(1000.0, 300000.0), sr as f64);
+    let (p90, pico, secs, cortada) = m.medir_volume(ms.clamp(1000.0, 300000.0), sr as f64, teto.map(|t| std::time::Duration::from_millis(t.max(0.0) as u64)));
     drop(m);
     registra(&format!("volume medido: {} ({:?} LUFS, pico {:.1} dB, {:.0} s em {} ms)", nome, p90.map(|v| (v * 10.0).round() / 10.0), pico, secs, t0.elapsed().as_millis()));
-    Ok(serde_json::json!({ "p90": p90, "peakDb": pico, "secs": secs }))
+    Ok(serde_json::json!({ "p90": p90, "peakDb": pico, "secs": secs, "cortada": cortada }))
+}
+
+/// termina a medida de volume num processo à parte, com a música já tocando (só no PC)
+#[tauri::command]
+async fn nativo_volume(ext: String, nome: String, sub: i32, ms: f64, p: tauri::State<'_, Player>, dados: tauri::State<'_, Mutex<Dados>>) -> Result<Value, String> {
+    let Some(d) = dados.lock().unwrap().medida.clone() else { return Err("nada para medir".into()) };
+    #[cfg(not(desktop))]
+    { let _ = (ext, nome, sub, ms, p, d); return Err("só no PC".into()); }
+    #[cfg(desktop)]
+    {
+        let pasta = p.pasta.clone();
+        let s = tauri::async_runtime::spawn_blocking(move || pc::ajudante("volume", &d, &[ext, nome, sub.to_string(), format!("{}", ms), pasta.display().to_string()], 90)).await.map_err(|e| e.to_string())??;
+        serde_json::from_str(s.trim()).map_err(|_| "não mediu".to_string())
+    }
+}
+
+/// o processo à parte (--rg-volume arquivo ext nome sub ms pasta)
+pub fn volume_cli(a: &[String]) {
+    pc::baixa_prioridade();
+    let g = |i: usize| a.get(i).cloned().unwrap_or_default();
+    let Some(cls) = Cls::da_extensao(&g(1)) else { return };
+    let d = std::fs::read(g(0)).unwrap_or_default();
+    let Ok(mut m) = Motor::abrir(cls, d, &g(2), g(3).parse().unwrap_or(0), 1, 44100, None, g(5).into()) else { return };
+    let (p90, pico, secs, _) = m.medir_volume(g(4).parse().unwrap_or(120000.0), 44100.0, None);
+    println!("{}", json!({ "p90": p90, "peakDb": pico, "secs": secs }));
+}
+
+/// um quadro da tela, tudo do mesmo instante: [amostras, canais, janela, RMS e, RMS d, pico e, pico d, 0], as amostras (mono),
+/// a fração do gatilho de cada canal e a janela de cada canal, em f32 cru. Canais: -1 = abrindo, 0 = não separa
+#[tauri::command(async)]
+fn nativo_quadro(n: usize, canais: bool, p: tauri::State<Player>) -> Result<tauri::ipc::Response, String> {
+    let (v, nv, ag) = p.quadro(n.min(16384));
+    let j = match (canais, ag) { (true, Some(a)) => canais::quadro(&a), _ => canais::Janela { n: 0, frac: vec![], dados: vec![] } };
+    let cab = [v.len() as f32, j.n as f32, canais::W as f32, nv[0], nv[1], nv[2], nv[3], 0.0];
+    let mut b = Vec::with_capacity((8 + v.len() + j.frac.len() + j.dados.len()) * 4);
+    for x in cab.iter().chain(&v).chain(&j.frac).chain(&j.dados) { b.extend_from_slice(&x.to_le_bytes()); }
+    Ok(tauri::ipc::Response::new(b))
 }
 
 /// comandos: {op: dur|seek|pause|resume|stop|volume|eq|mask|sub|loops|speed|info, ...}
@@ -156,13 +201,13 @@ fn arquivos_iniciais() -> Vec<String> {
 }
 
 /// lê um arquivo do computador (para a lista LOCAL e o duplo clique)
-#[tauri::command]
+#[tauri::command(async)]
 fn ler_arquivo(caminho: String) -> Result<tauri::ipc::Response, String> {
     std::fs::read(&caminho).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
 }
 
 /// grava um download (áudio convertido, arquivo com tags) em Downloads/Chiptune Player; devolve o caminho
-#[tauri::command]
+#[tauri::command(async)]
 fn salvar_arquivo(req: tauri::ipc::Request, app: tauri::AppHandle) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(b) = req.body() else { return Err("esperava bytes".into()) };
     let nome = desfazer_url(req.headers().get("rg-nome").and_then(|v| v.to_str().ok()).unwrap_or("arquivo"));
@@ -217,7 +262,7 @@ fn pasta_downloads(app: &tauri::AppHandle) -> std::path::PathBuf {
 }
 
 /// conteúdo de uma pasta (uma camada): pastas e arquivos, para abrir pastas inteiras de música
-#[tauri::command]
+#[tauri::command(async)]
 fn listar_pasta(caminho: String) -> Result<Value, String> {
     let mut dirs = vec![]; let mut arqs = vec![];
     for e in std::fs::read_dir(&caminho).map_err(|e| e.to_string())?.flatten() {
@@ -275,7 +320,7 @@ fn iniciar_midia(app: &tauri::App) -> Midia {
 }
 
 /// saídas de som do sistema (MAIS > Saída de áudio): a lista, a padrão e a escolhida (null = padrão)
-#[tauri::command]
+#[tauri::command(async)]
 fn saidas_audio() -> serde_json::Value {
     let (lista, padrao, atual) = player::saidas();
     serde_json::json!({ "lista": lista, "padrao": padrao, "atual": atual })
@@ -406,6 +451,7 @@ pub(crate) fn atualizar_agora(app: &tauri::AppHandle, manual: bool, deixada: &st
 /// processo à parte (o próprio programa com --rg-onda): renderiza a faixa e escreve os picos em JSON
 /// args: arquivo ext nome sub dur_ms n pasta
 pub fn onda_cli(a: &[String]) {
+    pc::baixa_prioridade();
     let g = |i: usize| a.get(i).cloned().unwrap_or_default();
     let dados = std::fs::read(g(0)).unwrap_or_default();
     let Some(cls) = Cls::da_extensao(&g(1)) else { println!("[]"); return; };
@@ -486,7 +532,7 @@ pub fn run() {
             };
             let p = Player::novo(pasta, Box::new(ev), true).map_err(|e| Box::<dyn std::error::Error>::from(e))?;
             app.manage(p);
-            app.manage(Mutex::new(Dados { musica: vec![], pdx: None }));
+            app.manage(Mutex::new(Dados { musica: vec![], pdx: None, id: 0, medida: None }));
             if let Ok(js) = std::env::var("RG_TESTE").map(|f| std::fs::read_to_string(f).unwrap_or_default()) {
                 let w = app.get_webview_window("main").unwrap();
                 std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(6)); let _ = w.eval(&js); });
@@ -503,7 +549,7 @@ pub fn run() {
             miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_volume, nativo_quadro, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]

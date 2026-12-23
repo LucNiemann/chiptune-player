@@ -470,7 +470,9 @@ impl Motor {
     /// Normalização de volume (análise prévia): toca sem som, o mais rápido possível, até `ms` (ou o fim) e mede o volume
     /// das partes altas com a mesma conta do player do site (loudness K-weighted, ITU-R BS.1770, janelas de 3 s,
     /// percentil 90) e o pico. Devolve (p90 em LUFS, pico em dBFS, segundos medidos).
-    pub fn medir_volume(&mut self, ms: f64, sr: f64) -> (Option<f64>, f64, f64) {
+    /// teto: tempo máximo de espera; passou dele (com pelo menos 2 s de música medidos), devolve o que já deu e true no fim
+    pub fn medir_volume(&mut self, ms: f64, sr: f64, teto: Option<std::time::Duration>) -> (Option<f64>, f64, f64, bool) {
+        let t0 = std::time::Instant::now(); let mut cortada = false;
         struct Bq { b: [f64; 3], a: [f64; 2], x: [f64; 2], y: [f64; 2] }
         impl Bq { fn f(&mut self, x: f64) -> f64 { let y = self.b[0] * x + self.b[1] * self.x[0] + self.b[2] * self.x[1] - self.a[0] * self.y[0] - self.a[1] * self.y[1]; self.x = [x, self.x[0]]; self.y = [y, self.y[0]]; y } }
         let kf = |sr: f64| -> (Bq, Bq) {
@@ -501,6 +503,7 @@ impl Motor {
             }
             feito += N;
             if (s / (2.0 * N as f64)).sqrt() < 0.0008 { silencio += N as f64 / sr; } else { ouviu = true; silencio = 0.0; }
+            if let Some(t) = teto { if feito as f64 > sr * 2.0 && t0.elapsed() > t { cortada = true; break; } }
             if fim || (ouviu && silencio > 4.0) || (!ouviu && feito as f64 > sr * 20.0) { break; }
         }
         if acc_n > por_seg / 4 { seg.push(acc / acc_n as f64); }
@@ -515,7 +518,7 @@ impl Motor {
         }
         st.sort_by(|a, b| a.partial_cmp(b).unwrap());
         let p90 = if st.is_empty() { None } else { Some(st[((st.len() as f64 * 0.9) as usize).min(st.len() - 1)]) };
-        (p90, 20.0 * (pico + 1e-9).log10(), feito as f64 / sr)
+        (p90, 20.0 * (pico + 1e-9).log10(), feito as f64 / sr, cortada)
     }
 
     pub fn render(&mut self, l: &mut [f32], r: &mut [f32]) -> bool {

@@ -15,7 +15,7 @@ const SILENCIO_FIM_MS: f64 = 4000.0;     // silêncio contínuo (depois de já t
 const SEM_SOM_FIM_MS: f64 = 15000.0;     // faixa que nunca soou
 const BLOCO: usize = 1024;               // quadros por bloco renderizado
 const ADIANTE_S: f64 = 0.30;             // quanto fica pronto adiante (mudo/solo e busca respondem rápido)
-const TAP_N: usize = 16384;              // últimas amostras (antes do volume) para o espectro e o osciloscópio
+const TAP_N: usize = 32768;              // últimas amostras (antes do volume) para o espectro e o osciloscópio
 
 /// filtro peaking (o mesmo BiquadFilter 'peaking' do WebAudio)
 #[derive(Clone)]
@@ -64,6 +64,11 @@ pub struct Faixa {
     ouviu: bool,
     silencio_ms: f64,
     renderizado_ms: f64,
+    dados: Option<Arc<Vec<u8>>>,  // o arquivo, para o osciloscópio por canal (canais.rs)
+    serie: u32,                   // número da música (muda a cada abertura)
+    epoca: u32,                   // muda a cada salto (abrir, buscar, trocar de subfaixa)
+    origem_ms: f64,               // o ponto da música depois do salto
+    fonte_q: u64,                 // quadros da música feitos desde o salto
     fim_quadro: Option<u64>,
     fim_enviado: bool,
 }
@@ -90,6 +95,23 @@ pub struct Player {
     limpar: Arc<AtomicBool>,
     pausa: Arc<AtomicBool>,
     pub pasta: PathBuf,
+}
+
+// ── o relógio do som: que quadro está saindo na caixa de som neste instante ──
+// A placa pede o som em blocos (10 ms ou mais) e ainda leva um tempo para tocar cada um: sem esta conta o desenho andaria
+// aos trancos e adiantado. Guardados no começo de cada pedido: o quadro, a hora e a demora que a placa informa.
+static REL_Q: AtomicU64 = AtomicU64::new(0);
+static REL_T: AtomicU64 = AtomicU64::new(0);
+static REL_LAT: AtomicU64 = AtomicU64::new(0);
+static EPOCA: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
+fn agora_us() -> u64 {
+    static T0: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    T0.get_or_init(std::time::Instant::now).elapsed().as_micros() as u64 + 1
+}
+fn rel_marca(q: u64, lat: Option<Duration>) {
+    REL_Q.store(q, Ordering::Relaxed);
+    REL_LAT.store(lat.map(|d| d.as_micros() as u64).unwrap_or(0).min(400_000), Ordering::Relaxed);
+    REL_T.store(agora_us(), Ordering::Release);
 }
 
 // o cpal::Stream não é Send em todas as plataformas, mas o Player fica parado num lugar só (estado do Tauri)
@@ -175,6 +197,40 @@ impl Player {
     pub fn tocados(&self) -> u64 { self.tocados.load(Ordering::Relaxed) }
     pub fn prontos(&self) -> u64 { self.prontos.load(Ordering::Relaxed) }
 
+    /// o quadro que está saindo na caixa de som agora (com a demora da placa descontada)
+    pub fn tocando(&self, sr: u32) -> u64 {
+        let t = self.tocados.load(Ordering::Relaxed);
+        let h = REL_T.load(Ordering::Acquire);
+        if h == 0 || self.pausa.load(Ordering::Relaxed) { return t; }
+        let d = agora_us().saturating_sub(h) as f64 - REL_LAT.load(Ordering::Relaxed) as f64;
+        let q = REL_Q.load(Ordering::Relaxed) as f64 + d / 1e6 * sr as f64;
+        // nunca passa do que já foi para a placa, nem fica mais de meio segundo atrás
+        (q.max(0.0) as u64).clamp(t.saturating_sub(sr as u64 / 2), t)
+    }
+
+    /// tudo o que a tela precisa, do mesmo instante: `n` amostras (mono), os níveis do VU e o ponto da música para os canais
+    pub fn quadro(&self, n: usize) -> (Vec<f32>, [f32; 4], Option<crate::canais::Agora>) {
+        let e = self.estado.lock().unwrap();
+        let t = self.tocando(e.sr);
+        let (fim, len) = (e.tap_fim as i64, e.tap.len() as i64);
+        let ini = fim - len;
+        let mut v = vec![0f32; n];
+        for i in 0..n { let k = t as i64 - n as i64 + i as i64 - ini; if k >= 0 && k < len { let a = e.tap[k as usize]; v[i] = (a[0] + a[1]) * 0.5; } }
+        let mut o = [0f32; 4];
+        for q in t as i64 - 2048..t as i64 {
+            let k = q - ini; if k < 0 || k >= len { continue; }
+            let a = e.tap[k as usize];
+            for c in 0..2 { o[c] += a[c] * a[c]; o[c + 2] = o[c + 2].max(a[c].abs()); }
+        }
+        for c in 0..2 { o[c] = (o[c] / 2048.0).sqrt(); }
+        let vel = if e.tempo.ativo { e.tempo.speed } else { 1.0 };
+        let ag = e.faixa.as_ref().and_then(|f| f.dados.as_ref().map(|d| {
+            let lag = (self.prontos.load(Ordering::Relaxed).saturating_sub(t)) as f64 * vel;
+            crate::canais::Agora { serie: f.serie, sub: f.motor.subfaixa(), epoca: f.epoca, origem_ms: f.origem_ms, q: (f.fonte_q as f64 - lag).max(0.0) as u64, cls: f.motor.cls.nome(), sr: e.sr, dados: d.clone() }
+        }));
+        (v, o, ag)
+    }
+
     /// as últimas `n` amostras (mono, antes do volume) que estão saindo na caixa de som agora
     pub fn amostras(&self, n: usize) -> Vec<f32> {
         let t = self.tocados.load(Ordering::Relaxed);
@@ -211,9 +267,13 @@ impl Player {
     pub fn abrir(&self, cls: Cls, dados: Vec<u8>, nome: &str, sub: i32, voltas: u32, pdx: Option<(String, Vec<u8>)>) -> Result<(), String> {
         let sr = { let mut e = self.estado.lock().unwrap(); e.faixa = None; e.sr };   // fecha a anterior antes de abrir (estado global do C)
         self.esvaziar();
+        let copia = if cfg!(desktop) && crate::canais::separa(cls.nome()) { Some(Arc::new(dados.clone())) } else { None };
         let motor = Motor::abrir(cls, dados, nome, sub, voltas, sr, pdx, self.pasta.clone())?;
+        let copia = if crate::canais::separa(motor.cls.nome()) { copia } else { None };
+        let ep = EPOCA.fetch_add(1, Ordering::Relaxed);
         let mut e = self.estado.lock().unwrap();
         e.faixa = Some(Faixa {
+            dados: copia, serie: ep, epoca: ep, origem_ms: 0.0, fonte_q: 0,
             motor, voltas: voltas.max(1), dur_ms: 0.0, proprio: false, report_ms: 0.0, fade_ms: FADE_MS,
             relogio_ms: 0.0, pos_render: 0.0, fading: false, fade_ini: 0.0, ouviu: false, silencio_ms: 0.0,
             renderizado_ms: 0.0, fim_quadro: None, fim_enviado: false,
@@ -230,6 +290,7 @@ impl Player {
         if let Some(f) = e.faixa.as_mut() {
             f.motor.seek(ms);
             f.fading = false; f.fim_quadro = None; f.fim_enviado = false; f.silencio_ms = 0.0; f.relogio_ms = ms; f.pos_render = ms;
+            f.epoca = EPOCA.fetch_add(1, Ordering::Relaxed); f.origem_ms = ms.max(0.0); f.fonte_q = 0;
         }
     }
 
@@ -240,6 +301,7 @@ impl Player {
             f.motor.tocar_subfaixa(i);
             f.fading = false; f.fim_quadro = None; f.fim_enviado = false; f.ouviu = false; f.silencio_ms = 0.0;
             f.renderizado_ms = 0.0; f.relogio_ms = 0.0; f.pos_render = 0.0;
+            f.epoca = EPOCA.fetch_add(1, Ordering::Relaxed); f.origem_ms = 0.0; f.fonte_q = 0;
         }
     }
 
@@ -322,7 +384,7 @@ fn fonte(f: &mut Faixa, sr: f64, l: &mut [f32], r: &mut [f32], quadro: u64) {
     if f.fim_quadro.is_some() { l.fill(0.0); r.fill(0.0); }
     else {
         let mut fim = f.motor.render(l, r);
-        f.relogio_ms += ms;
+        f.relogio_ms += ms; f.fonte_q += n as u64;
         // VGM com loop e durações medidas: posição pelo próprio relógio (o motor volta a contar do início do loop)
         let pos = if f.proprio { f.relogio_ms } else { f.motor.pos_ms() };
         f.pos_render = pos;
@@ -506,7 +568,9 @@ fn abrir_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar:
         ($t:ty, $conv:expr) => {
             {
             let mut rs: (f64, (f32, f32), (f32, f32)) = (1.0, (0.0, 0.0), (0.0, 0.0));   // reamostragem: fração, quadro anterior, próximo
-            dev.build_output_stream(&conf, move |out: &mut [$t], _: &cpal::OutputCallbackInfo| {
+            dev.build_output_stream(&conf, move |out: &mut [$t], info: &cpal::OutputCallbackInfo| {
+                let hora = info.timestamp();
+                rel_marca(tocados.load(Ordering::Relaxed), hora.playback.duration_since(&hora.callback));
                 if limpar.load(Ordering::Relaxed) {
                     if let Ok(mut q) = fila.try_lock() { q.clear(); }
                     limpar.store(false, Ordering::Relaxed);

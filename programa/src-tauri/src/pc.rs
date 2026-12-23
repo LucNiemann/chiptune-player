@@ -238,26 +238,56 @@ pub async fn nativo_onda(dur_ms: f64, n: usize, ult: tauri::State<'_, Ultima>, p
 #[cfg(desktop)]
 async fn onda_pc(ext: String, nome: String, sub: i32, dur_ms: f64, n: usize, dados: Vec<u8>, pasta: std::path::PathBuf) -> Result<Vec<f32>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let arq = std::env::temp_dir().join(format!("rg-onda-{}.bin", std::process::id()));
-        std::fs::write(&arq, &dados).map_err(|e| e.to_string())?;
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        let mut cmd = std::process::Command::new(exe);
-        cmd.arg("--rg-onda").arg(&arq).arg(&ext).arg(&nome).arg(sub.to_string()).arg(format!("{}", dur_ms)).arg(n.min(2000).to_string()).arg(&pasta)
-            .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).stdin(std::process::Stdio::null());
-        #[cfg(target_os = "windows")]
-        { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }   // sem janela de console
-        let mut filho = cmd.spawn().map_err(|e| e.to_string())?;
-        let mut saida = filho.stdout.take().unwrap();
-        let leitor = std::thread::spawn(move || { let mut s = String::new(); use std::io::Read; let _ = saida.read_to_string(&mut s); s });
-        let t0 = std::time::Instant::now();
-        loop {
-            if let Ok(Some(_)) = filho.try_wait() { break; }
-            if t0.elapsed() > std::time::Duration::from_secs(40) { let _ = filho.kill(); let _ = filho.wait(); break; }
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
-        let _ = std::fs::remove_file(&arq);
-        let s = leitor.join().unwrap_or_default();
+        let s = ajudante("onda", &dados, &[ext, nome, sub.to_string(), format!("{}", dur_ms), n.min(2000).to_string(), pasta.display().to_string()], 40)?;
         serde_json::from_str::<Vec<f32>>(s.trim()).map_err(|_| "sem forma de onda".to_string())
     }).await.map_err(|e| e.to_string())?
 }
 
+
+/// processo ajudante: sem janela de console; baixa = prioridade baixa (o som, a janela e o osciloscópio vêm primeiro)
+#[cfg(desktop)]
+pub fn discreto(cmd: &mut std::process::Command, baixa: bool) {
+    #[cfg(target_os = "windows")]
+    { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000 | if baixa { 0x0000_4000 } else { 0 }); }
+    #[cfg(not(target_os = "windows"))]
+    let _ = (cmd, baixa);
+}
+/// (Linux e Mac: o próprio ajudante baixa a prioridade dele)
+pub fn baixa_prioridade() {
+    #[cfg(all(unix, desktop))]
+    { extern "C" { fn nice(n: std::ffi::c_int) -> std::ffi::c_int; } unsafe { nice(10); } }
+}
+
+/// roda o próprio programa como ajudante (--rg-onda, --rg-volume) com os bytes da música num arquivo temporário e devolve o
+/// que ele escreveu. Um de cada tipo: pedido novo (a pessoa passou para outra música) encerra o anterior na hora.
+#[cfg(desktop)]
+pub fn ajudante(tipo: &'static str, dados: &[u8], args: &[String], limite_s: u64) -> Result<String, String> {
+    use std::io::Read;
+    use std::sync::atomic::AtomicU32;
+    static ONDA: AtomicU32 = AtomicU32::new(0);
+    static VOLUME: AtomicU32 = AtomicU32::new(0);
+    let vez = if tipo == "onda" { &ONDA } else { &VOLUME };
+    let minha = vez.fetch_add(1, Ordering::SeqCst) + 1;
+    let arq = std::env::temp_dir().join(format!("rg-{}-{}-{}.bin", tipo, std::process::id(), minha));
+    std::fs::write(&arq, dados).map_err(|e| e.to_string())?;
+    let r = (|| {
+        // espera um instante: o começo da música é do som e da tela, e quem está passando de faixa em faixa nem chega aqui
+        for _ in 0..if tipo == "onda" { 40 } else { 15 } { std::thread::sleep(std::time::Duration::from_millis(50)); if vez.load(Ordering::SeqCst) != minha { return Err("outra música".into()); } }
+        let mut cmd = std::process::Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+        cmd.arg(format!("--rg-{}", tipo)).arg(&arq).args(args)
+            .stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).stdin(std::process::Stdio::null());
+        discreto(&mut cmd, true);
+        let mut filho = cmd.spawn().map_err(|e| e.to_string())?;
+        let mut saida = filho.stdout.take().unwrap();
+        let leitor = std::thread::spawn(move || { let mut s = String::new(); let _ = saida.read_to_string(&mut s); s });
+        let t0 = std::time::Instant::now();
+        loop {
+            if let Ok(Some(_)) = filho.try_wait() { break; }
+            if t0.elapsed().as_secs() >= limite_s || vez.load(Ordering::SeqCst) != minha { let _ = filho.kill(); let _ = filho.wait(); break; }
+            std::thread::sleep(std::time::Duration::from_millis(30));
+        }
+        Ok(leitor.join().unwrap_or_default())
+    })();
+    let _ = std::fs::remove_file(&arq);
+    r
+}

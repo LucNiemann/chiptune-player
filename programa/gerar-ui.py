@@ -90,7 +90,7 @@ ROD = r"""
    PSF/GSF/SSF/2SF...: as bibliotecas (.psflib, .gsflib...) da mesma pasta vão junto. */
 (function(){
   var T=window.__TAURI__; if(!T) return;
-  var inv=T.core.invoke, LIB=/\.(gsflib|psflib|psf2lib|2sflib|usflib|ssflib|dsflib|snsflib|qsflib|ncsflib)$/i, PSF=/\.(mini)?(psf|psf2|gsf|2sf|usf|ssf|dsf|snsf|qsf|ncsf)$/i;
+  var inv=T.core.invoke, PSF=/\.(mini)?(psf|psf2|gsf|2sf|usf|ssf|dsf|snsf|qsf|ncsf)$/i;
   function pasta(c){ return c.replace(/[\\/][^\\/]*$/,''); }
   function junta(d,n){ if(/^([A-Za-z]:[\\/]|\/)/.test(n)) return n; var s=/\\/.test(d)&&!/\//.test(d)?'\\':'/'; return d.replace(/[\\/]+$/,'')+s+n.replace(/[\\/]/g,s); }
   function nome(c){ return c.split(/[\\/]/).pop(); }
@@ -110,11 +110,24 @@ ROD = r"""
     });
     return out;
   }
-  // bibliotecas da mesma pasta (PSF e família)
-  function libs(c){
-    return inv('listar_pasta',{caminho:pasta(c)}).then(function(r){
-      return Promise.all(r.arqs.filter(function(a){ return LIB.test(a.n); }).map(function(a){ var k=junta(pasta(c),a.n); return bytes(k).then(function(b){ return {name:a.n,buf:b}; }); }));
-    }).catch(function(){ return []; });
+  // bibliotecas da mesma pasta (PSF e família): só as que o arquivo pede nas etiquetas (_lib, _lib2...), e as que elas pedem
+  function pede(b){
+    var u=new Uint8Array(b), i=Math.max(0,u.length-60000), t=''; for(;i<u.length;i++) t+=String.fromCharCode(u[i]);
+    i=t.lastIndexOf('[TAG]'); var out=[]; if(i<0) return out;
+    var bin=t.slice(i+5); try{ bin=new TextDecoder('utf-8',{fatal:true}).decode(u.subarray(u.length-(t.length-i-5))); }catch(e){}
+    bin.replace(/(?:^|[\r\n])_lib\d*\s*=\s*([^\r\n]+)/gi,function(m,n){ out.push(n.trim()); return m; }); return out;
+  }
+  function libs(c,buf){
+    var dir=pasta(c), out=[], visto={}, lista=null;
+    function um(n){
+      var k=n.toLowerCase(); if(visto[k]) return Promise.resolve(); visto[k]=1;
+      return bytes(junta(dir,n)).catch(function(){   // maiúsculas e minúsculas diferentes (Linux): procura na pasta
+        lista=lista||inv('listar_pasta',{caminho:dir});
+        return lista.then(function(r){ var a=r.arqs.filter(function(x){ return x.n.toLowerCase()===k; })[0]; if(!a) throw 0; return bytes(junta(dir,a.n)); });
+      }).then(function(b){ out.push({name:n,buf:b}); return todos(pede(b)); }).catch(function(){});
+    }
+    function todos(l){ return Promise.all(l.map(um)); }
+    return todos(pede(buf)).then(function(){ return out; });
   }
   function abrir(caminhos){
     if(!caminhos||!caminhos.length||!window.rgTocarAvulso) return;
@@ -131,7 +144,7 @@ ROD = r"""
       grupos.forEach(function(g){ g.forEach(function(x){ lista.push(x); }); });
       var lidos={};
       return Promise.all(lista.map(function(x){
-        if(!lidos[x.arquivo]) lidos[x.arquivo]=bytes(x.arquivo).then(function(b){ return PSF.test(x.arquivo)?libs(x.arquivo).then(function(l){ return {buf:b,libs:l}; }):{buf:b,libs:[]}; });
+        if(!lidos[x.arquivo]) lidos[x.arquivo]=bytes(x.arquivo).then(function(b){ return PSF.test(x.arquivo)?libs(x.arquivo,b).then(function(l){ return {buf:b,libs:l}; }):{buf:b,libs:[]}; });
         return lidos[x.arquivo];
       }));
     }).then(function(dados){

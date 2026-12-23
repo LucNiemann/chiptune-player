@@ -1,7 +1,7 @@
+- SID, GSF, DS e outros formatos pesados abrem na hora e a troca de música não trava mais.
+- Osciloscópio por canal refeito: acompanha o som em tempo real e cada canal aparece quando começa a tocar.
 - O som acompanha o Windows e o Mac: trocou da caixa de som para o fone, o player troca junto.
-- VU meter com visual de aparelho antigo (verde ou roxo, conforme a skin).
-- Botão "Procurar atualização" no menu MAIS e no ícone perto do relógio.
 ---
+- SID, GSF, DS and other heavy formats open right away, and changing tracks no longer freezes.
+- New per-channel oscilloscope: it follows the sound in real time and each channel shows up when it starts playing.
 - Sound follows Windows and macOS: switch from speakers to headphones and the player switches too.
-- VU meter with the look of vintage gear (green or purple, depending on the skin).
-- "Check for updates" in the MORE menu and in the tray icon.
