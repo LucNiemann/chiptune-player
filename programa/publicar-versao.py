@@ -74,17 +74,17 @@ def main():
     desde = json.loads(http(API + '/actions/runs/' + os.environ['GITHUB_RUN_ID']))['created_at']
     notas = open(os.path.join(AQUI, 'novidades.txt'), encoding='utf-8').read().strip()
     for volta in range(6):
-        ass = listar(rel); pl = montar(ass, desde)
-        if not pl: sys.exit('nenhum instalador assinado da versao ' + V)
-        velho = next((a for a in ass if a['name'] == 'latest.json'), None)
-        atual = json.loads(http(velho['url'], aceita='application/octet-stream')) if velho else None
-        if atual and num(atual['version']) > num(V): print('ja existe a versao', atual['version']); return
-        if atual and atual['version'] == V and atual['platforms'] == pl: break
-        novo = {'version': V, 'notes': notas, 'pub_date': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'platforms': pl}
         try:
+            ass = listar(rel); pl = montar(ass, desde)
+            if not pl: sys.exit('nenhum instalador assinado da versao ' + V)
+            velho = next((a for a in ass if a['name'] == 'latest.json'), None)
+            atual = json.loads(http(velho['url'], aceita='application/octet-stream')) if velho else None
+            if atual and num(atual['version']) > num(V): print('ja existe a versao', atual['version']); return
+            if atual and atual['version'] == V and atual['platforms'] == pl: break
+            novo = {'version': V, 'notes': notas, 'pub_date': datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'platforms': pl}
             if velho: http(velho['url'], 'DELETE')
             http('https://uploads.github.com/repos/%s/releases/%d/assets?name=latest.json' % (REPO, rel), 'POST', json.dumps(novo, indent=1, ensure_ascii=False).encode())
-        except urllib.error.HTTPError as e:   # outro sistema terminou no mesmo instante: confere de novo
+        except urllib.error.HTTPError as e:   # outro sistema trocou os arquivos no mesmo instante: confere de novo
             print('conflito', e.code)
         time.sleep(8 + 5 * volta)             # e confere se ficou o que devia
     else: sys.exit('o latest.json nao ficou certo')
