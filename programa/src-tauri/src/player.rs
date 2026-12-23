@@ -361,6 +361,34 @@ impl Faixa {
 static SAIDA_NOME: Mutex<Option<String>> = Mutex::new(None);
 static SAIDA_TROCA: AtomicBool = AtomicBool::new(false);
 
+/// identifica a saída padrão do sistema agora: muda quando a pessoa troca de caixa de som para fone (ou para outra placa).
+/// Windows: o identificador do aparelho; Mac: o nome. No Linux e no Android o próprio sistema leva o som para a saída nova.
+#[cfg(windows)]
+fn padrao_agora() -> Option<String> {
+    use windows::Win32::{Media::Audio::{eConsole, eRender, IMMDeviceEnumerator, MMDeviceEnumerator}, System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_APARTMENTTHREADED}};
+    unsafe {
+        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);   // (já iniciado: não faz nada)
+        let en: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;
+        let id = en.GetDefaultAudioEndpoint(eRender, eConsole).ok()?.GetId().ok()?;
+        let s = id.to_string().ok();
+        CoTaskMemFree(Some(id.0 as *const _));
+        s
+    }
+}
+#[cfg(target_os = "macos")]
+fn padrao_agora() -> Option<String> {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    cpal::default_host().default_output_device().and_then(|d| d.name().ok())
+}
+#[cfg(not(any(windows, target_os = "macos")))]
+fn padrao_agora() -> Option<String> { None }
+
+/// a saída escolhida pela pessoa está ligada agora?
+fn escolhida_presente(n: &str) -> bool {
+    use cpal::traits::{DeviceTrait, HostTrait};
+    cpal::default_host().output_devices().map(|mut ds| ds.any(|d| d.name().map(|x| x == n).unwrap_or(false))).unwrap_or(false)
+}
+
 /// as saídas de som do sistema (nomes) e a escolhida agora (None = a padrão)
 pub fn saidas() -> (Vec<String>, Option<String>, Option<String>) {
     use cpal::traits::{DeviceTrait, HostTrait};
@@ -380,12 +408,13 @@ pub fn escolher_saida(nome: Option<String>) {
     SAIDA_TROCA.store(true, Ordering::SeqCst);
 }
 
-fn saida_muda(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>, sr: u32) {
+fn saida_muda(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>, sr: u32, parar: Arc<AtomicBool>) {
     std::thread::spawn(move || {
         let t0 = std::time::Instant::now();
         let mut feito = 0u64;
         loop {
             std::thread::sleep(Duration::from_millis(10));
+            if parar.load(Ordering::SeqCst) { return; }   // apareceu uma placa de som
             let alvo = (t0.elapsed().as_secs_f64() * sr as f64) as u64;
             let n = alvo.saturating_sub(feito); feito = alvo;
             if limpar.load(Ordering::Relaxed) { fila.lock().unwrap().clear(); limpar.store(false, Ordering::Relaxed); }
@@ -398,16 +427,18 @@ fn saida_muda(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: 
     });
 }
 
-/// abre a saída de som e fica vigiando: se o fluxo cair (erro) ou parar de puxar som, abre de novo.
+/// abre a saída de som e fica vigiando: se o fluxo cair (erro), parar de puxar som ou a saída padrão do sistema mudar
+/// (caixa de som ↔ fone), abre de novo na saída certa.
 /// Devolve a taxa de amostragem da placa de som (a primeira abertura).
 fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpar: Arc<AtomicBool>, pausa: Arc<AtomicBool>) -> u32 {
     let (tx, rx) = std::sync::mpsc::channel::<u32>();
     std::thread::Builder::new().name("rg-saida".into()).spawn(move || {
         let falhou = Arc::new(AtomicBool::new(false));
         let mut sr0 = 0u32;
-        let mut muda = false;
+        let mut muda: Option<Arc<AtomicBool>> = None;   // a saída muda ligada (e como parar ela)
         loop {
             falhou.store(false, Ordering::SeqCst);
+            let padrao = padrao_agora();   // antes de abrir: se mudar no meio, a vigia percebe
             let r = abrir_saida(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), falhou.clone(), if sr0 > 0 { Some(sr0) } else { None });
             let stream = match r {
                 Ok((st, sr)) => { crate::registra(&format!("saída de som aberta: {} Hz", sr)); if sr0 == 0 { sr0 = sr; let _ = tx.send(sr); } Some(st) }
@@ -415,28 +446,41 @@ fn iniciar_saida(fila: Arc<Mutex<VecDeque<f32>>>, tocados: Arc<AtomicU64>, limpa
                     crate::registra(&format!("sem saída de som ({})", e));
                     if sr0 == 0 { sr0 = 44100; let _ = tx.send(sr0); }
                     // sem placa de som: consome o som no tempo certo, em silêncio, e tenta de novo depois
-                    if !muda { muda = true; saida_muda(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), sr0); }
+                    if muda.is_none() {
+                        let p = Arc::new(AtomicBool::new(false)); muda = Some(p.clone());
+                        saida_muda(fila.clone(), tocados.clone(), limpar.clone(), pausa.clone(), sr0, p);
+                    }
                     None
                 }
             };
-            if stream.is_some() && muda { break; }   // (não mistura as duas saídas: com a muda rodando, fica nela)
+            // sem placa: tenta de novo a cada segundo (fone que ainda está conectando); quando abrir, a muda sai
+            if stream.is_none() { std::thread::sleep(Duration::from_millis(1000)); continue; }
+            if let Some(p) = muda.take() { p.store(true, Ordering::SeqCst); }
+            // a pessoa escolheu uma saída que não está ligada: toca na padrão e volta para a escolhida quando ela aparecer
+            let escolhida = SAIDA_NOME.lock().unwrap().clone();
+            let na_padrao = escolhida.as_deref().map(|n| !escolhida_presente(n)).unwrap_or(true);
+            let mut volta = 0u32;
             // vigia: erro do sistema, ou fluxo parado com som esperando
             let mut ultimo = tocados.load(Ordering::Relaxed);
             let mut parado = std::time::Instant::now();
             loop {
                 std::thread::sleep(Duration::from_millis(300));
-                if stream.is_none() { if muda { loop { std::thread::sleep(Duration::from_secs(3600)); } } break; }
                 if falhou.load(Ordering::SeqCst) { crate::registra("som: o fluxo caiu, abrindo de novo"); break; }
                 if SAIDA_TROCA.swap(false, Ordering::SeqCst) { crate::registra("som: trocando a saída"); break; }
+                if na_padrao {
+                    let agora = padrao_agora();
+                    if agora.is_some() && agora != padrao { crate::registra("som: a saída padrão do sistema mudou, indo para ela"); break; }
+                    volta += 1;
+                    if volta % 10 == 0 && escolhida.as_deref().map(escolhida_presente).unwrap_or(false) { crate::registra("som: a saída escolhida voltou"); break; }
+                }
                 let t = tocados.load(Ordering::Relaxed);
                 let espera = fila.lock().map(|q| q.len() > 4096).unwrap_or(false);
                 if t != ultimo || pausa.load(Ordering::Relaxed) || !espera { ultimo = t; parado = std::time::Instant::now(); }
                 else if parado.elapsed() > Duration::from_millis(1500) { crate::registra("som: o fluxo parou, abrindo de novo"); break; }
             }
             drop(stream);
-            std::thread::sleep(Duration::from_millis(200));
+            std::thread::sleep(Duration::from_millis(50));
         }
-        loop { std::thread::sleep(Duration::from_secs(3600)); }
     }).expect("thread da saída de som");
     rx.recv().unwrap_or(44100)
 }

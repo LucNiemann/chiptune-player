@@ -329,3 +329,21 @@
   // tocar na tela tira o destaque (volta quando usar as setas de novo)
   window.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && atual) { atual.classList.remove('rg-dpad'); atual = null; } }, true);
 })();
+
+/* Atualização: enquanto baixa a versão nova, uma faixa embaixo mostra quanto falta (o programa manda o aviso "rg-atualiza") */
+(function () {
+  if (window !== window.top) return;
+  var T = window.__TAURI__, d = null; if (!T || !T.event) return;
+  T.event.listen('rg-atualiza', function (ev) {
+    var p = +ev.payload; if (p < 0) { if (d) d.remove(); d = null; return; }
+    if (!d) {
+      d = document.createElement('div');
+      d.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:2147483647;min-width:260px;background:#0d2a12;color:#d8ffd8;border:1px solid #2f8f3f;border-radius:8px;padding:10px 16px;font:13px/1.35 sans-serif;box-shadow:0 4px 18px rgba(0,0,0,.6)';
+      d.innerHTML = '<div></div><div style="height:4px;background:#123a18;margin-top:8px;border-radius:2px"><div style="height:4px;width:0;background:#39ff14;border-radius:2px"></div></div>';
+      document.body.appendChild(d);
+    }
+    var pt = !/^en/i.test((window.rgI18n && rgI18n.lang) || navigator.language || 'pt');
+    d.firstChild.textContent = p >= 100 ? (pt ? 'Instalando…' : 'Installing…') : (pt ? 'Baixando a versão nova: ' : 'Downloading the new version: ') + p + '%';
+    d.lastChild.firstChild.style.width = p + '%';
+  });
+})();

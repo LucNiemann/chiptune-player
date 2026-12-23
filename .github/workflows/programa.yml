@@ -19,6 +19,12 @@ on:
 
 permissions:
   contents: write
+  actions: read
+
+# um build novo cancela o que ainda estiver rodando (o Mac às vezes espera horas por uma máquina)
+concurrency:
+  group: programa-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   pc:
@@ -49,6 +55,9 @@ jobs:
         continue-on-error: true   # se não compilar, os módulos de tracker tocam pelo motor do site
         shell: bash
         run: sh programa/furnace/compilar.sh programa/src-tauri/rgfurnace
+      - name: Número da versão
+        shell: bash
+        run: if python3 -c "" 2>/dev/null; then python3 programa/versao.py; else python programa/versao.py; fi
       - name: Interface
         shell: bash
         run: python3 programa/gerar-ui.py || python programa/gerar-ui.py
@@ -71,9 +80,18 @@ jobs:
           releaseBody: 'Baixe o instalador do seu sistema abaixo. Quem já tem o programa recebe a atualização sozinho ao abrir.'
           releaseDraft: ${{ github.ref_type != 'tag' }}
           prerelease: false
-          includeUpdaterJson: true
+          includeUpdaterJson: false   # quem publica é o publicar-versao.py (o da ação mistura versões)
           # sem a chave de assinatura (segredo ainda não cadastrado): compila sem os arquivos de atualização
           args: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY == '' && '--config sem-atualizacao.json' || '' }}
+
+      - name: Avisar os programas instalados (latest.json)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'teste' }}
+          PYTHONIOENCODING: utf-8
+        run: if python3 -c "" 2>/dev/null; then python3 programa/publicar-versao.py; else python programa/publicar-versao.py; fi
 
       - name: Versão portátil (Windows)
         if: runner.os == 'Windows'

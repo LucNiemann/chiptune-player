@@ -34,17 +34,18 @@ pub fn iniciar_bandeja(app: &tauri::App) {
         let p = pt();
         let mut its = vec![];
         for (id, a, b) in [("mostrar", "Mostrar o Chiptune Player", "Show Chiptune Player"), ("toggle", "Tocar / pausar", "Play / pause"),
-                           ("prev", "Música anterior", "Previous track"), ("next", "Próxima música", "Next track"), ("sair", "Sair", "Quit")] {
+                           ("prev", "Música anterior", "Previous track"), ("next", "Próxima música", "Next track"), ("atualizar", "Procurar atualização", "Check for updates"), ("sair", "Sair", "Quit")] {
             its.push((a, b, MenuItem::with_id(app, id, if p { a } else { b }, true, None::<&str>)?));
         }
-        let (mostrar, pp, ant, prox, sair) = (its[0].2.clone(), its[1].2.clone(), its[2].2.clone(), its[3].2.clone(), its[4].2.clone());
+        let (mostrar, pp, ant, prox, atu, sair) = (its[0].2.clone(), its[1].2.clone(), its[2].2.clone(), its[3].2.clone(), its[4].2.clone(), its[5].2.clone());
         *ITENS.lock().unwrap() = its;
         let s1 = PredefinedMenuItem::separator(app)?; let s2 = PredefinedMenuItem::separator(app)?;
-        let menu = Menu::with_items(app, &[&mostrar, &s1, &pp, &ant, &prox, &s2, &sair])?;
+        let menu = Menu::with_items(app, &[&mostrar, &s1, &pp, &ant, &prox, &s2, &atu, &sair])?;
         let mut b = TrayIconBuilder::with_id("rg").tooltip("Chiptune Player").menu(&menu).show_menu_on_left_click(false)
             .on_menu_event(|app, ev| match ev.id().as_ref() {
                 "mostrar" => mostrar_janela(app),
                 "sair" => app.exit(0),
+                "atualizar" => { let a = app.clone(); std::thread::spawn(move || { crate::atualizar_agora(&a, true, ""); }); }
                 a @ ("toggle" | "next" | "prev") => { let _ = app.emit("rg-midia", a); }
                 _ => {}
             })

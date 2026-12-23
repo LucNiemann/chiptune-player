@@ -308,31 +308,100 @@ fn midia_info(title: String, artist: String, album: String, playing: bool, app: 
 #[tauri::command]
 fn rg_log(msg: String) { println!("[ui] {}", msg); registra(&msg); }
 
-/// atualização automática: ao abrir, olha a última versão publicada no GitHub (Releases) e pergunta se instala
+// ── atualização: olha a última versão publicada no GitHub (Releases). Sozinha ao abrir e a cada 6 horas; ou na hora,
+// em MAIS > Procurar atualização e no ícone da bandeja ──
 #[cfg(desktop)]
-fn procurar_atualizacao(app: tauri::AppHandle) {
-    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
-    use tauri_plugin_updater::UpdaterExt;
-    tauri::async_runtime::spawn(async move {
-        tokio_sleep().await;
-        let Ok(up) = app.updater() else { return };
-        let Ok(Some(nova)) = up.check().await else { return };
-        let pt = std::env::var("LANG").map(|l| l.starts_with("pt")).unwrap_or(true) || sys_pt();
-        let msg = if pt { format!("Tem uma versão nova do Chiptune Player: {} (você está com a {}).\n\nAtualizar agora? O programa fecha e abre de novo sozinho.", nova.version, nova.current_version) }
-                  else { format!("A new Chiptune Player version is available: {} (you have {}).\n\nUpdate now? The program will close and reopen by itself.", nova.version, nova.current_version) };
-        let (tx, rx) = std::sync::mpsc::channel();
-        app.dialog().message(msg).title("Chiptune Player")
-            .buttons(MessageDialogButtons::OkCancelCustom(if pt { "Atualizar".into() } else { "Update".into() }, if pt { "Depois".into() } else { "Later".into() }))
-            .show(move |ok| { let _ = tx.send(ok); });
-        if rx.recv().unwrap_or(false) {
-            if nova.download_and_install(|_, _| {}, || {}).await.is_ok() { app.restart(); }
+static ATUALIZANDO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+#[cfg(desktop)]
+const PAGINA: &str = "https://github.com/LucNiemann/chiptune-player/releases/latest";
+
+#[cfg(desktop)]
+fn vigiar_atualizacao(app: tauri::AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(6));
+        let mut deixada = String::new();   // "Depois": não pergunta de novo a mesma versão até reabrir o programa
+        loop {
+            if let Some(v) = atualizar_agora(&app, false, &deixada) { deixada = v; }
+            std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
         }
     });
 }
+
+/// MAIS > Procurar atualização
+#[tauri::command]
+fn atualizar(app: tauri::AppHandle) {
+    #[cfg(desktop)]
+    std::thread::spawn(move || { atualizar_agora(&app, true, ""); });
+    #[cfg(not(desktop))]
+    let _ = app;
+}
+
+/// procura e, se a pessoa quiser, instala. Devolve a versão que ela deixou para depois.
 #[cfg(desktop)]
-async fn tokio_sleep() { std::thread::sleep(std::time::Duration::from_secs(4)); }
-#[cfg(desktop)]
-fn sys_pt() -> bool { false }
+pub(crate) fn atualizar_agora(app: &tauri::AppHandle, manual: bool, deixada: &str) -> Option<String> {
+    use std::sync::atomic::Ordering;
+    use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+    use tauri_plugin_updater::UpdaterExt;
+    if ATUALIZANDO.swap(true, Ordering::SeqCst) { return None; }
+    struct Solta; impl Drop for Solta { fn drop(&mut self) { ATUALIZANDO.store(false, Ordering::SeqCst); } }
+    let _solta = Solta;
+    let pt = pc::pt();
+    let aviso = |m: String, erro: bool| { app.dialog().message(m).title("Chiptune Player").kind(if erro { MessageDialogKind::Error } else { MessageDialogKind::Info }).show(|_| {}); };
+    let achou = match app.updater() { Ok(up) => tauri::async_runtime::block_on(up.check()), Err(e) => Err(e) };
+    let nova = match achou {
+        Ok(Some(n)) => n,
+        Ok(None) => {
+            let v = app.package_info().version.to_string();
+            if manual { aviso(if pt { format!("Você já está com a versão mais nova ({}).", v) } else { format!("You already have the latest version ({}).", v) }, false); }
+            return None;
+        }
+        Err(e) => {
+            registra(&format!("atualização: {}", e));
+            if manual { aviso(if pt { format!("Não deu para procurar a atualização agora. Tente de novo daqui a pouco.\n\n({})", e) } else { format!("Could not check for updates now. Please try again later.\n\n({})", e) }, true); }
+            return None;
+        }
+    };
+    if !manual && nova.version == deixada { return None; }
+    // versão portátil: não tem instalador; abre a página para baixar o .zip novo
+    let portatil = cfg!(windows) && std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("portatil").exists() || d.join("portatil.txt").exists())).unwrap_or(false);
+    // o que mudou: português antes da linha "---", inglês depois
+    let nt = nova.body.clone().unwrap_or_default(); let mut ps = nt.split("\n---\n"); let (a, b) = (ps.next().unwrap_or(""), ps.next());
+    let novidades = if pt { a } else { b.unwrap_or("") }.trim().to_string();
+    let novidades = if novidades.is_empty() { novidades } else { format!("\n\n{}", novidades) };
+    let fim = match (portatil, pt) {
+        (true, true) => "Esta é a versão portátil: abrir a página para baixar a nova?", (true, false) => "This is the portable version: open the page to download the new one?",
+        (_, true) => "Atualizar agora? O programa fecha, instala e abre de novo.", _ => "Update now? The program will close, install and reopen.",
+    };
+    let msg = if pt { format!("Tem uma versão nova do Chiptune Player: {} (você está com a {}).{}\n\n{}", nova.version, nova.current_version, novidades, fim) }
+              else { format!("A new Chiptune Player version is available: {} (you have {}).{}\n\n{}", nova.version, nova.current_version, novidades, fim) };
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.dialog().message(msg).title("Chiptune Player")
+        .buttons(MessageDialogButtons::OkCancelCustom(if pt { "Atualizar" } else { "Update" }.into(), if pt { "Depois" } else { "Later" }.into()))
+        .show(move |ok| { let _ = tx.send(ok); });
+    if !rx.recv().unwrap_or(false) { return Some(nova.version.clone()); }
+    if portatil {
+        #[cfg(windows)]
+        let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", PAGINA]).spawn();
+        #[cfg(not(windows))]
+        let _ = PAGINA;
+        return Some(nova.version.clone());
+    }
+    let (mut feito, mut ult) = (0u64, 101u64);
+    let r = tauri::async_runtime::block_on(nova.download_and_install(|n, total| {
+        feito += n as u64;
+        let p = total.map(|t| feito * 100 / t.max(1)).unwrap_or(0).min(100);
+        if p != ult { ult = p; let _ = app.emit("rg-atualiza", p as i64); }
+    }, || {}));
+    let _ = app.emit("rg-atualiza", -1i64);
+    match r {
+        Ok(()) => app.restart(),
+        Err(e) => {
+            registra(&format!("atualização: {}", e));
+            aviso(if pt { format!("Não deu para instalar a atualização.\n\n({})\n\nDá para baixar em:\n{}", e, PAGINA) } else { format!("Could not install the update.\n\n({})\n\nYou can download it from:\n{}", e, PAGINA) }, true);
+            Some(nova.version.clone())
+        }
+    }
+}
 
 /// processo à parte (o próprio programa com --rg-onda): renderiza a faixa e escreve os picos em JSON
 /// args: arquivo ext nome sub dur_ms n pasta
@@ -423,7 +492,7 @@ pub fn run() {
                 std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_secs(6)); let _ = w.eval(&js); });
             }
             #[cfg(desktop)]
-            procurar_atualizacao(app.handle().clone());
+            vigiar_atualizacao(app.handle().clone());
             #[cfg(desktop)]
             { let m = iniciar_midia(app); app.manage(m); }
             app.manage(pc::Ultima(Mutex::new(None)));
@@ -434,7 +503,7 @@ pub fn run() {
             miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]

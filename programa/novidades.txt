@@ -1,0 +1,7 @@
+- O som acompanha o Windows e o Mac: trocou da caixa de som para o fone, o player troca junto.
+- VU meter com visual de aparelho antigo (verde ou roxo, conforme a skin).
+- Botão "Procurar atualização" no menu MAIS e no ícone perto do relógio.
+---
+- Sound follows Windows and macOS: switch from speakers to headphones and the player switches too.
+- VU meter with the look of vintage gear (green or purple, depending on the skin).
+- "Check for updates" in the MORE menu and in the tray icon.
