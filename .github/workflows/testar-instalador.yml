@@ -1,26 +1,54 @@
-# Teste do instalador do Windows (à mão): instala o .msi em inglês, depois o em português por cima, e confere que fica um
-# programa só, que ele abre e o que ele responde sobre a versão publicada.
+# Teste do Windows (à mão). "guardar": guarda o .msi publicado agora como o antigo (artifact). "testar": instala o antigo em
+# inglês, abre, aceita a atualização que ele oferece e confere que ficou um programa só, na versão nova e aberto.
 name: Testar instalador
-on: { workflow_dispatch: {} }
-permissions: { contents: read }
+on:
+  workflow_dispatch:
+    inputs:
+      modo: { type: choice, options: [testar, guardar], default: testar }
+      antigo: { description: 'número da execução que guardou o antigo', default: '' }
+permissions: { contents: read, actions: read }
 jobs:
   msi:
     runs-on: windows-latest
     env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
     steps:
-      - shell: pwsh
+      - if: inputs.modo == 'guardar'
+        shell: pwsh
+        run: gh release download teste -R ${{ github.repository }} -p '*_x64_*.msi'
+      - if: inputs.modo == 'guardar'
+        uses: actions/upload-artifact@v4
+        with: { name: msi-antigo, path: '*.msi', retention-days: 30 }
+      - if: inputs.modo == 'testar'
+        shell: pwsh
         run: |
-          gh release download teste -R ${{ github.repository }} -p '*_x64_*.msi' -p 'latest.json'
-          Get-Content latest.json | ConvertFrom-Json | Select-Object version
-          function Lista { Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Chiptune*' | Select-Object DisplayName,DisplayVersion,Language,InstallLocation }
-          foreach ($l in 'en-US','pt-BR') {
-            $m = (Get-ChildItem "*_x64_$l.msi" | Select-Object -First 1).FullName
-            $p = Start-Process msiexec -ArgumentList '/i',"`"$m`"",'/passive','/norestart' -Wait -PassThru
-            "== $l saida $($p.ExitCode)"; Lista | Format-List | Out-String
-          }
-          $n = @(Lista).Count
-          if ($n -ne 1) { throw "ficaram $n instalados" }
-          $exe = Get-ChildItem 'C:\Program Files\Chiptune Player\*.exe' | Where-Object Name -notlike 'unins*' | Select-Object -First 1
-          $p = Start-Process $exe.FullName -PassThru; Start-Sleep 25
-          if ($p.HasExited) { throw "o programa fechou: $($p.ExitCode)" }
-          "programa aberto: $($exe.Name)"
+          gh run download ${{ inputs.antigo }} -R ${{ github.repository }} -n msi-antigo
+          function Lista { Get-ItemProperty 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*','HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like 'Chiptune*' | Select-Object DisplayName,DisplayVersion }
+          $m = (Get-ChildItem "*_x64_en-US.msi" | Select-Object -First 1).FullName
+          Start-Process msiexec -ArgumentList '/i',"`"$m`"",'/passive','/norestart' -Wait
+          "== antes"; Lista | Format-List | Out-String
+          $antes = @(Lista)[0].DisplayVersion
+          Start-Process 'C:\Program Files\Chiptune Player\chiptune-player.exe'
+          Add-Type @"
+          using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+          public class J { public delegate bool P(IntPtr h, IntPtr l);
+            [DllImport("user32.dll")] public static extern bool EnumWindows(P p, IntPtr l);
+            [DllImport("user32.dll")] public static extern bool EnumChildWindows(IntPtr h, P p, IntPtr l);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+            [DllImport("user32.dll")] public static extern IntPtr PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            static string T(IntPtr h){ var s=new StringBuilder(600); GetWindowText(h,s,600); return s.ToString(); }
+            static string C(IntPtr h){ var s=new StringBuilder(99); GetClassName(h,s,99); return s.ToString(); }
+            // aperta o botão "Atualizar" (o 1º) da janela de aviso
+            public static string Aperta(){ string r=""; EnumWindows((h,l)=>{ if(C(h)=="#32770"&&T(h)=="Chiptune Player"){ r+="janela;"; EnumChildWindows(h,(k,x)=>{ r+="["+C(k)+": "+T(k)+"]"; return true; },IntPtr.Zero); PostMessage(h,0x0466,(IntPtr)100,IntPtr.Zero); PostMessage(h,0x0466,(IntPtr)1,IntPtr.Zero); PostMessage(h,0x0466,(IntPtr)1001,IntPtr.Zero); } return true; },IntPtr.Zero); return r; } }
+          "@
+          $r = ''; for ($i = 0; $i -lt 30 -and !$r; $i++) { Start-Sleep 2; $r = [J]::Aperta() }
+          "aviso: $r"
+          if (!$r) { throw 'o programa antigo nao ofereceu a atualizacao' }
+          for ($i = 0; $i -lt 40; $i++) { Start-Sleep 5; $v = @(Lista | ForEach-Object DisplayVersion); if ($v.Count -eq 1 -and $v[0] -ne $antes) { break } }
+          Start-Sleep 20
+          "== depois"; Lista | Format-List | Out-String
+          $v = @(Lista | ForEach-Object DisplayVersion)
+          if ($v.Count -ne 1 -or $v[0] -eq $antes) { throw "nao atualizou: $v" }
+          $p = Get-Process chiptune-player -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$p) { throw 'atualizou, mas nao abriu de novo' }
+          "aberto: $($p.Path) $((Get-Item $p.Path).VersionInfo.ProductVersion)"

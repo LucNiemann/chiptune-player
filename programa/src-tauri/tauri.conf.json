@@ -47,7 +47,6 @@
     },
     "windows": {
       "wix": {
-        "template": "wix/main.wxs",
         "language": {
           "pt-BR": {
             "localePath": "wix/pt-BR.wxl"
