@@ -4,7 +4,7 @@ name: Testar instalador
 on:
   workflow_dispatch:
     inputs:
-      modo: { type: choice, options: [testar, guardar], default: testar }
+      modo: { type: choice, options: [testar, guardar, tocar], default: testar }
       antigo: { description: 'número da execução que guardou o antigo', default: '' }
 permissions: { contents: read, actions: read }
 jobs:
@@ -52,3 +52,28 @@ jobs:
           $p = Get-Process chiptune-player -ErrorAction SilentlyContinue | Select-Object -First 1
           if (!$p) { throw 'atualizou, mas nao abriu de novo' }
           "aberto: $($p.Path) $((Get-Item $p.Path).VersionInfo.ProductVersion)"
+      - if: inputs.modo == 'tocar'
+        uses: actions/checkout@v4
+      - if: inputs.modo == 'tocar'
+        shell: pwsh
+        run: |
+          gh release download teste -R ${{ github.repository }} -p '*_x64_pt-BR.msi'
+          $m = (Get-ChildItem "*_x64_pt-BR.msi" | Select-Object -First 1).FullName; $m
+          Start-Process msiexec -ArgumentList '/i',"`"$m`"",'/passive','/norestart' -Wait
+          $b = 'https://raw.githubusercontent.com/LucNiemann/registro-gamer/main/'
+          $q = Invoke-RestMethod "https://api.github.com/repos/LucNiemann/registro-gamer/git/trees/main?recursive=1" -Headers @{ Authorization = "Bearer $env:GH_TOKEN" }
+          New-Item -ItemType Directory C:\mus | Out-Null
+          $l = @()
+          foreach ($r in 'Days\.sid$','Teqnoir\.sid$','Double Dragon Advance/.*gsflib$','Double Dragon Advance/01.*minigsf$','Ace Attorney/.*2sflib$','Ace Attorney/14.*mini2sf$','Out Run/07.*vgz$','The Bank\.spc$') {
+            $a = $q.tree | Where-Object path -match $r | Select-Object -First 1
+            if (!$a) { "nao achei $r"; continue }
+            $n = Split-Path $a.path -Leaf; $u = $b + (($a.path -split '/' | ForEach-Object { [uri]::EscapeDataString($_) }) -join '/')
+            Invoke-WebRequest $u -OutFile "C:\mus\$n"; if ($n -notmatch 'lib$') { $l += "C:\mus\$n" }
+          }
+          if ($l.Count -eq 0) { throw 'sem musicas' }
+          $js = [IO.File]::ReadAllText("$pwd\programa\teste\tocar.js").Replace('__LISTA__', (ConvertTo-Json @($l) -Compress))
+          [IO.File]::WriteAllText('C:\mus\t.js', $js); $env:RG_TESTE = 'C:\mus\t.js'
+          $p = Start-Process 'C:\Program Files\Chiptune Player\chiptune-player.exe' -PassThru -RedirectStandardOutput C:\mus\o.txt -RedirectStandardError C:\mus\e.txt
+          for ($i = 0; $i -lt 40; $i++) { Start-Sleep 3; if ((Get-Content C:\mus\e.txt -ErrorAction SilentlyContinue) -match 'FIM') { break } }
+          Get-Process chiptune-player | Select-Object Id,CPU,WorkingSet | Format-Table | Out-String
+          Get-Content C:\mus\e.txt
