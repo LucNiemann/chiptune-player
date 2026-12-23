@@ -7,6 +7,7 @@ window.addEventListener('message',e=>{const d=e.data;if(!d||!d.type)return;if(d.
 await dorme(2500);
 // tela pequena (máquina de teste): os canais só são pedidos com o VU aberto
 [].slice.call(document.querySelectorAll('#rvis-modos button')).forEach(b=>{if(b.textContent.trim()==='VU')b.click()});
+if(innerWidth<1100)document.getElementById('rexp-vis-tam').click();
 const L=__LISTA__;
 for(const c of L){sd=vd=0;med=[];load=som=vivo=0;ns=0;maior=0;qd=0;ini=performance.now();ult=ini;
  window.__TAURI__.event.emit('rg-abrir',[c]);

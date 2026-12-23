@@ -3,6 +3,11 @@ fn main() {
     let alvo = std::env::var("TARGET").unwrap();
     let mut cfg = cmake::Config::new("../motor");
     cfg.profile("Release").build_target("rgmotor_todas");
+    // Windows (MSVC): o pacote cmake do Rust troca as opções do modo Release e perde o /O2: sem isto, todos os motores
+    // de som saem SEM otimização nenhuma (o SID ficava várias vezes mais lento que no Linux)
+    if alvo.contains("msvc") {
+        cfg.define("CMAKE_C_FLAGS_RELEASE", "/MD /O2 /Ob3 /DNDEBUG").define("CMAKE_CXX_FLAGS_RELEASE", "/MD /O2 /Ob3 /EHsc /DNDEBUG");
+    }
     if alvo.contains("android") {
         // Android: o toolchain do NDK (Tauri passa NDK_HOME), Android 8 (API 26) e a biblioteca C++ estática
         let ndk = std::env::var("NDK_HOME").or_else(|_| std::env::var("ANDROID_NDK_HOME")).expect("NDK_HOME");
