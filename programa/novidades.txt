@@ -1,7 +1,5 @@
-- SID, GSF, DS e outros formatos pesados abrem na hora e a troca de música não trava mais.
-- Osciloscópio por canal refeito: acompanha o som em tempo real e cada canal aparece quando começa a tocar.
-- O som acompanha o Windows e o Mac: trocou da caixa de som para o fone, o player troca junto.
+- Toca .xg2 (XGM2 do Mega Drive), e as músicas XGM2 compactadas repetem do ponto certo.
+- .xgm, .xgc, .xgz e .xg2 abrem com dois cliques.
 ---
-- SID, GSF, DS and other heavy formats open right away, and changing tracks no longer freezes.
-- New per-channel oscilloscope: it follows the sound in real time and each channel shows up when it starts playing.
-- Sound follows Windows and macOS: switch from speakers to headphones and the player switches too.
+- Plays .xg2 (Mega Drive XGM2), and compressed XGM2 songs now loop from the right point.
+- .xgm, .xgc, .xgz and .xg2 open with a double click.

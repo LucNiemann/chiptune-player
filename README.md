@@ -5,7 +5,7 @@
 Toca música de videogame no navegador **com o som do chip original**, do jeito que o console tocava. Feito por
 Luc Niemann para o blog [Registro Gamer](https://lucniemanngames.blogspot.com), onde roda como gadget.
 
-- **Formatos de chip:** VGM/VGZ, GYM, XGM/XGC, NSF/NSFE, SPC, GBS, HES, KSS, AY, SAP, SID, MDX, PSF/PSF2, GSF, USF, 2SF,
+- **Formatos de chip:** VGM/VGZ, GYM, XGM/XGC/XG2, NSF/NSFE, SPC, GBS, HES, KSS, AY, SAP, SID, MDX, PSF/PSF2, GSF, USF, 2SF,
   SNSF, SSF.
 - **Módulos de tracker:** MOD, S3M, XM, IT/MPTM, AHX, Furnace (.fur, .dmf), FamiTracker (.ftm, .0cc, .dnm),
   TFM Music Maker, VGM Music Maker, BambooTracker e outros; **MIDI** com SoundFont.
@@ -40,7 +40,7 @@ Os emuladores e bibliotecas de terceiros mantêm as próprias licenças ([player
 Plays video game music in the browser **with the original chip sound**, the way the console played it. Made by
 Luc Niemann for the [Registro Gamer](https://lucniemanngames.blogspot.com) blog, where it runs as a gadget.
 
-- **Chip formats:** VGM/VGZ, GYM, XGM/XGC, NSF/NSFE, SPC, GBS, HES, KSS, AY, SAP, SID, MDX, PSF/PSF2, GSF, USF, 2SF, SNSF, SSF.
+- **Chip formats:** VGM/VGZ, GYM, XGM/XGC/XG2, NSF/NSFE, SPC, GBS, HES, KSS, AY, SAP, SID, MDX, PSF/PSF2, GSF, USF, 2SF, SNSF, SSF.
 - **Tracker modules:** MOD, S3M, XM, IT/MPTM, AHX, Furnace (.fur, .dmf), FamiTracker (.ftm, .0cc, .dnm), TFM Music
   Maker, VGM Music Maker, BambooTracker and more; **MIDI** with a SoundFont.
 - **Recorded audio:** MP3, WAV, FLAC, OGG/Opus, M4A/AAC, WMA, APE and more, from files and folders on your device.
