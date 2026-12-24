@@ -1,5 +1,7 @@
 - Toca todos os formatos XGM do Mega Drive: .xgm, .xgc, .xgz, .xg2 e .xgm2, também com dois cliques.
+- XGM abre na hora e segue tocando com a janela minimizada, como os outros.
 - XGM2 compactado repete do ponto certo, e a bateria dos .xgc entra no tempo.
 ---
 - Plays every Mega Drive XGM format: .xgm, .xgc, .xgz, .xg2 and .xgm2, with a double click too.
+- XGM opens right away and keeps playing while minimized, like the others.
 - Compressed XGM2 loops from the right point, and the drums in .xgc files are on time.
