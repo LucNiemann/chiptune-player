@@ -26,7 +26,7 @@ VEJA A MÚSICA
 • Cale ou deixe sozinho qualquer canal com um toque
 
 DEZENAS DE FORMATOS
-VGM, VGZ, NSF, SPC, GBS, SID, HES, AY, KSS, SAP, GSF, USF, SSF, DSF, 2SF, S98, GYM, YM, MDX, PMD, MOD, XM, S3M, IT, MIDI, projetos do Furnace, DefleMask e FamiTracker, formatos AdLib e muitos outros.
+VGM, VGZ, NSF, SPC, GBS, SID, HES, AY, KSS, SAP, PSF, GSF, USF, SSF, DSF, 2SF, S98, GYM, YM, MDX, PMD, MOD, XM, S3M, IT, MIDI, projetos do Furnace, DefleMask e FamiTracker, formatos AdLib e muitos outros.
 
 OUÇA DO SEU JEITO
 • Continua tocando com a tela apagada, com controles na notificação
@@ -66,7 +66,7 @@ SEE THE MUSIC
 • Mute or solo any channel with a tap
 
 DOZENS OF FORMATS
-VGM, VGZ, NSF, SPC, GBS, SID, HES, AY, KSS, SAP, GSF, USF, SSF, DSF, 2SF, S98, GYM, YM, MDX, PMD, MOD, XM, S3M, IT, MIDI, Furnace, DefleMask and FamiTracker projects, AdLib formats and many more.
+VGM, VGZ, NSF, SPC, GBS, SID, HES, AY, KSS, SAP, PSF, GSF, USF, SSF, DSF, 2SF, S98, GYM, YM, MDX, PMD, MOD, XM, S3M, IT, MIDI, Furnace, DefleMask and FamiTracker projects, AdLib formats and many more.
 
 LISTEN YOUR WAY
 • Keeps playing with the screen off, with controls in the notification

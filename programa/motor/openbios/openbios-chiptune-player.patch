@@ -1,0 +1,51 @@
+diff --git a/openbios/Makefile b/openbios/Makefile
+index 97fcbf5..ecbd537 100644
+--- a/openbios/Makefile
++++ b/openbios/Makefile
+@@ -108,6 +108,10 @@ endif
+ CPPFLAGS =
+ # Kernel code runs from ROM and RAM: BIOS thunks are called through a register.
+ CPPFLAGS += -DNUGGET_BIOS_LONG_CALLS
++ifneq ($(RG_CHIPTUNE_PLAYER),)
++CPPFLAGS += -DRG_CHIPTUNE_PLAYER
++ASFLAGS += -Wa,--defsym,RG_CHIPTUNE_PLAYER=1
++endif
+ 
+ ifneq ($(BOARD),psx)
+ # Disable cheat cart builds and CD-ROM/shell support for arcade boards.
+diff --git a/openbios/kernel/flushcache.s b/openbios/kernel/flushcache.s
+index 603ae5e..c5d9ce2 100644
+--- a/openbios/kernel/flushcache.s
++++ b/openbios/kernel/flushcache.s
+@@ -45,6 +45,11 @@ SOFTWARE.
+     .type flushCache, @function
+ 
+ flushCache:
++.ifdef RG_CHIPTUNE_PLAYER
++    /* the player's emulator has no cache to flush */
++    jr    $ra
++    nop
++.endif
+     /* This routine isolates the cache, so it has to be fetched uncached.
+        When linked into RAM (KSEG0) hop to the KSEG1 alias of the body
+        first; from ROM the OR is a no-op. */
+diff --git a/openbios/main/main.c b/openbios/main/main.c
+index 54c51a0..154b1ad 100644
+--- a/openbios/main/main.c
++++ b/openbios/main/main.c
+@@ -553,6 +553,15 @@ static void boot(char *systemCnfPath, char *binaryPath, int warm) {
+     transportInit();
+     installSio1Tty();
+     monitorMain();
++#endif
++#ifdef RG_CHIPTUNE_PLAYER
++    // Chiptune Player: no shell, no disc. The player's emulator waits for the
++    // program counter to get here and then loads the tune itself.
++    initializeCDRomHandlersAndEvents();
++    IMASK = 0;
++    IREG = 0;
++    enterCriticalSection();
++    __asm__ volatile(".global rgPronto\nrgPronto:\nb rgPronto\nnop\n");
+ #endif
+     if (!warm) startShell(7);
+ 

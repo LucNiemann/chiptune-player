@@ -1,9 +1,5 @@
-- Editor de tags novo (menu MAIS e lista LOCAL): título, artista, álbum, capa... de uma ou de várias músicas de uma vez, gravando no próprio arquivo. MP3, FLAC, M4A, OGG, Opus, WAV, WMA e os chiptunes.
-- DOWNLOAD baixa a música em qualquer formato, mesmo sem tags.
-- Online Archive: dos pacotes 7z e zip vem só a lista e a música que vai tocar, não o pacote inteiro.
-- Arquivos .dmf e .fur corrompidos na internet por envio errado (como alguns do Modland) são consertados ao abrir.
+- PlayStation 1: as músicas PSF tocam com a OpenBIOS, uma BIOS livre feita do zero, no lugar da original.
+- Editor de tags, DOWNLOAD em qualquer formato, pacotes por partes no Online Archive e conserto de .dmf/.fur corrompidos (0.1.73).
 ---
-- New tag editor (MORE menu and LOCAL list): title, artist, album, cover... for one or many tunes at once, saved to the file itself. MP3, FLAC, M4A, OGG, Opus, WAV, WMA and chiptunes.
-- DOWNLOAD saves the tune in any format, even without tags.
-- Online Archive: from 7z and zip packs, only the list and the tune you play are downloaded, not the whole pack.
-- .dmf and .fur files damaged on the internet by a bad upload (like some on Modland) are repaired when opened.
+- PlayStation 1: PSF tunes now play with OpenBIOS, a free BIOS written from scratch, instead of the original one.
+- Tag editor, DOWNLOAD in any format, partial pack downloads in the Online Archive and repair of damaged .dmf/.fur files (0.1.73).

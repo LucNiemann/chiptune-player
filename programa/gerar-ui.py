@@ -28,7 +28,7 @@ g = open(os.path.join(REPO, 'gadget', 'chiptune-player.html'), encoding='utf-8')
 g = g.replace("var PLAYER = 'https://lucniemann.github.io/registro-gamer/chiptune-player/';", "var PLAYER = new URL('player/', location.href).href;")
 assert "new URL('player/', location.href)" in g, 'endereco do player nao encontrado no gadget'
 # ── nada de fora: as letras e a capa animada vêm junto (funciona sem internet) ──
-LOJA = os.environ.get('RG_LOJA') == '1'   # versão da Play Store: sem acervo, sem PlayStation (BIOS), arquivos pelo seletor do Android
+LOJA = os.environ.get('RG_LOJA') == '1'   # versão da Play Store: sem o acervo do blog, sem PlayStation 2 (BIOS), arquivos pelo seletor do Android
 os.makedirs(os.path.join(UI, 'letras'), exist_ok=True)
 for f in os.listdir(os.path.join(AQUI, 'fontes-letra')): shutil.copy(os.path.join(AQUI, 'fontes-letra', f), os.path.join(UI, 'letras', f))
 LETRAS = '<style>' + ''.join("@font-face{font-family:'%s';font-weight:%d;font-display:swap;src:url(letras/%s) format('woff2')}" % x for x in
@@ -43,7 +43,7 @@ if LOJA:
     # dados do acervo ficam de fora (nomes e medidas das músicas), e o que não pode ir para a loja
     for f, v in (('chiptunes-index.json', '[]'), ('playlists-fixas.json', '{}'), ('ganhos.json', '{}'), ('loops.json', '{}'), ('subfaixas.json', '{}')):
         open(os.path.join(P, f), 'w').write(v)
-    for f in ('backend_psx.js', 'psx.wasm', 'rg-psf2.js', 'rg-psf2.wasm', 'furnace.js', 'furnace.wasm', 'celular.html'):
+    for f in ('rg-psf2.js', 'rg-psf2.wasm', 'furnace.js', 'furnace.wasm', 'celular.html'):
         if os.path.exists(os.path.join(P, f)): os.remove(os.path.join(P, f))
     sf = os.environ.get('RG_SOUNDFONT', '/usr/share/sounds/sf2/TimGM6mb.sf2')   # GPL-2, pacote timgm6mb-soundfont do Debian
     if not os.path.exists(sf): sys.exit('falta o banco de sons livre: apt install timgm6mb-soundfont')
@@ -55,7 +55,7 @@ if LOJA:
         '<style>body{margin:0;padding:16px;background:#050a05;color:#a8e8a0;font:13px/1.5 system-ui,sans-serif}pre{white-space:pre-wrap;word-break:break-word;font:12px/1.5 monospace}b{color:#39ff14}</style>'
         '<p><b>Chiptune Player</b> © 2026 Luc Niemann · GPL 3</p><p>Código-fonte / source code: github.com/LucNiemann/chiptune-player</p>'
         '<p>MIDI: TimGM6mb, de Tim Brechbill e David Bolton (GPL 2). Letras: Share Tech Mono e Oxanium (SIL Open Font License).</p><pre>' + _h.escape(lic) + '</pre>')
-    for ext in ('psf|minipsf|', 'psf2|minipsf2|'):
+    for ext in ('psf2|minipsf2|',):
         assert ext in g, ext; g = g.replace(ext, '')
 CAB = """<!DOCTYPE html>
 <!--
