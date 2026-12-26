@@ -1,7 +1,9 @@
 - Volume de cada canal: embaixo de cada canal tem um controle de 0 a 200%, além do mudo. Vale para todos os formatos com canais separados, incluindo SSF, DSF, USF, PSF, GSF e 2SF.
+- Os volumes abrem e fecham na setinha VOLUMES, ao lado de CANAIS, e começam fechados.
 - Duplo clique no controle volta a 100%, e "Volumes 100%" volta todos de uma vez. O volume escolhido também vai para o WAV exportado.
 - USF, QSF e V2M agora mostram os canais.
 ---
 - Volume for each channel: every channel has its own 0 to 200% control, besides mute. Works with every format that has separate channels, including SSF, DSF, USF, PSF, GSF and 2SF.
+- The volumes open and close with their own VOLUMES arrow, next to CHANNELS, and start closed.
 - Double-click the control to go back to 100%, or use "Volumes 100%" for all of them. The volumes also go into the exported WAV.
 - USF, QSF and V2M now show their channels.
