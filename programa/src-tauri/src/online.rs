@@ -47,6 +47,7 @@ fn desfaz(s: &str) -> String { crate::desfazer_url(s) }
 fn confere(u: &str, qualquer: bool) -> Result<String, String> {
     let resto = u.strip_prefix("https://").or_else(|| u.strip_prefix("http://")).ok_or("endereço inválido")?;
     let host = resto.split(['/', '?', '#']).next().unwrap_or("").to_ascii_lowercase();
+    #[cfg(test)] if host.starts_with("127.0.0.1:89") { return Ok(host); }
     if host.is_empty() || !host.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'.' || c == b'-') { return Err("endereço inválido".into()); }
     if SITES.iter().any(|s| host == *s || host.ends_with(&format!(".{}", s))) { return Ok(host); }
     // fora da lista: só nome de site de verdade (nada de número de IP nem de máquina da rede de casa)
@@ -144,6 +145,148 @@ fn arruma() {
     if N.fetch_add(1, std::sync::atomic::Ordering::Relaxed) % 20 == 0 { std::thread::spawn(|| { soma(Some(GUARDA_MAX)); }); }
 }
 
+// ── pacote sem baixar inteiro ──
+// Quem tem a lista de um 7z é o fim do arquivo, e a de um zip também: dá para ler só esse pedaço (pedido de "faixa", Range), mostrar o
+// que tem dentro e, na hora de tocar, buscar só o trecho da música. Cada pedaço baixado fica guardado (nunca vem duas vezes).
+// Num 7z "sólido" as músicas são comprimidas uma atrás da outra: a 5ª precisa do que vem antes dela, mas não do resto.
+const PEDACO: u64 = 256 << 10;
+struct Faixas { url: String, d: PathBuf, tam: u64, pos: u64, agora: Option<(u64, Vec<u8>)>, seguidos: u64, ult: u64 }
+impl Faixas {
+    /// None = o servidor não aceita faixa (aí o pacote vem inteiro)
+    fn abre(url: &str, d: &Path) -> Result<Option<Faixas>, String> {
+        let p = d.join(".p"); std::fs::create_dir_all(&p).map_err(|e| e.to_string())?;
+        let mut f = Faixas { url: url.split('#').next().unwrap_or(url).replace(' ', "%20"), d: p, tam: 0, pos: 0, agora: None, seguidos: 1, ult: u64::MAX };
+        if let Some(t) = std::fs::read_to_string(f.d.join("tam")).ok().and_then(|x| x.parse().ok()) { f.tam = t; return Ok(Some(f)); }
+        f.tam = u64::MAX;
+        if !f.busca(0, 1)? { let _ = std::fs::remove_dir_all(&f.d); return Ok(None); }
+        std::fs::write(f.d.join("tam"), f.tam.to_string()).map_err(|e| e.to_string())?;
+        Ok(Some(f))
+    }
+    fn nome(&self, k: u64) -> PathBuf { self.d.join(format!("{:06}", k)) }
+    /// baixa n pedaços a partir do k. false = o servidor mandou o arquivo inteiro (não aceita faixa)
+    fn busca(&mut self, k: u64, n: u64) -> Result<bool, String> {
+        let (de, ate) = (k * PEDACO, ((k + n) * PEDACO).min(self.tam) - 1);
+        let mut u = self.url.clone();
+        for _ in 0..6 {
+            let host = confere(&u, false)?;
+            let mut r = agente().get(&u).header("Range", format!("bytes={}-{}", de, ate)).header("Accept-Encoding", "identity").call().map_err(|e| format!("{}: {}", host, e))?;
+            let st = r.status().as_u16();
+            if (300..400).contains(&st) { let l = r.headers().get("location").and_then(|v| v.to_str().ok()).ok_or("desvio sem endereço")?.to_string(); u = junta(&u, &l).replace(' ', "%20"); continue; }
+            if st == 200 { return Ok(false); }
+            if st != 206 { return Err(format!("{}: HTTP {}", host, st)); }
+            let t: u64 = r.headers().get("content-range").and_then(|v| v.to_str().ok()).and_then(|v| v.rsplit('/').next()).and_then(|v| v.parse().ok()).ok_or("faixa sem tamanho")?;
+            if self.tam != u64::MAX && t != self.tam { let _ = std::fs::remove_dir_all(&self.d); return Err("o pacote mudou no site: tente de novo".into()); }
+            self.tam = t; self.url = u;
+            let quer = (ate.min(t - 1) + 1 - de) as usize; let mut b = Vec::with_capacity(quer);
+            r.body_mut().with_config().limit(quer as u64 + 1).reader().read_to_end(&mut b).map_err(|e| format!("{}: {}", host, e))?;
+            if b.len() != quer { return Err(format!("{}: veio pela metade", host)); }
+            for (i, c) in b.chunks(PEDACO as usize).enumerate() { let p = self.nome(k + i as u64); let t = p.with_extension("parte"); std::fs::write(&t, c).and_then(|_| std::fs::rename(&t, &p)).map_err(|e| e.to_string())?; }
+            return Ok(true);
+        }
+        Err("desvios demais".into())
+    }
+    fn pedaco(&mut self, k: u64) -> Result<(), String> {
+        if self.agora.as_ref().map(|x| x.0) == Some(k) { return Ok(()); }
+        if !self.nome(k).exists() {
+            // lendo em sequência, pede cada vez mais de uma vez (até 4 MB)
+            self.seguidos = if self.ult.wrapping_add(1) == k { (self.seguidos * 2).min(16) } else { 1 };
+            let fim = (self.tam + PEDACO - 1) / PEDACO; let mut n = 1; while n < self.seguidos && k + n < fim && !self.nome(k + n).exists() { n += 1; }
+            if !self.busca(k, n)? { return Err("o servidor parou de aceitar faixas".into()); }
+            self.ult = k + n - 1;
+            if n >= 8 { if let Some(a) = APP.get() { let _ = a.emit("rg-online", serde_json::json!({"feito": (k + n) * PEDACO, "total": self.tam})); } }
+        }
+        self.agora = Some((k, std::fs::read(self.nome(k)).map_err(|e| e.to_string())?)); Ok(())
+    }
+}
+impl Read for Faixas {
+    fn read(&mut self, o: &mut [u8]) -> std::io::Result<usize> {
+        if self.pos >= self.tam || o.is_empty() { return Ok(0); }
+        self.pedaco(self.pos / PEDACO).map_err(std::io::Error::other)?;
+        let b = &self.agora.as_ref().unwrap().1; let i = (self.pos % PEDACO) as usize; if i >= b.len() { return Err(std::io::Error::other("pedaço curto")); }
+        let n = o.len().min(b.len() - i); o[..n].copy_from_slice(&b[i..i + n]); self.pos += n as u64; Ok(n)
+    }
+}
+impl std::io::Seek for Faixas {
+    fn seek(&mut self, p: std::io::SeekFrom) -> std::io::Result<u64> {
+        let v = match p { std::io::SeekFrom::Start(x) => x as i64, std::io::SeekFrom::End(x) => self.tam as i64 + x, std::io::SeekFrom::Current(x) => self.pos as i64 + x };
+        if v < 0 { return Err(std::io::Error::other("posição")); } self.pos = v as u64; Ok(self.pos)
+    }
+}
+fn guarda_dentro(d: &Path, n: &str, r: &mut dyn Read) -> Result<(), String> {
+    let p = d.join(n); if p.exists() { std::io::copy(r, &mut std::io::sink()).map_err(|e| e.to_string())?; return Ok(()); }
+    if let Some(x) = p.parent() { std::fs::create_dir_all(x).map_err(|e| e.to_string())?; }
+    let t = p.with_file_name(format!("{}.parte", p.file_name().unwrap_or_default().to_string_lossy()));
+    let mut f = std::fs::File::create(&t).map_err(|e| e.to_string())?;
+    if let Err(e) = std::io::copy(r, &mut f) { drop(f); let _ = std::fs::remove_file(&t); return Err(e.to_string()); }
+    drop(f); std::fs::rename(&t, &p).map_err(|e| e.to_string())
+}
+/// a lista do pacote sem baixar tudo; None = não dá neste (lha, ou servidor sem faixa)
+fn lista_remota(url: &str, d: &Path) -> Result<Option<Vec<(String, u64)>>, String> {
+    if let Some(v) = std::fs::read(d.join(".lista")).ok().and_then(|b| serde_json::from_slice(&b).ok()) { return Ok(Some(v)); }
+    let Some(mut f) = Faixas::abre(url, d)? else { return Ok(None) };
+    let mut cab = [0u8; 6]; f.read_exact(&mut cab).map_err(|e| e.to_string())?; f.pos = 0;
+    let mut v: Vec<(String, u64)> = vec![];
+    if cab.starts_with(b"7z\xBC\xAF\x27\x1C") {
+        let a = sevenz_rust2::Archive::read(&mut f, &sevenz_rust2::Password::empty()).map_err(|e| e.to_string())?;
+        for e in &a.files { if !e.is_directory() { if let Some(n) = limpo(e.name()) { v.push((n, e.size())); } } }
+    } else if cab.starts_with(b"PK") {
+        let z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+        for n in z.file_names().flatten() { if !n.ends_with('/') { if let Some(n) = limpo(&n) { v.push((n, 0)); } } }   // (o tamanho não é usado; pedir faria ler o começo de cada um)
+    } else { return Ok(None); }
+    v.sort(); std::fs::write(d.join(".lista"), serde_json::to_vec(&v).unwrap_or_default()).map_err(|e| e.to_string())?;
+    Ok(Some(v))
+}
+/// tira um arquivo do pacote (e guarda os que passaram antes dele no mesmo bloco, que já vieram)
+fn tira(url: &str, d: &Path, nome: &str) -> Result<(), String> {
+    let mut f = Faixas::abre(url, d)?.ok_or("o servidor parou de aceitar faixas")?;
+    let mut cab = [0u8; 2]; f.read_exact(&mut cab).map_err(|e| e.to_string())?; f.pos = 0;
+    if &cab == b"PK" {
+        let mut z = zip::ZipArchive::new(f).map_err(|e| e.to_string())?;
+        for i in 0..z.len() {
+            let n = z.name_for_index(i).and_then(|x| x.ok()).map(|x| x.to_string()).unwrap_or_default();
+            if limpo(&n).as_deref() == Some(nome) { let mut e = z.by_index(i).map_err(|e| e.to_string())?; return guarda_dentro(d, nome, &mut e); }
+        }
+        return Err("HTTP 404".into());
+    }
+    let senha = sevenz_rust2::Password::empty(); let a = sevenz_rust2::Archive::read(&mut f, &senha).map_err(|e| e.to_string())?;
+    let i = a.files.iter().position(|e| !e.is_directory() && limpo(e.name()).as_deref() == Some(nome)).ok_or("HTTP 404")?;
+    let Some(b) = a.stream_map.file_block_index[i] else { return guarda_dentro(d, nome, &mut std::io::empty()); };
+    let mut ruim = None;
+    let r = sevenz_rust2::BlockDecoder::new(1, b, &a, &senha, &mut f).for_each_entries(&mut |e, r| {
+        if e.is_directory() { return Ok(true); }
+        let Some(n) = limpo(e.name()) else { std::io::copy(r, &mut std::io::sink())?; return Ok(true) };
+        if let Err(x) = guarda_dentro(d, &n, r) { ruim = Some(x); return Ok(false); }
+        Ok(n != nome)
+    });
+    if d.join(nome).exists() { return Ok(()); }
+    Err(ruim.or(r.err().map(|e| e.to_string())).unwrap_or_else(|| "HTTP 404".into()))
+}
+/// o que tem no pacote: pela lista (sem baixar) ou, se não der, abrindo ele inteiro
+fn conteudo(url: &str) -> Result<(PathBuf, Vec<(String, u64)>, bool), String> {
+    let k = chave(url); let d = pasta().join("x").join(&k);
+    if !d.join(".ok").exists() {
+        let t = vez(&format!("x{}", k)); let _t = t.lock().unwrap_or_else(|e| e.into_inner());
+        std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+        let ja = pasta().join(&k[..2]).join(&k).exists();   // o pacote inteiro já está aqui
+        if ja {} else if let Some(v) = lista_remota(url, &d)? { arruma(); return Ok((d, v, true)); }
+    }
+    let d = abre_pacote(url)?; let v = arquivos(&d); Ok((d, v, false))
+}
+/// um arquivo de dentro do pacote (a caixa das letras não importa: o nome da biblioteca às vezes vem diferente)
+fn do_pacote(url: &str, nome: &str) -> Result<Vec<u8>, String> {
+    let n = limpo(nome).ok_or("nome")?; let (d, v, remoto) = conteudo(url)?; let q = n.to_lowercase();
+    let a = v.iter().find(|x| x.0 == n).or_else(|| v.iter().find(|x| x.0.to_lowercase() == q)).or_else(|| v.iter().find(|x| x.0.to_lowercase().rsplit('/').next() == q.rsplit('/').next())).ok_or("HTTP 404")?;
+    let p = d.join(&a.0);
+    if remoto && !p.exists() {
+        let t = vez(&format!("x{}", chave(url))); let _t = t.lock().unwrap_or_else(|e| e.into_inner());
+        if !p.exists() {
+            tira(url, &d, &a.0).map_err(|e| format!("pacote: {}", e))?;
+            if v.iter().all(|x| d.join(&x.0).exists()) { let _ = std::fs::remove_dir_all(d.join(".p")); let _ = std::fs::write(d.join(".ok"), b""); }   // já saiu tudo: os pedaços não servem mais
+        }
+    }
+    std::fs::read(p).map_err(|e| e.to_string())
+}
+
 /// caminho de dentro do pacote, sem nada que saia da pasta
 fn limpo(n: &str) -> Option<String> {
     let v: Vec<String> = n.replace('\\', "/").split('/').filter(|x| !x.is_empty() && *x != ".").map(|x| x.chars().map(|c| if c.is_control() || "<>:\"|?*".contains(c) { '_' } else { c }).collect::<String>().trim_end_matches([' ', '.']).to_string()).collect();
@@ -196,7 +339,7 @@ fn extrai(arq: &Path, d: &Path) -> Result<(), String> {
     Err("formato de pacote desconhecido".into())
 }
 fn arquivos(d: &Path) -> Vec<(String, u64)> {
-    fn anda(d: &Path, pre: &str, o: &mut Vec<(String, u64)>) { if let Ok(l) = std::fs::read_dir(d) { for e in l.flatten() { let n = e.file_name().to_string_lossy().to_string(); if n == ".ok" { continue; }
+    fn anda(d: &Path, pre: &str, o: &mut Vec<(String, u64)>) { if let Ok(l) = std::fs::read_dir(d) { for e in l.flatten() { let n = e.file_name().to_string_lossy().to_string(); if n == ".ok" || n == ".p" || n == ".lista" || n.ends_with(".parte") { continue; }
         if let Ok(m) = e.metadata() { if m.is_dir() { anda(&e.path(), &format!("{}{}/", pre, n), o); } else { o.push((format!("{}{}", pre, n), m.len())); } } } } }
     let mut v = vec![]; anda(d, "", &mut v); v.sort(); v
 }
@@ -223,14 +366,7 @@ pub fn ler(u: &str) -> Result<Vec<u8>, String> {
     match tipo {
         "u" => le(guardado(&end, 3650.0, false)?),
         "g" => Ok(sem_gzip(le(guardado(&end, 3650.0, false)?)?)),
-        "a" => {
-            let d = abre_pacote(&end)?; let n = limpo(&resto).ok_or("nome")?;
-            if let Ok(b) = std::fs::read(d.join(&n)) { return Ok(b); }
-            // o nome da biblioteca (.psflib etc.) às vezes vem com outra caixa
-            let q = n.to_lowercase(); let v = arquivos(&d);
-            let a = v.iter().find(|x| x.0.to_lowercase() == q).or_else(|| v.iter().find(|x| x.0.to_lowercase().rsplit('/').next() == q.rsplit('/').next())).ok_or("HTTP 404")?;
-            le(d.join(&a.0))
-        }
+        "a" => do_pacote(&end, &resto),
         "p" => {
             let h = texto_de(le(guardado(&end, 7.0, false)?)?);
             let l = link_de_som(&end, &h).ok_or("a página não tem o arquivo de som")?;
@@ -325,7 +461,7 @@ pub fn online_texto(url: String, dias: Option<f64>) -> Result<String, String> { 
 #[tauri::command(async)]
 pub fn online_ler(u: String) -> Result<tauri::ipc::Response, String> { ler(&u).map(tauri::ipc::Response::new) }
 #[tauri::command(async)]
-pub fn online_pacote(url: String) -> Result<Vec<(String, u64)>, String> { abre_pacote(&url).map(|d| arquivos(&d)) }
+pub fn online_pacote(url: String) -> Result<Vec<(String, u64)>, String> { conteudo(&url).map(|x| x.1) }
 #[tauri::command(async)]
 pub fn online_lista(acervo: String, pasta: String) -> Result<serde_json::Value, String> { Ok(pasta_da_lista(&*lista(&acervo)?, &pasta)) }
 #[tauri::command(async)]
@@ -355,6 +491,12 @@ mod testes {
     #[test] fn paginas() {
         let h = r#"<a href="/game-soundtracks/album/x/01.mp3">x</a><p><a href="https://eta.vgmtreasurechest.com/s/x/abc/01.%20A.flac"><span class="songDownloadLink">flac</span></a></p><p><a href="https://eta.vgmtreasurechest.com/s/x/abc/01.%20A.mp3"><span class="songDownloadLink">mp3</span></a></p>"#;
         assert_eq!(link_de_som("https://downloads.khinsider.com/game-soundtracks/album/x/01.mp3", h).unwrap(), "https://eta.vgmtreasurechest.com/s/x/abc/01.%20A.mp3");
+    }
+    #[test] fn por_partes() {   // RG_FAIXAS=endereço de um pacote num servidor de teste|nome de dentro
+        for x in std::env::var("RG_FAIXAS").unwrap_or_default().split(' ').filter(|x| !x.is_empty()) { let x = x.replace('+', " "); let (u, n) = x.split_once('|').unwrap(); let d = std::env::temp_dir().join("rg-t-fx").join(chave(u)); let _ = std::fs::remove_dir_all(&d); std::fs::create_dir_all(&d).unwrap();
+            let v = lista_remota(u, &d).unwrap(); let baixou = |d: &Path| std::fs::read_dir(d.join(".p")).map(|l| l.flatten().map(|e| e.metadata().unwrap().len()).sum::<u64>()).unwrap_or(0);
+            let Some(v) = v else { println!("{} sem faixas", u); continue; }; let a = baixou(&d); tira(u, &d, n).unwrap(); println!("{}: {} arquivos, lista com {} KB, tocar {} com {} KB, {:?}", u, v.len(), a >> 10, n, baixou(&d) >> 10, arquivos(&d).len());
+            assert_eq!(std::fs::read(d.join(n)).unwrap(), std::fs::read(Path::new("/tmp/fx/i").join(n)).unwrap()); }
     }
     #[test] fn pacotes() {
         let d = std::env::temp_dir().join("rg-t-pac"); let _ = std::fs::remove_dir_all(&d);

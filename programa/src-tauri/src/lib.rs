@@ -223,7 +223,10 @@ fn salvar_arquivo(req: tauri::ipc::Request, app: tauri::AppHandle) -> Result<Str
     // no PC a pessoa escolhe onde salvar (janela "Salvar como" do sistema): grava exatamente ali
     if let Some(c) = req.headers().get("rg-caminho").and_then(|v| v.to_str().ok()) {
         let c = std::path::PathBuf::from(desfazer_url(c));
-        std::fs::write(&c, b).map_err(|e| format!("{} ({})", e, c.display()))?;
+        // por cima de um arquivo que já existe (editor de tags): grava ao lado e troca no fim, para nunca ficar pela metade
+        let ao_lado = c.with_file_name(format!("{}.rgnovo", c.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()));
+        let trocou = c.exists() && std::fs::write(&ao_lado, b).and_then(|_| std::fs::rename(&ao_lado, &c)).is_ok();
+        if !trocou { let _ = std::fs::remove_file(&ao_lado); std::fs::write(&c, b).map_err(|e| format!("{} ({})", e, c.display()))?; }
         return Ok(c.display().to_string());
     }
     let base = pasta_downloads(&app).join("Chiptune Player");

@@ -1,5 +1,9 @@
-- Online Archive: saiu o acervo do chiptune.app, que parou de responder. Ficam os outros 14: VGMRips, Modland, HVSC, JoshW, ASMA, Mod Archive, KHInsider, OCRemix e mais.
-- A Busca avançada procura no nosso acervo e nos acervos online ao mesmo tempo.
+- Editor de tags novo (menu MAIS e lista LOCAL): título, artista, álbum, capa... de uma ou de várias músicas de uma vez, gravando no próprio arquivo. MP3, FLAC, M4A, OGG, Opus, WAV, WMA e os chiptunes.
+- DOWNLOAD baixa a música em qualquer formato, mesmo sem tags.
+- Online Archive: dos pacotes 7z e zip vem só a lista e a música que vai tocar, não o pacote inteiro.
+- Arquivos .dmf e .fur corrompidos na internet por envio errado (como alguns do Modland) são consertados ao abrir.
 ---
-- Online Archive: the chiptune.app archive is gone, as it stopped answering. The other 14 stay: VGMRips, Modland, HVSC, JoshW, ASMA, Mod Archive, KHInsider, OCRemix and more.
-- Advanced search looks in our collection and in the online archives at the same time.
+- New tag editor (MORE menu and LOCAL list): title, artist, album, cover... for one or many tunes at once, saved to the file itself. MP3, FLAC, M4A, OGG, Opus, WAV, WMA and chiptunes.
+- DOWNLOAD saves the tune in any format, even without tags.
+- Online Archive: from 7z and zip packs, only the list and the tune you play are downloaded, not the whole pack.
+- .dmf and .fur files damaged on the internet by a bad upload (like some on Modland) are repaired when opened.

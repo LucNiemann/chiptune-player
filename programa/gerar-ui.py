@@ -21,6 +21,8 @@ shutil.copy(os.path.join(AQUI, 'ui-extra', 'rg-programa.js'), os.path.join(P, 'r
 a = open(os.path.join(P, 'audio.html'), encoding='utf-8').read()
 a = a.replace('<head>', '<head>\n<script src="rg-programa.js"></script>', 1)
 open(os.path.join(P, 'audio.html'), 'w', encoding='utf-8').write(a)
+a = open(os.path.join(P, 'tags.html'), encoding='utf-8').read().replace('<head>', '<head>\n<script src="rg-programa.js"></script>', 1)   # editor de tags
+open(os.path.join(P, 'tags.html'), 'w', encoding='utf-8').write(a)
 g = open(os.path.join(REPO, 'gadget', 'chiptune-player.html'), encoding='utf-8').read()
 # o player vem da própria pasta do programa (funciona sem internet); o acervo continua online
 g = g.replace("var PLAYER = 'https://lucniemann.github.io/registro-gamer/chiptune-player/';", "var PLAYER = new URL('player/', location.href).href;")
