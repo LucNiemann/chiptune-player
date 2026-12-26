@@ -30,6 +30,13 @@ serde_json = "1"
 cpal = "0.15"
 miniz_oxide = "0.8"
 libloading = "0.8"
+# Online Archive (online.rs): baixar, e abrir pacotes 7z, zip e lha
+ureq = { version = "3", default-features = false, features = ["rustls", "gzip"] }
+sevenz-rust2 = { version = "0.30", default-features = false, features = ["bzip2", "ppmd", "deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+delharc = "0.8"
+flate2 = "1"
+memchr = "2"
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"

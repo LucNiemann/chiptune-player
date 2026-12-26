@@ -13,6 +13,7 @@ pub mod motor;
 pub mod player;
 pub mod tempo;
 pub mod pc;
+pub mod online;   // Online Archive: os acervos da internet
 #[cfg(windows)]
 mod miniatura;   // Windows: botões na miniatura da barra de tarefas
 
@@ -531,6 +532,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build()).plugin(tauri_plugin_updater::Builder::new().build()).plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_process::init());
     b.setup(|app| {
             let h = app.handle().clone();
+            online::iniciar(&h);
             // janela: cabe na tela (notebook de 768 px de altura) e abre sempre no meio
             #[cfg(desktop)]
             if let Some(w) = app.get_webview_window("main") {
@@ -588,7 +590,7 @@ pub fn run() {
             miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_volume, nativo_quadro, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_volume, nativo_quadro, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais, online::online_texto, online::online_ler, online::online_pacote, online::online_lista, online::online_buscar, online::online_guardado])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]
