@@ -6,10 +6,15 @@ NOME DO APP
 Chiptune Player
 
 BREVE DESCRIÇÃO
-Toque música de videogame do seu aparelho com o som do chip original.
+Música de videogame com o som do chip original, do aparelho ou da internet.
 
 DESCRIÇÃO COMPLETA
-O Chiptune Player toca música de videogame e de computadores antigos emulando o chip de som original, nota por nota, direto dos arquivos que você tem no aparelho.
+O Chiptune Player toca música de videogame e de computadores antigos emulando o chip de som original, nota por nota: dos arquivos que você tem no aparelho ou dos acervos públicos da internet.
+
+ONLINE ARCHIVE
+• 14 acervos públicos de chiptune e módulos num lugar só, como Modland, HVSC, VGMRips e The Mod Archive
+• Uma busca procura nos acervos ao mesmo tempo
+• As músicas vêm direto do site de cada acervo, só quando você abre
 
 RECONHECE O CHIP
 Mostra na hora qual chip está tocando e de que plataforma ele é, sem depender de etiquetas no arquivo.
@@ -32,19 +37,24 @@ OUÇA DO SEU JEITO
 • Converte para MP3, FLAC, WAV, OGG e outros
 
 SEM PROPAGANDA, SEM CADASTRO
-Funciona sem internet, não coleta nenhum dado e tem o código aberto (GPL 3).
+As músicas do aparelho tocam sem internet. O aplicativo não coleta nenhum dado e tem o código aberto (GPL 3).
 
-O aplicativo não vem com músicas: ele toca os arquivos que você já tem.
+O aplicativo não vem com músicas. As do Online Archive ficam nos sites de cada acervo, que não têm ligação com este aplicativo.
 
 ============ ENGLISH (United States) ============
 APP NAME
 Chiptune Player
 
 SHORT DESCRIPTION
-Play the game music files on your device with the sound of the original chip.
+Game music with the sound of the original chip, from your device or online.
 
 FULL DESCRIPTION
-Chiptune Player plays music from video games and classic computers by emulating the original sound chip, note by note, straight from the files on your device.
+Chiptune Player plays music from video games and classic computers by emulating the original sound chip, note by note: from the files on your device or from public archives on the internet.
+
+ONLINE ARCHIVE
+• 14 public chiptune and module archives in one place, such as Modland, HVSC, VGMRips and The Mod Archive
+• One search looks in the archives at the same time
+• Tunes come straight from each archive's site, only when you open them
 
 KNOWS THE CHIP
 It shows right away which chip is playing and which platform it belongs to, without relying on file tags.
@@ -67,9 +77,9 @@ LISTEN YOUR WAY
 • Converts to MP3, FLAC, WAV, OGG and more
 
 NO ADS, NO ACCOUNT
-Works offline, collects no data and is open source (GPL 3).
+Tunes on your device play offline. The app collects no data and is open source (GPL 3).
 
-The app comes with no music: it plays the files you already have.
+The app comes with no music. Online Archive tunes stay on each archive's own site; those sites are not affiliated with this app.
 
 ============ O QUE RESPONDER NOS FORMULÁRIOS ============
 Categoria: Música e áudio
@@ -83,3 +93,4 @@ Classificação de conteúdo: tipo "Todos os outros tipos de app"; responda "nã
 Serviço em primeiro plano: tipo "Reprodução de mídia" (media playback).
   Texto: "Continua tocando a música que a pessoa iniciou quando ela apaga a tela ou troca de app, com anterior, pausar e próxima na notificação."
   O Google pede o link de um vídeo: grave a tela abrindo uma música, saindo do app e usando os botões da notificação, e suba no YouTube como "não listado".
+Notas da versão (teste): "Primeira versão de teste, com o Online Archive." / "First test version, with the Online Archive."

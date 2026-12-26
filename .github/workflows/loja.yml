@@ -1,4 +1,4 @@
-# Versão da Play Store: pacote AAB assinado (só este formato entra na loja). Sem acervo online, sem a BIOS do PlayStation
+# Versão da Play Store: pacote AAB assinado (só este formato entra na loja). Com o Online Archive, sem o acervo do blog, sem a BIOS do PlayStation
 # e sem "acesso a todos os arquivos" (RG_LOJA=1: programa/gerar-ui.py, android/aplicar.sh e motor/CMakeLists.txt).
 # Rodar à mão: Actions → Play Store → Run workflow. Sai no rascunho "teste", com um APK igual para testar no celular.
 name: Play Store
