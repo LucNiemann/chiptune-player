@@ -166,6 +166,13 @@ fn nativo_cmd(c: Value, p: tauri::State<Player>, ult: tauri::State<pc::Ultima>) 
             let m: Vec<bool> = c["mask"].as_array().map(|a| a.iter().map(|v| v.as_bool().unwrap_or(true)).collect()).unwrap_or_default();
             let mut e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_mut() { f.motor.set_mascara(&m); }
         }
+        // volume de cada canal: {gain: [1, 0.5, ...]} (1 = normal; o que faltar = 1)
+        "gain" => {
+            let g: Vec<f32> = c["gain"].as_array().map(|a| a.iter().map(|v| v.as_f64().unwrap_or(1.0) as f32).collect()).unwrap_or_default();
+            let mut e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_mut() { f.motor.set_ganhos(&g); }
+        }
+        // USF e V2M: que vozes já tocaram (bits); null nos outros formatos
+        "usadas" => { let e = p.estado.lock().unwrap(); return Ok(json!({"usadas": e.faixa.as_ref().and_then(|f| f.motor.vozes_usadas())})); }
         "sub" => { if let Some(u) = ult.0.lock().unwrap().as_mut() { u.2 = num("index") as i32; } p.subfaixa(num("index") as i32); return Ok(info(&p, num("loops").max(1.0) as u32)); }
         "loops" => { let mut e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_mut() { f.voltas = num("count").max(1.0) as u32; f.motor.set_voltas(f.voltas); } }
         "speed" => { let e = p.estado.lock().unwrap(); if let Some(f) = e.faixa.as_ref() { f.motor.set_velocidade(num("v")); } }
@@ -445,6 +452,38 @@ pub(crate) fn atualizar_agora(app: &tauri::AppHandle, manual: bool, deixada: &st
             aviso(if pt { format!("Não deu para instalar a atualização.\n\n({})\n\nDá para baixar em:\n{}", e, PAGINA) } else { format!("Could not install the update.\n\n({})\n\nYou can download it from:\n{}", e, PAGINA) }, true);
             Some(nova.version.clone())
         }
+    }
+}
+
+/// teste do volume dos canais (--rg-ganhos arquivo ext nome sub segundos pasta): para cada canal, compara a música com ele
+/// em 0, 0,5 e 2 e com ele mudo. Escreve uma linha por canal: índice, quanto ele soa (dB abaixo da música) e os erros
+pub fn ganhos_cli(a: &[String]) {
+    let (d, s) = (std::fs::read(&a[0]).unwrap(), a[4].parse::<f64>().unwrap());
+    let toca = |f: &dyn Fn(&mut motor::Motor, usize), i: usize| -> Vec<f32> {
+        let mut m = motor::Motor::abrir(Cls::da_extensao(&a[1]).unwrap(), d.clone(), &a[2], a[3].parse().unwrap(), 9, 44100, None, a[5].clone().into()).unwrap();
+        m.set_indefinido(true); f(&mut m, i);
+        let (mut l, mut r, mut o) = (vec![0f32; 1024], vec![0f32; 1024], vec![]);
+        for _ in 0..(s * 43.0) as usize { m.render(&mut l, &mut r); o.extend_from_slice(&l); o.extend_from_slice(&r); }
+        o
+    };
+    let rms = |v: Vec<f32>| (v.iter().map(|x| (*x as f64).powi(2)).sum::<f64>() / v.len() as f64).sqrt();
+    let dif = |x: &[f32], y: &[f32]| rms(x.iter().zip(y).map(|(a, b)| a - b).collect());
+    let db = |x: f64| if x < 1e-9 { -999.0 } else { (200.0 * x.log10()).round() / 10.0 };
+    let nada = |_: &mut motor::Motor, _: usize| {};
+    if let Ok(p) = std::env::var("RG_SF") { unsafe { motor::MIDI_SF = Some(p.into()); } }
+    let t0 = std::time::Instant::now(); let base = toca(&nada, 0); let t1 = t0.elapsed().as_secs_f64();
+    let rb = rms(base.clone());
+    let n = { let m = motor::Motor::abrir(Cls::da_extensao(&a[1]).unwrap(), d.clone(), &a[2], a[3].parse().unwrap(), 9, 44100, None, a[5].clone().into()).unwrap(); m.vozes()["names"].as_array().unwrap().len() };
+    println!("{} canais, {:.1} dB, repete igual: {}, {:.0}x o tempo real", n, db(rb), dif(&base, &toca(&nada, 0)) == 0.0, s / t1);
+    let g = |v: f32| move |m: &mut motor::Motor, i: usize| { let mut x = vec![1.0; i + 1]; x[i] = v; m.set_ganhos(&x); };
+    for i in 0..n {
+        let z = toca(&g(0.0), i); let canal = dif(&base, &z);
+        if canal < rb * 1e-4 { continue; }
+        let (h, d) = (toca(&g(0.5), i), toca(&g(2.0), i));
+        if let Ok(p) = std::env::var("RG_DUMP") { for (k, v) in [("b", &base), ("z", &z), ("h", &h), ("d", &d)] { std::fs::write(format!("{}{}{}", p, i, k), v.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()).unwrap(); } }
+        let mudo = toca(&|m: &mut motor::Motor, i: usize| { let mut x = vec![true; i + 1]; x[i] = false; m.set_mascara(&x); }, i);
+        let meio: Vec<f32> = base.iter().zip(&z).map(|(a, b)| (a + b) / 2.0).collect(); let dobro: Vec<f32> = base.iter().zip(&z).map(|(a, b)| a * 2.0 - b).collect();
+        println!("  {:2}: {:6.1} dB na mistura; erro 50% {:6.1}, 200% {:6.1}, 0% x mudo {:6.1} (dB em relação ao canal)", i, db(canal / rb), db(dif(&h, &meio) / canal), db(dif(&d, &dobro) / canal), db(dif(&z, &mudo) / canal));
     }
 }
 

@@ -27,6 +27,13 @@ void rg_psx_spu(const unsigned char* ram, uint32 a, uint16 d) { (void)ram; (void
 double rg_spu_samples = 0;            // relógio das escritas (usado na importação do Tracker)
 unsigned rg_voice_mask = 0xFFFFFF;    // vozes do SPU que podem tocar (KEY ON das caladas não passa)
 static int versao;   /* (definida abaixo) */
+extern float rg_spu_ganho[2][24]; extern unsigned rg_spu_ganhos[2];
+// volume da voz (1 = normal): 0-23 = núcleo 0, 24-47 = núcleo 1 (PS2)
+void psx_rg_ganho(int i, float g) {
+  if (i < 0 || i > 47) return;
+  rg_spu_ganho[i / 24][i % 24] = g;
+  if (g == 1.0f) rg_spu_ganhos[i / 24] &= ~(1u << (i % 24)); else rg_spu_ganhos[i / 24] |= 1u << (i % 24);
+}
 void psx_rg_mute(unsigned caladas) { rg_voice_mask = ~caladas & 0xFFFFFF; }
 // PS2: 24 vozes em cada núcleo do SPU2 (gancho do Tracker aqui sem uso)
 #ifndef RG_PSF2_RIP   /* o rg-rip2.js (importação do Tracker) define o seu */

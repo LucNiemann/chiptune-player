@@ -7537,8 +7537,36 @@ static void PokeyChannel_Initialize(PokeyChannel *self)
 	self->delta = 0;
 }
 
+/* Registro Gamer: volume de cada canal no player (1 = normal). O POKEY soma os volumes dos 4 canais e passa por uma tabela
+   (a soma nao e linear); aqui a soma leva os volumes do player e a tabela e lida entre um passo e outro. */
+float rg_pokey_ganho[8]; unsigned rg_pokey_ganhos = 0;
+static float rg_pokey_nivel[8];
+static int rg_pokey_soma(const Pokey *pokey, const PokeyPair *pokeys)
+{
+	int b = pokey == &pokeys->extraPokey ? 4 : 0;
+	float s = 0;
+	for (int i = 0; i < 4; i++)
+		if ((pokey->channels[i].mute & 2) == 0)
+			s += rg_pokey_nivel[b + i] * ((rg_pokey_ganhos >> (b + i) & 1) != 0 ? rg_pokey_ganho[b + i] : 1.0f);
+	if (s <= 0)
+		return 0;
+	if (s >= 60)
+		return (int) ((Pokey_COMPRESSED_SUMS[60] + (s - 60) * (Pokey_COMPRESSED_SUMS[60] - Pokey_COMPRESSED_SUMS[59])) * 65536.0f);
+	int k = (int) s;
+	return (int) ((Pokey_COMPRESSED_SUMS[k] + (s - k) * (Pokey_COMPRESSED_SUMS[k + 1] - Pokey_COMPRESSED_SUMS[k])) * 65536.0f);
+}
+
 static void PokeyChannel_AddDelta(const PokeyChannel *self, Pokey *pokey, const PokeyPair *pokeys, int cycle, int delta)
 {
+	int c = (int) (self - pokey->channels) + (pokey == &pokeys->extraPokey ? 4 : 0);
+	rg_pokey_nivel[c] += delta;
+	if (rg_pokey_ganhos != 0) {
+		pokey->sumDACInputs += delta;
+		int saida = rg_pokey_soma(pokey, pokeys);
+		Pokey_AddExternalDelta(pokey, pokeys, cycle, saida - pokey->sumDACOutputs);
+		pokey->sumDACOutputs = saida;
+		return;
+	}
 	Pokey_AddDelta(pokey, pokeys, cycle, delta, (self->mute & 2) != 0);
 }
 
@@ -7674,6 +7702,8 @@ static void Pokey_Initialize(Pokey *self, int sampleRate)
 	self->iirAcc = 0;
 	self->iirRate = 264600 / sampleRate;
 	self->sumDACInputs = 0;
+	for (int c = 0; c < 8; c++)
+		rg_pokey_nivel[c] = 0;   /* Registro Gamer */
 	self->sumDACOutputs = 0;
 	Pokey_StartFrame(self);
 }
@@ -8163,4 +8193,16 @@ static int PokeyPair_Generate(PokeyPair *self, uint8_t *buffer, int bufferOffset
 static bool PokeyPair_IsSilent(const PokeyPair *self)
 {
 	return Pokey_IsSilent(&self->basePokey) && Pokey_IsSilent(&self->extraPokey);
+}
+
+/* Registro Gamer: volume do canal (0-3 do primeiro POKEY, 4-7 do segundo) */
+void ASAP_RgGanho(int i, float g)
+{
+	if (i < 0 || i > 7)
+		return;
+	rg_pokey_ganho[i] = g;
+	if (g == 1.0f)
+		rg_pokey_ganhos &= ~(1u << i);
+	else
+		rg_pokey_ganhos |= 1u << i;
 }

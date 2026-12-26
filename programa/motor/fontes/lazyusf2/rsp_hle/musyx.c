@@ -414,6 +414,7 @@ static void update_base_vol(struct hle_t* hle, int32_t *base_vol,
 
 
 
+static float rg_mx = 1.0f;   /* Registro Gamer */
 static void init_subframes_v1(musyx_t *musyx)
 {
     unsigned i;
@@ -481,6 +482,9 @@ static uint32_t voice_stage(struct hle_t* hle, musyx_t *musyx,
             else
                 load_samples_ADPCM(hle, voice_ptr, samples, &segbase, &offset);
 
+            /* Registro Gamer: volume da voz no player (entra na soma, em mix_voice_samples) */
+            { extern float rg_usf_ganho[32]; extern uint32_t rg_usf_ganhos, rg_usf_usadas;
+              rg_mx = 1.0f; if (i < 32) { rg_usf_usadas |= 1u << i; if (rg_usf_ganhos >> i & 1) rg_mx = rg_usf_ganho[i]; } }
             /* mix them with each internal subframes */
             mix_voice_samples(hle, musyx, voice_ptr, samples, segbase, offset,
                               last_sample_ptr + i * 8);
@@ -740,6 +744,7 @@ static void mix_voice_samples(struct hle_t* hle, musyx_t *musyx,
         for (k = 0; k < 4; ++k) {
             /* envmix */
             int32_t accu = (v * (v4_env[k] >> 16)) >> 15;
+            if (rg_mx != 1.0f) accu = (int32_t)(accu * rg_mx);   /* Registro Gamer */
             v4[k] = clamp_s16(accu);
             *(v4_dst[k]) = clamp_s16(accu + *(v4_dst[k]));
 

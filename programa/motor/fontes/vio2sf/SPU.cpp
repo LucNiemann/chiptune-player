@@ -595,20 +595,29 @@ static FORCEINLINE void FetchPSGDataInternal(channel_struct *chan, s32 *data)
 
 //////////////////////////////////////////////////////////////////////////////
 
+// Registro Gamer: volume de cada canal no player (1 = normal)
+float rg_ds_ganho[16]; unsigned rg_ds_ganhos = 0;
+#define RG_GANHO if (rg_ds_ganhos >> chan->num & 1) data = (s32)(data * rg_ds_ganho[chan->num]);
+
+extern "C" void rg_ds_poe_ganho(int i, float g) { if (i < 0 || i > 15) return; rg_ds_ganho[i] = g; if (g == 1.0f) rg_ds_ganhos &= ~(1u << i); else rg_ds_ganhos |= 1u << i; }
+
 static FORCEINLINE void MixL(SPU_struct* SPU, channel_struct *chan, s32 data)
 {
+	RG_GANHO
 	data = spumuldiv7(data, chan->vol) >> chan->datashift;
 	SPU->sndbuf[SPU->bufpos<<1] += data;
 }
 
 static FORCEINLINE void MixR(SPU_struct* SPU, channel_struct *chan, s32 data)
 {
+	RG_GANHO
 	data = spumuldiv7(data, chan->vol) >> chan->datashift;
 	SPU->sndbuf[(SPU->bufpos<<1)+1] += data;
 }
 
 static FORCEINLINE void MixLR(SPU_struct* SPU, channel_struct *chan, s32 data)
 {
+	RG_GANHO
 	data = spumuldiv7(data, chan->vol) >> chan->datashift;
 	SPU->sndbuf[SPU->bufpos<<1] += spumuldiv7(data, 127 - chan->pan);
 	SPU->sndbuf[(SPU->bufpos<<1)+1] += spumuldiv7(data, chan->pan);

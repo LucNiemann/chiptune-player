@@ -1,0 +1,24 @@
+--- a/Sndmix.cpp
++++ b/Sndmix.cpp
+@@ -1946,9 +1946,21 @@
+ }
+ 
+ 
++// Registro Gamer: volume de cada canal no player (1 = normal), com as notas que ficaram soando (NNA)
++float rg_mpt_ganho[256]; bool rg_mpt_ganhos = false;
++
+ void CSoundFile::ProcessRamping(ModChannel &chn) const
+ {
+ 	chn.leftRamp = chn.rightRamp = 0;
++	if(rg_mpt_ganhos)
++	{
++		const std::ptrdiff_t n = chn.nMasterChn ? chn.nMasterChn - 1 : &chn - &m_PlayState.Chn[0];
++		if(n >= 0 && n < 256)
++		{
++			chn.newLeftVol = static_cast<int32>(chn.newLeftVol * rg_mpt_ganho[n]);
++			chn.newRightVol = static_cast<int32>(chn.newRightVol * rg_mpt_ganho[n]);
++		}
++	}
+ 	LimitMax(chn.newLeftVol, int32_max >> VOLUMERAMPPRECISION);
+ 	LimitMax(chn.newRightVol, int32_max >> VOLUMERAMPPRECISION);
+ 	if(chn.dwFlags[CHN_VOLUMERAMP] && (chn.leftVol != chn.newLeftVol || chn.rightVol != chn.newRightVol))

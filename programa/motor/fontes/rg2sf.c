@@ -136,3 +136,5 @@ int ds_render(int16_t* buf, int frames) {
 
 // canais calados (16 canais do SPU do DS)
 void ds_mute(uint32_t m) { mudos = m; if (nds) nds->dwChannelMute = m; }
+void rg_ds_poe_ganho(int i, float g);   // vio2sf/SPU.cpp
+void ds_ganho(int i, float g) { rg_ds_poe_ganho(i, g); }

@@ -17,6 +17,7 @@ extern "C" {
     fn rgm_vgm_voice_name(i: c_int) -> *const c_char;
     fn rgm_vgm_voice_chip(i: c_int) -> *const c_char;
     fn rgm_vgm_mute(i: c_int, on: c_int);
+    fn rgm_vgm_gain(i: c_int, g: f32);
     fn rgm_vgm_tag(k: *const c_char) -> *const c_char;
     fn rgm_vgm_close();
 
@@ -35,6 +36,7 @@ extern "C" {
     fn rgm_gme_voice_count() -> c_int;
     fn rgm_gme_voice_name(i: c_int) -> *const c_char;
     fn rgm_gme_set_mute_mask(m: c_int);
+    fn rgm_gme_gain(i: c_int, g: f32);
     fn rgm_gme_type() -> *const c_char;
 
     fn rgm_xmp_open(d: *mut c_void, len: c_long, rate: c_int) -> c_int;
@@ -48,6 +50,7 @@ extern "C" {
     fn rgm_xmp_set_tempo(t: c_double);
     fn rgm_xmp_channels() -> c_int;
     fn rgm_xmp_mute(ch: c_int, on: c_int);
+    fn rgm_xmp_gain(ch: c_int, g: f32);
     fn rgm_xmp_title() -> *const c_char;
 
     fn rgm_sid_open(d: *const u8, len: c_uint, rate: c_uint, song: c_uint) -> c_int;
@@ -60,6 +63,7 @@ extern "C" {
     fn rgm_sid_select(song: c_uint) -> c_int;
     fn rgm_sid_chips() -> c_int;
     fn rgm_sid_set_mute_mask(m: c_uint);
+    fn rgm_sid_gain(i: c_int, g: f32);
     fn rgm_sid_set_speed(s: c_double);
     fn rgm_sid_info(i: c_uint) -> *const c_char;
     fn rgm_sid_skip_to_ms(ms: c_double);
@@ -73,12 +77,16 @@ extern "C" {
     fn rgm_mdx_length_ms() -> c_double;
     fn rgm_mdx_tracks() -> c_int;
     fn rgm_mdx_set_mute_mask(m: c_int);
+    fn rgm_mdx_gain(i: c_int, g: f32);
     fn rgm_mdx_title() -> *const c_char;
     fn rgm_mdx_skip_to_ms(ms: c_double, path: *mut c_char, pcmdir: *mut c_char);
 
     fn rgm_v2m_open(d: *const u8, len: c_int, rate: c_int) -> c_int;
     fn rgm_v2m_close();
     fn rgm_v2m_render(l: *mut f32, r: *mut f32, n: u32) -> c_int;
+    fn rgm_v2m_set_mute_mask(m: c_uint);
+    fn rgm_v2m_gain(i: c_int, g: f32);
+    fn rgm_v2m_used() -> c_uint;
     fn rgm_v2m_pos_ms() -> c_double;
     fn rgm_v2m_length_ms() -> c_double;
     fn rgm_v2m_seek_ms(ms: c_double);
@@ -94,6 +102,7 @@ extern "C" {
     fn rgm_midi_set_speed(s: c_double);
     fn rgm_midi_used_channels() -> c_uint;
     fn rgm_midi_set_mute_mask(m: c_uint);
+    fn rgm_midi_gain(c: c_int, g: f32);
     fn rgm_midi_seek_ms(ms: c_double);
 
     fn ssf_begin();
@@ -101,16 +110,20 @@ extern "C" {
     fn ssf_start(rate: c_int) -> c_int;
     fn ssf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn ssf_mute(mask: u32);
+    fn ssf_ganho(i: c_int, g: f32);
     fn dsf_begin();
     fn dsf_add_psf(f: *const u8, len: c_int) -> c_int;
     fn dsf_start(rate: c_int) -> c_int;
     fn dsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn dsf_mute(lo: u32, hi: u32);
+    fn dsf_ganho(i: c_int, g: f32);
     fn snsf_begin();
     fn snsf_add_psf(f: *const u8, len: c_int) -> c_int;
     fn snsf_start(rate: c_int) -> c_int;
     fn snsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn snsf_mute(mask: u32);
+    fn snsf_ganho(i: c_int, g: f32);
+    fn psx_rg_ganho(i: c_int, g: f32);
     fn psx_rg_begin() -> c_int;
     fn psx_rg_add_psf(f: *const u8, len: c_int) -> c_int;
     fn psx_rg_start(rate: c_int) -> c_int;
@@ -123,6 +136,10 @@ extern "C" {
     fn gsf_start(rate: c_int) -> c_int;
     fn gsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn gsf_mute(m: c_int);
+    fn gsf_ganho(i: c_int, g: f32);
+    fn usf_rg_mute(m: u32);
+    fn usf_rg_ganho(i: c_int, g: f32);
+    fn usf_rg_usadas() -> u32;
     fn usf_rg_begin();
     fn usf_rg_add_psf(f: *const u8, len: c_int) -> c_int;
     fn usf_rg_start(rate: c_int) -> c_int;
@@ -132,6 +149,9 @@ extern "C" {
     fn ds_start(rate: c_int) -> c_int;
     fn ds_render(buf: *mut i16, frames: c_int) -> c_int;
     fn ds_mute(m: u32);
+    fn ds_ganho(i: c_int, g: f32);
+    fn qsf_mute(m: u32);
+    fn qsf_ganho(i: c_int, g: f32);
     fn qsf_begin();
     fn qsf_add_psf(f: *const u8, len: c_int) -> c_int;
     fn qsf_start(rate: c_int) -> c_int;
@@ -141,6 +161,8 @@ extern "C" {
     fn ncsf_start(rate: c_int) -> c_int;
     fn ncsf_render(buf: *mut i16, frames: c_int) -> c_int;
     fn ncsf_mute(m: u32);
+    fn ncsf_ganho(i: c_int, g: f32);
+    fn rgx_gain(i: c_int, g: f32);
     fn rgx_kind(ext: *const c_char) -> c_int;
     fn rgx_open(nome: *const c_char, d: *const u8, n: c_int, rate: c_int) -> c_int;
     fn rgx_close();
@@ -161,6 +183,7 @@ extern "C" {
     fn ASAP_Load(a: *mut c_void, nome: *const c_char, d: *const u8, len: c_int) -> bool;
     fn ASAP_GetInfo(a: *const c_void) -> *const c_void;
     fn ASAP_MutePokeyChannels(a: *mut c_void, mask: c_int);
+    fn ASAP_RgGanho(i: c_int, g: f32);
     fn ASAP_PlaySong(a: *mut c_void, song: c_int, dur: c_int) -> bool;
     fn ASAP_GetPosition(a: *const c_void) -> c_int;
     fn ASAP_Seek(a: *mut c_void, pos: c_int) -> bool;
@@ -223,7 +246,7 @@ impl Cls {
     /// formatos da família PSF: vêm em vários arquivos (_lib primeiro, a faixa, _lib2...), a duração vem das etiquetas
     pub fn psf(&self) -> bool { matches!(self, Cls::Ssf | Cls::Dsf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Qsf | Cls::Ncsf | Cls::Usf) }
     pub fn ganho(&self) -> f32 {
-        match self { Cls::Gme | Cls::Xmp | Cls::Mdx => 0.5, _ => 1.0 }
+        match self { Cls::Gme | Cls::Xmp | Cls::Mdx => 0.5, Cls::Gsf => 0.76, _ => 1.0 }
     }
 }
 
@@ -260,6 +283,7 @@ pub struct Motor {
     pub vgm: Option<VgmCab>,
     n_vozes: usize,
     mudo: Vec<bool>,
+    ganho: Vec<f32>,           // volume de cada voz (1 = normal)
     pub faixa: i32,
     sid_song: i32,
     sid_fim: f64,              // MUS: onde a música acaba (0 = não se sabe: 2:30)
@@ -289,7 +313,7 @@ impl Motor {
         // .mus: o do Sidplayer do C64 (as 3 vozes terminam no HLT, 01 4F) vai ao SID; o do AdLib, ao AdPlug (rgx)
         let cls = if cls == Cls::Sid && nome.to_ascii_lowercase().ends_with(".mus") && !mus_c64(&dados) { Cls::Rgx } else { cls };
         let mut m = Motor {
-            cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], faixa: sub.max(0), sid_song: 0, sid_fim: 0.0,
+            cls, sr, dados, gme_mem: vec![], vgm: None, n_vozes: 0, mudo: vec![], ganho: vec![], faixa: sub.max(0), sid_song: 0, sid_fim: 0.0,
             mdx_caminhos: None, proprio: false, fim: false, dc: [0.0; 4],
             dc_k: 1.0 - 2.0 * std::f32::consts::PI * 10.0 / sr as f32, bl: vec![], br: vec![],
             blocos: vec![], quadros: 0, i16buf: vec![], asap: std::ptr::null_mut(), asap_canais: 1,
@@ -410,7 +434,9 @@ impl Motor {
         let n = unsafe { (f.channels)() }.max(0) as usize;
         self.fur_nomes = (0..n).map(|i| crate::furnace::texto(unsafe { (f.channel_name)(i as c_int) })).collect();
         self.n_vozes = n;
-        self.mudo = vec![false; n];
+        if self.mudo.len() != n { self.mudo = vec![false; n]; self.ganho = vec![1.0; n]; }   // (outra subfaixa: continua como estava)
+        self.aplicar_ganhos();
+        if self.algum_mudo() { self.aplicar_mudos(); }
     }
 
     fn psf_iniciar(&mut self) -> Result<(), String> {
@@ -432,7 +458,7 @@ impl Motor {
             if r != 0 { return Err(format!("{}: não carregou", self.cls.nome().to_uppercase())); }
         }
         self.quadros = 0;
-        if matches!(self.cls, Cls::Ssf | Cls::Dsf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Ds | Cls::Ncsf) { self.aplicar_mudos(); }
+        if matches!(self.cls, Cls::Ssf | Cls::Dsf | Cls::Snsf | Cls::Psf | Cls::Gsf | Cls::Usf | Cls::Ds | Cls::Qsf | Cls::Ncsf) { self.aplicar_mudos(); }
         Ok(())
     }
 
@@ -459,12 +485,16 @@ impl Motor {
                 Cls::Psf => if psx_rg_versao() == 2 { 48 } else { 24 },
                 Cls::Gsf => 6,
                 Cls::Ds | Cls::Ncsf => 16,
+                Cls::Usf => 32,   // as vozes que o programa de som do RSP mistura, na ordem em que aparecem
+                Cls::Qsf => 19,   // 16 PCM e 3 ADPCM do QSound
+                Cls::V2m => 16,
                 Cls::Sap => (self.asap_canais * 4) as usize,
                 Cls::Rgx => rgx_voices().max(0) as usize,
                 _ => 0,
             }
         };
-        self.mudo = vec![false; self.n_vozes];
+        self.mudo = vec![false; self.n_vozes]; self.ganho = vec![1.0; self.n_vozes];
+        self.aplicar_mudos(); self.aplicar_ganhos();   // (as bibliotecas guardam os mudos e os volumes da música anterior)
     }
 
     /// Normalização de volume (análise prévia): toca sem som, o mais rápido possível, até `ms` (ou o fim) e mede o volume
@@ -696,6 +726,9 @@ impl Motor {
                         Cls::Gsf => gsf_mute(k as c_int),
                         Cls::Ds => ds_mute(k & 0xFFFF),
                         Cls::Ncsf => ncsf_mute(k & 0xFFFF),
+                        Cls::Usf => usf_rg_mute(k),
+                        Cls::Qsf => qsf_mute(k),
+                        Cls::V2m => rgm_v2m_set_mute_mask(k),
                         Cls::Rgx => rgx_mute(k),
                         Cls::Fur => { let f = self.fur.unwrap(); for (i, m) in self.mudo.iter().enumerate() { (f.mute)(i as c_int, *m as c_int); } }
                         Cls::Sap => ASAP_MutePokeyChannels(self.asap, (k & 0xFF) as c_int),
@@ -705,6 +738,30 @@ impl Motor {
             }
         }
     }
+
+    fn aplicar_ganhos(&self) {
+        for (i, g) in self.ganho.iter().enumerate() {
+            let (i, g) = (i as c_int, *g);
+            unsafe {
+                match self.cls {
+                    Cls::Vgm => rgm_vgm_gain(i, g), Cls::Gme => rgm_gme_gain(i, g), Cls::Xmp => rgm_xmp_gain(i, g), Cls::Sid => rgm_sid_gain(i, g),
+                    Cls::Mdx => rgm_mdx_gain(i, g), Cls::V2m => rgm_v2m_gain(i, g), Cls::Midi => rgm_midi_gain(i, g), Cls::Ssf => ssf_ganho(i, g),
+                    Cls::Dsf => dsf_ganho(i, g), Cls::Snsf => snsf_ganho(i, g), Cls::Psf => psx_rg_ganho(i, g), Cls::Sap => ASAP_RgGanho(i, g),
+                    Cls::Gsf => gsf_ganho(i, g), Cls::Ds => ds_ganho(i, g), Cls::Qsf => qsf_ganho(i, g), Cls::Ncsf => ncsf_ganho(i, g),
+                    Cls::Usf => usf_rg_ganho(i, g), Cls::Rgx => rgx_gain(i, g),
+                    Cls::Fur => { if let Some(f) = self.fur.unwrap().gain { f(i, g); } }
+                }
+            }
+        }
+    }
+    /// volume de cada voz: 1 = normal, 0 = nada, até 4 (o player usa até 2)
+    pub fn set_ganhos(&mut self, g: &[f32]) {
+        for i in 0..self.n_vozes { let x = g.get(i).copied().unwrap_or(1.0); self.ganho[i] = if x.is_finite() { x.clamp(0.0, 4.0) } else { 1.0 }; }
+        self.aplicar_ganhos();
+    }
+    pub fn algum_ganho(&self) -> bool { self.ganho.iter().any(|g| *g != 1.0) }
+    /// vozes que só dá para saber depois de tocar (USF e V2M): bit = já tocou; None nos outros formatos
+    pub fn vozes_usadas(&self) -> Option<u32> { unsafe { match self.cls { Cls::Usf => Some(usf_rg_usadas()), Cls::V2m => Some(rgm_v2m_used()), _ => None } } }
 
     /// máscara do gadget: true = toca
     pub fn set_mascara(&mut self, m: &[bool]) {
@@ -767,6 +824,17 @@ impl Motor {
                     for (i, nm) in self.fur_nomes.iter().enumerate() { nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm.clone() }); }
                     grupos.push(g);
                 }
+                Cls::Usf | Cls::V2m => {
+                    let us = self.cls == Cls::Usf;
+                    let mut g = Grupo { name: if us { "Nintendo 64 RSP".into() } else { "Farbrausch V2".into() }, voices: vec![] };
+                    for i in 0..n { let nm = if us { format!("Voz {}", i + 1) } else { format!("Canal {}", i + 1) }; nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
+                    grupos.push(g);
+                }
+                Cls::Qsf => {
+                    let mut g = Grupo { name: "Capcom QSound".into(), voices: vec![] };
+                    for i in 0..n { let nm = if i < 16 { format!("PCM {}", i + 1) } else { format!("ADPCM {}", i - 15) }; nomes.push(nm.clone()); g.voices.push(Voz { idx: i, name: nm }); }
+                    grupos.push(g);
+                }
                 Cls::Gsf => {
                     let mut a = Grupo { name: "Direct Sound".into(), voices: vec![] };
                     let mut b = Grupo { name: "GB APU".into(), voices: vec![] };
@@ -798,7 +866,7 @@ impl Motor {
         }
         // Furnace: os chips um por um (o nome do sistema pode ser só "multi-system"); vazio com a biblioteca antiga
         let chips: Vec<String> = if self.cls == Cls::Fur { crate::furnace::texto(unsafe { (self.fur.unwrap().info)(6) }).split('|').filter(|x| !x.is_empty()).map(|x| x.to_string()).collect() } else { vec![] };
-        serde_json::json!({"chips": chips, "names": nomes, "mask": self.mudo.iter().map(|m| !m).collect::<Vec<_>>(), "groups": grupos})
+        serde_json::json!({"chips": chips, "names": nomes, "mask": self.mudo.iter().map(|m| !m).collect::<Vec<_>>(), "gain": self.ganho, "usadas": self.vozes_usadas(), "groups": grupos})
     }
 
     pub fn num_subfaixas(&self) -> i32 {

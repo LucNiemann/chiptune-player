@@ -79,7 +79,7 @@ set(OM ${L}/openmpt)
 file(GLOB OMSRC ${OM}/common/*.cpp ${OM}/soundlib/*.cpp ${OM}/soundlib/plugins/*.cpp ${OM}/soundlib/plugins/dmo/*.cpp ${OM}/sounddsp/*.cpp
   ${OM}/libopenmpt/libopenmpt_c.cpp ${OM}/libopenmpt/libopenmpt_cxx.cpp ${OM}/libopenmpt/libopenmpt_impl.cpp ${OM}/libopenmpt/libopenmpt_ext_impl.cpp
   ${OM}/include/minimp3/minimp3.c ${OM}/include/stb_vorbis/stb_vorbis.c)
-add_library(rg_mpt STATIC ${OMSRC})
+add_library(rg_mpt STATIC ${OMSRC} ${LG}/rgm_mpt.cpp)
 target_include_directories(rg_mpt PRIVATE ${OM} ${OM}/src ${OM}/common ${OM}/include)
 target_compile_definitions(rg_mpt PRIVATE LIBOPENMPT_BUILD MPT_WITH_MINIMP3 MPT_WITH_STBVORBIS NDEBUG)
 set_target_properties(rg_mpt PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
@@ -134,7 +134,7 @@ set(FLUIDLITE_BUILD_STATIC ON CACHE BOOL "" FORCE)
 set(ENABLE_SF3 OFF CACHE BOOL "" FORCE)
 add_subdirectory(${L}/FluidLite ${CMAKE_BINARY_DIR}/fluidlite EXCLUDE_FROM_ALL)
 add_library(rg_midi STATIC ${LG}/rgm_midi.c)
-target_include_directories(rg_midi PRIVATE ${C} ${L}/FluidLite/include ${CMAKE_BINARY_DIR}/fluidlite)
+target_include_directories(rg_midi PRIVATE ${C} ${L}/FluidLite/include ${L}/FluidLite/src ${CMAKE_BINARY_DIR}/fluidlite)
 target_link_libraries(rg_midi PUBLIC fluidlite-static)
 
 # ── formatos PSF: SSF (Saturn: Highly Theoretical), SNSF (SNES: snsf9x/Snes9x), PSF (PlayStation: Highly Experimental) ──

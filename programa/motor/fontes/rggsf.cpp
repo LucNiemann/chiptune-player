@@ -23,6 +23,8 @@ static uint32_t entrada = 0; static bool temEntrada = false;
 static size_t pos = 0;
 static int mudos = 0, taxa = 44100;
 
+void rgSoundGanho(GBASystem* gba, int i, float g);   // vbam/gba/Sound.cpp
+
 extern "C" {
 
 void gsf_begin(void) {
@@ -83,6 +85,8 @@ int gsf_render(int16_t* buf, int frames) {
   return feitos;
 }
 
+// volume do canal (1 = normal), na mesma ordem do gsf_mute
+void gsf_ganho(int i, float g) { rgSoundGanho(sys, i, g); }
 // canais calados: bits 0-3 = canais de Game Boy (pulso 1, pulso 2, onda, ruído), 4 = Direct Sound A, 5 = B
 void gsf_mute(int m) {
   mudos = (m & 0x0F) | ((m & 0x10) ? 0x100 : 0) | ((m & 0x20) ? 0x200 : 0);

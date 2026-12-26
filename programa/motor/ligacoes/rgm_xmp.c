@@ -22,6 +22,9 @@ static int loaded = 0, playing = 0, ended = 0;
 static short* buf = NULL;
 static int bufLen = 0;
 static int loops = 1;
+#ifdef RGM_COM_OPENMPT
+void rgm_mpt_gain(int ch, float g);   // rgm_mpt.cpp: volume dos canais no OpenMPT
+#endif
 
 EMSCRIPTEN_KEEPALIVE void rgm_xmp_close(void) {
 #ifdef RGM_COM_OPENMPT
@@ -44,6 +47,7 @@ EMSCRIPTEN_KEEPALIVE int rgm_xmp_open(void* data, long len, int rate) {
     mm = openmpt_module_ext_get_module(mx);
     memset(&ia, 0, sizeof ia);
     openmpt_module_ext_get_interface(mx, LIBOPENMPT_EXT_C_INTERFACE_INTERACTIVE, &ia, sizeof ia);
+    rgm_mpt_gain(-1, 1);
     mRate = rate > 0 ? rate : 44100; loaded = playing = 1; ended = 0; loops = 1;
     openmpt_module_set_repeat_count(mm, 0);
     openmpt_module_set_render_param(mm, OPENMPT_MODULE_RENDER_MASTERGAIN_MILLIBEL, 230);   // ~ o mesmo nível do libxmp (medido com o mesmo módulo em MO3 e IT)
@@ -96,6 +100,8 @@ EMSCRIPTEN_KEEPALIVE void rgm_xmp_seek_ms(int ms) { if (!playing) return; SE_MPT
 EMSCRIPTEN_KEEPALIVE void rgm_xmp_set_tempo(double t) { if (!playing) return; SE_MPT(if (ia.set_tempo_factor) ia.set_tempo_factor(mx, t > 0 ? t : 1.0); return) xmp_set_tempo_factor(ctx, t > 0 ? 1.0 / t : 1.0); }
 EMSCRIPTEN_KEEPALIVE int rgm_xmp_channels(void) { struct xmp_module_info mi; if (!loaded) return 0; SE_MPT(return openmpt_module_get_num_channels(mm)) xmp_get_module_info(ctx, &mi); return mi.mod ? mi.mod->chn : 0; }
 EMSCRIPTEN_KEEPALIVE void rgm_xmp_mute(int ch, int on) { if (!playing) return; SE_MPT(if (ia.set_channel_mute_status) ia.set_channel_mute_status(mx, ch, on ? 1 : 0); return) xmp_channel_mute(ctx, ch, on ? 1 : 0); }
+// volume do canal (1 = normal), por cima do volume que a música manda
+EMSCRIPTEN_KEEPALIVE void rgm_xmp_gain(int ch, float g) { if (!playing) return; SE_MPT(rgm_mpt_gain(ch, g); return) xmp_channel_vol(ctx, ch, (int)(g * 100 + 0.5f)); }
 EMSCRIPTEN_KEEPALIVE void rgm_xmp_set_interp(int v) { if (!playing) return; SE_MPT(return) xmp_set_player(ctx, XMP_PLAYER_INTERP, v); }
 EMSCRIPTEN_KEEPALIVE const char* rgm_xmp_title(void) { struct xmp_module_info mi; if (!loaded) return ""; SE_MPT(return mTitulo) xmp_get_module_info(ctx, &mi); return mi.mod ? mi.mod->name : ""; }
 

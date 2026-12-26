@@ -69,9 +69,27 @@ static void sample_mix(int16_t* dst, int16_t src, int16_t gain)
     *dst = clamp_s16(*dst + ((src * gain) >> 15));
 }
 
+/* Registro Gamer: as vozes do Nintendo 64. O chip não tem canais: quem mistura é o programa do RSP, uma voz por vez. Cada
+ * voz guarda o estado dela (envelope ou reamostragem) sempre no mesmo endereço da memória: é esse endereço que diz qual é a
+ * voz. O volume dela (rg_usf_ganho, 1 = normal) entra na hora da soma: som direto e eco juntos. */
+float rg_usf_ganho[32]; uint32_t rg_usf_ganhos = 0, rg_usf_usadas = 0;
+static uint32_t rg_end[32]; static int rg_n = 0; static uint32_t rg_ult = 0; static float rg_g = 1.0f;
+void rg_usf_zera(void) { rg_n = 0; rg_ult = 0; rg_usf_usadas = 0; rg_g = 1.0f; }
+static void rg_abre(uint32_t e)
+{
+    int i;
+    rg_g = 1.0f;
+    for (i = 0; i < rg_n; ++i) if (rg_end[i] == e) break;
+    if (i == rg_n) { if (rg_n == 32) return; rg_end[rg_n++] = e; }
+    rg_usf_usadas |= 1u << i;
+    if (rg_usf_ganhos >> i & 1) rg_g = rg_usf_ganho[i];
+}
+
 static void alist_envmix_mix(size_t n, int16_t** dst, const int16_t* gains, int16_t src)
 {
     size_t i;
+
+    if (rg_g != 1.0f) { for(i = 0; i < n; ++i) *dst[i] = clamp_s16(*dst[i] + (int32_t)(((src * gains[i]) >> 15) * rg_g)); return; }   /* Registro Gamer */
 
     for(i = 0; i < n; ++i)
         sample_mix(dst[i], src, gains[i]);
@@ -292,6 +310,7 @@ void alist_envmix_exp(
     short save_buffer[40];
 
     memcpy((uint8_t *)save_buffer, (hle->dram + address), sizeof(save_buffer));
+    rg_abre(address);   /* Registro Gamer */
     if (init) {
         ramps[0].value  = (vol[0] << 16);
         ramps[1].value  = (vol[1] << 16);
@@ -392,6 +411,7 @@ void alist_envmix_ge(
     short save_buffer[40];
 
     memcpy((uint8_t *)save_buffer, (hle->dram + address), 80);
+    rg_abre(address);   /* Registro Gamer */
     if (init) {
         ramps[0].value  = (vol[0] << 16);
         ramps[1].value  = (vol[1] << 16);
@@ -468,6 +488,7 @@ void alist_envmix_lin(
     int16_t* const wr = (int16_t*)(hle->alist_buffer + dmem_wr);
 
     memcpy((uint8_t *)save_buffer, hle->dram + address, 80);
+    rg_abre(address);   /* Registro Gamer */
     if (init) {
         ramps[0].step   = rate[0] / 8;
         ramps[0].value  = (vol[0] << 16);
@@ -542,6 +563,7 @@ void alist_envmix_nead(
 
     if (swap_wet_LR)
         swap(&wl, &wr);
+    rg_abre(rg_ult);   /* Registro Gamer: a voz é a da última reamostragem */
 
     while (count != 0) {
         size_t i;
@@ -551,6 +573,11 @@ void alist_envmix_nead(
             int16_t l2 = (((int32_t)l * (uint32_t)env_values[2]) >> 16) ^ xors[2];
             int16_t r2 = (((int32_t)r * (uint32_t)env_values[2]) >> 16) ^ xors[3];
 
+            if (rg_g != 1.0f) {   /* Registro Gamer */
+                dl[i^S] = clamp_s16(dl[i^S] + (int32_t)(l * rg_g)); dr[i^S] = clamp_s16(dr[i^S] + (int32_t)(r * rg_g));
+                wl[i^S] = clamp_s16(wl[i^S] + (int32_t)(l2 * rg_g)); wr[i^S] = clamp_s16(wr[i^S] + (int32_t)(r2 * rg_g));
+                continue;
+            }
             dl[i^S] = clamp_s16(dl[i^S] + l);
             dr[i^S] = clamp_s16(dr[i^S] + r);
             wl[i^S] = clamp_s16(wl[i^S] + l2);
@@ -658,6 +685,7 @@ void alist_resample(
         uint32_t address)
 {
     uint32_t pitch_accu;
+    rg_ult = address;   /* Registro Gamer */
 
     uint16_t ipos = dmemi >> 1;
     uint16_t opos = dmemo >> 1;

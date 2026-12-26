@@ -20,6 +20,7 @@ pub struct Fur {
     pub channels: unsafe extern "C" fn() -> c_int,
     pub channel_name: unsafe extern "C" fn(c_int) -> *const c_char,
     pub mute: unsafe extern "C" fn(c_int, c_int),
+    pub gain: Option<unsafe extern "C" fn(c_int, c_float)>,   // volume do canal (não existe na biblioteca antiga)
 }
 unsafe impl Send for Fur {}
 unsafe impl Sync for Fur {}
@@ -45,7 +46,9 @@ fn abrir() -> Result<Fur, String> {
         match unsafe { Library::new(&t) } {
             Ok(lib) => unsafe {
                 macro_rules! f { ($n:literal) => {{ let s: Symbol<_> = lib.get($n).map_err(|e| format!("{}: {}", String::from_utf8_lossy($n), e))?; *s }}; }
+                let gain: Option<unsafe extern "C" fn(c_int, c_float)> = lib.get::<unsafe extern "C" fn(c_int, c_float)>(b"rgf_gain").ok().map(|s| *s);
                 let fur = Fur {
+                    gain,
                     init: f!(b"rgf_init"), load: f!(b"rgf_load"), error: f!(b"rgf_error"), subsongs: f!(b"rgf_subsongs"),
                     subsong: f!(b"rgf_subsong"), seek: f!(b"rgf_seek"), render: f!(b"rgf_render"), times: f!(b"rgf_times"),
                     info: f!(b"rgf_info"), channels: f!(b"rgf_channels"), channel_name: f!(b"rgf_channel_name"), mute: f!(b"rgf_mute"),

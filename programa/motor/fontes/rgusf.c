@@ -15,7 +15,9 @@ static int16_t last[2];
 
 static uint32_t le32(const uint8_t* p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t)p[3] << 24); }
 
+void rg_usf_zera(void);   // rsp_hle/alist.c
 void usf_rg_begin(void) {
+  rg_usf_zera();
   if (st) { usf_shutdown(st); free(st); }
   st = malloc(usf_get_state_size());
   usf_clear(st);
@@ -76,3 +78,16 @@ int usf_rg_render(int16_t* buf, int frames) {
   }
   return frames;
 }
+
+// as vozes do N64 (rsp_hle/alist.c): até 32, na ordem em que aparecem. Volume (1 = normal), calar (volume 0) e quais já tocaram
+extern float rg_usf_ganho[32]; extern uint32_t rg_usf_ganhos, rg_usf_usadas;
+static float ug[32]; static uint32_t umudo = 0; static int uini = 0;
+static void uAplica(void) {
+  if (!uini) { uini = 1; for (int i = 0; i < 32; i++) if (!ug[i]) ug[i] = 1; }
+  uint32_t b = 0;
+  for (int i = 0; i < 32; i++) { float g = (umudo >> i & 1) ? 0 : ug[i]; rg_usf_ganho[i] = g; if (g != 1.0f) b |= 1u << i; }
+  rg_usf_ganhos = b;
+}
+void usf_rg_mute(uint32_t m) { umudo = m; uAplica(); }
+void usf_rg_ganho(int i, float g) { if (i < 0 || i > 31) return; if (!uini) uAplica(); ug[i] = g; uAplica(); }
+uint32_t usf_rg_usadas(void) { return rg_usf_usadas; }

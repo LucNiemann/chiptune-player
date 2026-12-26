@@ -37,6 +37,30 @@ static inline GBA::blip_time_t blip_time(GBASystem *gba)
     return gba->SOUND_CLOCK_TICKS - gba->soundTicks;
 }
 
+// Registro Gamer: volume de cada canal no player. O canal com volume diferente de 1 sai num buffer só dele, que entra na
+// mistura multiplicado; os outros seguem no buffer de sempre (sem nenhuma mudança no som).
+static GBA::Stereo_Buffer* rgBuf [6];
+static float rgGanho [6] = { 1, 1, 1, 1, 1, 1 };
+static bool rgSolto [6];
+static GBA::Stereo_Buffer* rgSaida( GBASystem *gba, int i ) { return rgSolto [i] && rgBuf [i] ? rgBuf [i] : gba->stereo_buffer; }
+static void rgMistura( GBASystem *gba, long n )
+{
+	static short t [8192];
+	short* o = (short*) gba->soundFinalWave;
+	if ( n > 8192 ) return;
+	for ( int i = 0; i < 6; i++ )
+	{
+		if ( !rgBuf [i] ) continue;
+		long k = rgBuf [i]->read_samples( (GBA::blip_sample_t*) t, n );
+		if ( !rgSolto [i] ) continue;
+		for ( long j = 0; j < k; j++ )
+		{
+			int x = o [j] + (int) ( t [j] * rgGanho [i] );
+			o [j] = (short) ( x > 32767 ? 32767 : x < -32768 ? -32768 : x );
+		}
+	}
+}
+
 void Gba_Pcm::init(GBASystem *gba)
 {
     this->gba = gba;
@@ -55,11 +79,12 @@ void Gba_Pcm::apply_control( int idx )
         ch = gba->ioMem [SGCNT0_H+1] >> (idx * 4) & 3;
 
     GBA::Blip_Buffer* out = 0;
+    GBA::Stereo_Buffer* sb = rgSaida( gba, 4 + idx );   // Registro Gamer
 	switch ( ch )
 	{
-    case 1: out = gba->stereo_buffer->right();  break;
-    case 2: out = gba->stereo_buffer->left();   break;
-    case 3: out = gba->stereo_buffer->center(); break;
+    case 1: out = sb->right();  break;
+    case 2: out = sb->left();   break;
+    case 3: out = sb->center(); break;
 	}
 
 	if ( output != out )
@@ -293,6 +318,7 @@ static void end_frame( GBASystem *gba, GBA::blip_time_t time )
 
     gba->gb_apu       ->end_frame( time );
     gba->stereo_buffer->end_frame( time );
+    for ( int i = 0; i < 6; i++ ) if ( rgBuf [i] ) rgBuf [i]->end_frame( time );   // Registro Gamer
 }
 
 void flush_samples(GBASystem *gba, GBA::Multi_Buffer * buffer)
@@ -312,6 +338,7 @@ void flush_samples(GBASystem *gba, GBA::Multi_Buffer * buffer)
     while ( buffer->samples_avail() )
 	{
         long samples_read = buffer->read_samples( (GBA::blip_sample_t*) gba->soundFinalWave, out_buf_size );
+        rgMistura( gba, samples_read );   // Registro Gamer: soma os canais com volume próprio
         if(gba->soundPaused)
             soundResume(gba);
 
@@ -366,8 +393,8 @@ static void apply_muting(GBASystem *gba)
 		for ( int i = 0; i < 4; i++ )
 		{
             if ( gba->soundEnableFlag >> i & 1 )
-                gba->gb_apu->set_output( gba->stereo_buffer->center(),
-                        gba->stereo_buffer->left(), gba->stereo_buffer->right(), i );
+                gba->gb_apu->set_output( rgSaida( gba, i )->center(),
+                        rgSaida( gba, i )->left(), rgSaida( gba, i )->right(), i );
 			else
                 gba->gb_apu->set_output( 0, 0, 0, i );
 		}
@@ -383,7 +410,10 @@ static void reset_apu(GBASystem *gba)
 	}
 
     if ( gba->stereo_buffer )
+    {
         gba->stereo_buffer->clear();
+        for ( int i = 0; i < 6; i++ ) if ( rgBuf [i] ) rgBuf [i]->clear();   // Registro Gamer
+    }
 
     gba->soundTicks = gba->SOUND_CLOCK_TICKS;
 }
@@ -407,6 +437,13 @@ static void remake_stereo_buffer(GBASystem *gba)
     gba->stereo_buffer = new GBA::Stereo_Buffer; // TODO: handle out of memory
     gba->stereo_buffer->set_sample_rate( gba->soundSampleRate ); // TODO: handle out of memory
     gba->stereo_buffer->clock_rate( gba->gb_apu->clock_rate );
+    for ( int i = 0; i < 6; i++ )   // Registro Gamer
+	{
+        delete rgBuf [i];
+        rgBuf [i] = new GBA::Stereo_Buffer;
+        rgBuf [i]->set_sample_rate( gba->soundSampleRate );
+        rgBuf [i]->clock_rate( gba->gb_apu->clock_rate );
+	}
 
 	// PCM
     gba->pcm [0].which = 0;
@@ -442,6 +479,8 @@ void soundShutdown(GBASystem *gba)
 	}
 }
 
+void rgSoundLimpa() { for ( int i = 0; i < 6; i++ ) { delete rgBuf [i]; rgBuf [i] = 0; } }   // Registro Gamer
+
 void soundPause(GBASystem *gba)
 {
     gba->soundPaused = true;
@@ -471,6 +510,15 @@ void soundSetEnable(GBASystem *gba, int channels)
 int soundGetEnable(GBASystem *gba)
 {
     return (gba->soundEnableFlag & 0x30f);
+}
+
+// Registro Gamer: volume do canal (0-3 = Game Boy, 4 e 5 = Direct Sound)
+void rgSoundGanho(GBASystem *gba, int i, float g)
+{
+    if ( i < 0 || i > 5 ) return;
+    bool antes = rgSolto [i];
+    rgGanho [i] = g; rgSolto [i] = g != 1.0f;
+    if ( gba && antes != rgSolto [i] ) apply_muting(gba);
 }
 
 void soundReset(GBASystem *gba)

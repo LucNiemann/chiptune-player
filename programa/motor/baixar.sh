@@ -21,4 +21,13 @@ baixa madler/zlib                zlib           a28e8d5
 grep -q rg_sid_avanco libsidplayfp/src/builders/residfp-builder/residfp-emu.cpp || (cd libsidplayfp && patch -s -p1 < "$AQUI/alteracoes/residfp-avanco.patch")
 # mdxmini: a alteração do Registro Gamer para calar vozes
 if ! grep -q rgm_mdx_mute_mask mdxmini/src/mdxmml_ym2151.c; then (cd mdxmini/src && patch -s -p0 mdxmml_ym2151.c < "$AQUI/alteracoes/mdxmini-silenciar-vozes.patch"); fi
+# Registro Gamer: volume de cada canal no player (Game Music Emu, libxmp, mdxmini, V2, libsidplayfp, libkss e OpenMPT)
+volumes() { [ -f "$1/.rg-volumes" ] || { (cd "$1/$2" && patch -s -p1 < "$AQUI/alteracoes/$3-volumes.patch") && touch "$1/.rg-volumes"; }; }
+volumes game-music-emu gme gme
+volumes libxmp src libxmp
+volumes mdxmini src mdxmini
+volumes v2m-player src v2m
+volumes libsidplayfp src sid
+volumes libkss modules libkss
+volumes openmpt soundlib openmpt
 echo "bibliotecas prontas em $AQUI/libs"

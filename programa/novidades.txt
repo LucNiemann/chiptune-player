@@ -1,7 +1,7 @@
-- Toca todos os formatos XGM do Mega Drive: .xgm, .xgc, .xgz, .xg2 e .xgm2, também com dois cliques.
-- XGM abre na hora e segue tocando com a janela minimizada, como os outros.
-- XGM2 compactado repete do ponto certo, e a bateria dos .xgc entra no tempo.
+- Volume de cada canal: embaixo de cada canal tem um controle de 0 a 200%, além do mudo. Vale para todos os formatos com canais separados, incluindo SSF, DSF, USF, PSF, GSF e 2SF.
+- Duplo clique no controle volta a 100%, e "Volumes 100%" volta todos de uma vez. O volume escolhido também vai para o WAV exportado.
+- USF, QSF e V2M agora mostram os canais.
 ---
-- Plays every Mega Drive XGM format: .xgm, .xgc, .xgz, .xg2 and .xgm2, with a double click too.
-- XGM opens right away and keeps playing while minimized, like the others.
-- Compressed XGM2 loops from the right point, and the drums in .xgc files are on time.
+- Volume for each channel: every channel has its own 0 to 200% control, besides mute. Works with every format that has separate channels, including SSF, DSF, USF, PSF, GSF and 2SF.
+- Double-click the control to go back to 100%, or use "Volumes 100%" for all of them. The volumes also go into the exported WAV.
+- USF, QSF and V2M now show their channels.

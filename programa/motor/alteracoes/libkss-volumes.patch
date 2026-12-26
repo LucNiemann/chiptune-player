@@ -1,0 +1,268 @@
+--- a/emu2149/emu2149.c
++++ b/emu2149/emu2149.c
+@@ -14,6 +14,10 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "emu2149.h"
++/* Registro Gamer: volume de cada canal no player (1 = normal; ligado quando algum e diferente) */
++float rg_psg_ganho[3]; unsigned rg_psg_ganhos = 0;
++#define RGG(c, x) ((rg_psg_ganhos >> (c) & 1) ? (int)((x) * rg_psg_ganho[c]) : (x))
++
+ 
+ static uint32_t voltbl[2][32] = {
+   /* YM2149 - 32 steps */
+@@ -323,9 +327,9 @@
+     if ((psg->tmask[i]||psg->edge[i]) && (psg->nmask[i]||noise))
+     {
+       if (!(psg->volume[i] & 32)) 
+-        psg->ch_out[i] = (psg->voltbl[psg->volume[i] & 31] << 4);
++        psg->ch_out[i] = RGG(i, psg->voltbl[psg->volume[i] & 31] << 4);
+       else 
+-        psg->ch_out[i] = (psg->voltbl[psg->env_ptr] << 4);
++        psg->ch_out[i] = RGG(i, psg->voltbl[psg->env_ptr] << 4);
+     }
+     else 
+     {
+--- a/emu2212/emu2212.c
++++ b/emu2212/emu2212.c
+@@ -50,6 +50,10 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "emu2212.h"
++/* Registro Gamer: volume de cada canal no player (1 = normal; ligado quando algum e diferente) */
++float rg_scc_ganho[5]; unsigned rg_scc_ganhos = 0;
++#define RGG(c, x) ((rg_scc_ganhos >> (c) & 1) ? (int)((x) * rg_scc_ganho[c]) : (x))
++
+ 
+ #define GETA_BITS 22
+ 
+@@ -194,7 +198,7 @@
+     {
+       scc->phase[i] = ((scc->count[i] >> (GETA_BITS)) + scc->offset[i]) & 0x1F;
+       if(!(scc->mask & SCC_MASK_CH(i)))
+-        scc->ch_out[i] += (scc->volume[i] * scc->wave[i][scc->phase[i]]) & 0xfff0;
++        scc->ch_out[i] += RGG(i, (int16_t)((scc->volume[i] * scc->wave[i][scc->phase[i]]) & 0xfff0));
+     }
+ 
+     scc->ch_out[i] >>= 1;
+--- a/emu2413/emu2413.c
++++ b/emu2413/emu2413.c
+@@ -11,6 +11,10 @@
+  * - YMF281B presets by Chabin
+  */
+ #include "emu2413.h"
++/* Registro Gamer: volume de cada canal no player (1 = normal; ligado quando algum e diferente) */
++float rg_opll_ganho[15]; unsigned rg_opll_ganhos = 0;
++#define RGG(c, x) ((rg_opll_ganhos >> (c) & 1) ? (int)((x) * rg_opll_ganho[c]) : (x))
++
+ #include <math.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -1007,18 +1011,18 @@
+   /* CH1-6 */
+   for (i = 0; i < 6; i++) {
+     if (!(opll->mask & OPLL_MASK_CH(i))) {
+-      out[i] = _MO(calc_slot_car(opll, i, calc_slot_mod(opll, i)));
++      out[i] = RGG(i, _MO(calc_slot_car(opll, i, calc_slot_mod(opll, i))));
+     }
+   }
+ 
+   /* CH7 */
+   if (!opll->rhythm_mode) {
+     if (!(opll->mask & OPLL_MASK_CH(6))) {
+-      out[6] = _MO(calc_slot_car(opll, 6, calc_slot_mod(opll, 6)));
++      out[6] = RGG(6, _MO(calc_slot_car(opll, 6, calc_slot_mod(opll, 6))));
+     }
+   } else {
+     if (!(opll->mask & OPLL_MASK_BD)) {
+-      out[9] = _RO(calc_slot_car(opll, 6, calc_slot_mod(opll, 6)));
++      out[9] = RGG(9, _RO(calc_slot_car(opll, 6, calc_slot_mod(opll, 6))));
+     }
+   }
+   update_noise(opll, 14);
+@@ -1026,14 +1030,14 @@
+   /* CH8 */
+   if (!opll->rhythm_mode) {
+     if (!(opll->mask & OPLL_MASK_CH(7))) {
+-      out[7] = _MO(calc_slot_car(opll, 7, calc_slot_mod(opll, 7)));
++      out[7] = RGG(7, _MO(calc_slot_car(opll, 7, calc_slot_mod(opll, 7))));
+     }
+   } else {
+     if (!(opll->mask & OPLL_MASK_HH)) {
+-      out[10] = _RO(calc_slot_hat(opll));
++      out[10] = RGG(10, _RO(calc_slot_hat(opll)));
+     }
+     if (!(opll->mask & OPLL_MASK_SD)) {
+-      out[11] = _RO(calc_slot_snare(opll));
++      out[11] = RGG(11, _RO(calc_slot_snare(opll)));
+     }
+   }
+   update_noise(opll, 2);
+@@ -1041,29 +1045,29 @@
+   /* CH9 */
+   if (!opll->rhythm_mode) {
+     if (!(opll->mask & OPLL_MASK_CH(8))) {
+-      out[8] = _MO(calc_slot_car(opll, 8, calc_slot_mod(opll, 8)));
++      out[8] = RGG(8, _MO(calc_slot_car(opll, 8, calc_slot_mod(opll, 8))));
+     }
+   } else {
+     if (!(opll->mask & OPLL_MASK_TOM)) {
+-      out[12] = _RO(calc_slot_tom(opll));
++      out[12] = RGG(12, _RO(calc_slot_tom(opll)));
+     }
+     if (!(opll->mask & OPLL_MASK_CYM)) {
+-      out[13] = _RO(calc_slot_cym(opll));
++      out[13] = RGG(13, _RO(calc_slot_cym(opll)));
+     }
+   }
+   update_noise(opll, 2);
+ }
+ 
+ INLINE static void mix_output(OPLL *opll) {
+-  int16_t out = 0;
++  int32_t out = 0;   /* Registro Gamer: 32 bits, com o limite abaixo (volume dos canais acima de 1) */
+   int i;
+   for (i = 0; i < 14; i++) {
+     out += opll->ch_out[i];
+   }
+   if (opll->conv) {
+-    OPLL_RateConv_putData(opll->conv, 0, out);
++    OPLL_RateConv_putData(opll->conv, 0, (int16_t)(out > 32767 ? 32767 : out < -32768 ? -32768 : out));
+   } else {
+-    opll->mix_out[0] = out;
++    opll->mix_out[0] = (int16_t)(out > 32767 ? 32767 : out < -32768 ? -32768 : out);
+   }
+ }
+ 
+--- a/emu76489/emu76489.c
++++ b/emu76489/emu76489.c
+@@ -22,6 +22,10 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include "emu76489.h"
++/* Registro Gamer: volume de cada canal no player (1 = normal; ligado quando algum e diferente) */
++float rg_sng_ganho[4]; unsigned rg_sng_ganhos = 0;
++#define RGG(c, x) ((rg_sng_ganhos >> (c) & 1) ? (int)((x) * rg_sng_ganho[c]) : (x))
++
+ 
+ static uint32_t voltbl[16] = {
+   0xff, 0xcb, 0xa1, 0x80, 0x65, 0x50, 0x40, 0x33, 0x28, 0x20, 0x19, 0x14, 0x10, 0x0c, 0x0a, 0x00
+@@ -197,7 +201,7 @@
+ 
+   if (sng->noise_seed & 1) 
+   {
+-    sng->ch_out[3] += voltbl[sng->noise_volume] << 4;
++    sng->ch_out[3] += RGG(3, voltbl[sng->noise_volume] << 4);
+   }
+   sng->ch_out[3] >>= 1;
+ 
+@@ -220,7 +224,7 @@
+ 
+     if (sng->edge[i] && !sng->mute[i])
+     {
+-      sng->ch_out[i] += voltbl[sng->volume[i]] << 4;
++      sng->ch_out[i] += RGG(i, voltbl[sng->volume[i]] << 4);
+     }
+ 
+     sng->ch_out[i] >>= 1;
+--- a/emu8950/emu8950.c
++++ b/emu8950/emu8950.c
+@@ -4,6 +4,10 @@
+  * Copyright (C) 2001-2026 Mitsutaka Okazaki
+  */
+ #include "emu8950.h"
++/* Registro Gamer: volume de cada canal no player (1 = normal; ligado quando algum e diferente) */
++float rg_opl_y_ganho[15]; unsigned rg_opl_y_ganhos = 0;
++#define RGG(c, x) ((rg_opl_y_ganhos >> (c) & 1) ? (int)((x) * rg_opl_y_ganho[c]) : (x))
++
+ #include <math.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -903,23 +907,23 @@
+   /* CH1-6 */
+   for (i = 0; i < 6; i++) {
+     if (!(opl->mask & OPL_MASK_CH(i))) {
+-      out[i] = _MO(calc_fm(opl, i));
++      out[i] = RGG(i, _MO(calc_fm(opl, i)));
+     }
+   }
+ 
+   /* CH7 */
+   if (!opl->rhythm_mode) {
+     if (!(opl->mask & OPL_MASK_CH(6))) {
+-      out[6] = _MO(calc_fm(opl, 6));
++      out[6] = RGG(6, _MO(calc_fm(opl, 6)));
+     }
+   } else {
+     if (!(opl->mask & OPL_MASK_BD)) {
+       if (opl->ch_alg[6]) {
+         /* CON=1: BD is the carrier alone. The modulator keeps running but is not mixed in. */
+         calc_slot_mod(opl, 6);
+-        out[9] = _RO(calc_slot_car(opl, 6, 0));
++        out[9] = RGG(9, _RO(calc_slot_car(opl, 6, 0)));
+       } else {
+-        out[9] = _RO(calc_fm(opl, 6));
++        out[9] = RGG(9, _RO(calc_fm(opl, 6)));
+       }
+     }
+   }
+@@ -928,14 +932,14 @@
+   /* CH8 */
+   if (!opl->rhythm_mode) {
+     if (!(opl->mask & OPL_MASK_CH(7))) {
+-      out[7] = _MO(calc_fm(opl, 7));
++      out[7] = RGG(7, _MO(calc_fm(opl, 7)));
+     }
+   } else {
+     if (!(opl->mask & OPL_MASK_HH)) {
+-      out[10] = _RO(calc_slot_hat(opl));
++      out[10] = RGG(10, _RO(calc_slot_hat(opl)));
+     }
+     if (!(opl->mask & OPL_MASK_SD)) {
+-      out[11] = _RO(calc_slot_snare(opl));
++      out[11] = RGG(11, _RO(calc_slot_snare(opl)));
+     }
+   }
+   update_noise(opl, 2);
+@@ -943,34 +947,34 @@
+   /* CH9 */
+   if (!opl->rhythm_mode) {
+     if (!(opl->mask & OPL_MASK_CH(8))) {
+-      out[8] = _MO(calc_fm(opl, 8));
++      out[8] = RGG(8, _MO(calc_fm(opl, 8)));
+     }
+   } else {
+     if (!(opl->mask & OPL_MASK_TOM)) {
+-      out[12] = _RO(calc_slot_tom(opl));
++      out[12] = RGG(12, _RO(calc_slot_tom(opl)));
+     }
+     if (!(opl->mask & OPL_MASK_CYM)) {
+-      out[13] = _RO(calc_slot_cym(opl));
++      out[13] = RGG(13, _RO(calc_slot_cym(opl)));
+     }
+   }
+   update_noise(opl, 2);
+ 
+   /* ADPCM */
+   if (opl->adpcm != NULL && !(opl->mask & OPL_MASK_ADPCM)) {
+-    out[14] = OPL_ADPCM_calc(opl->adpcm);
++    out[14] = RGG(14, OPL_ADPCM_calc(opl->adpcm));
+   }
+ }
+ 
+ INLINE static void mix_output(OPL *opl) {
+-  int16_t out = 0;
++  int32_t out = 0;   /* Registro Gamer: 32 bits, com o limite abaixo (volume dos canais acima de 1) */
+   int i;
+   for (i = 0; i < 15; i++) {
+     out += opl->ch_out[i];
+   }
+   if (opl->conv) {
+-    OPL_RateConv_putData(opl->conv, 0, out);
++    OPL_RateConv_putData(opl->conv, 0, (int16_t)(out > 32767 ? 32767 : out < -32768 ? -32768 : out));
+   } else {
+-    opl->mix_out[0] = out;
++    opl->mix_out[0] = (int16_t)(out > 32767 ? 32767 : out < -32768 ? -32768 : out);
+   }
+ }
+ 
