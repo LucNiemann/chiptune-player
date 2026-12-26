@@ -1,7 +1,5 @@
-- Online Archive: a pasta nova junta 15 acervos da internet (VGMRips, Modland, HVSC, JoshW, ASMA, Mod Archive, KHInsider, OCRemix e outros), tocados direto do site de cada um.
-- A Busca avançada agora procura no nosso acervo e em todos os acervos online ao mesmo tempo.
-- O que já tocou fica guardado (até 2 GB) para não baixar de novo. Dá para limpar em MAIS.
+- Online Archive: saiu o acervo do chiptune.app, que parou de responder. Ficam os outros 14: VGMRips, Modland, HVSC, JoshW, ASMA, Mod Archive, KHInsider, OCRemix e mais.
+- A Busca avançada procura no nosso acervo e nos acervos online ao mesmo tempo.
 ---
-- Online Archive: the new folder brings together 15 archives from the internet (VGMRips, Modland, HVSC, JoshW, ASMA, Mod Archive, KHInsider, OCRemix and others), played straight from each site.
-- Advanced search now looks in our collection and in all the online archives at the same time.
-- What you have played is kept (up to 2 GB) so it is not downloaded again. You can clear it in MORE.
+- Online Archive: the chiptune.app archive is gone, as it stopped answering. The other 14 stay: VGMRips, Modland, HVSC, JoshW, ASMA, Mod Archive, KHInsider, OCRemix and more.
+- Advanced search looks in our collection and in the online archives at the same time.

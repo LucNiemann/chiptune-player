@@ -22,7 +22,7 @@ const BAIXA_MAX: u64 = 1536 << 20;   // maior arquivo que se baixa
 /// só os sites dos acervos (e o que está embaixo deles)
 const SITES: &[&str] = &["modland.com", "vgmrips.net", "hvsc.de", "hvsc.brona.dk", "asma.atari.org", "joshw.info", "amp.dascene.net",
     "modarchive.org", "aminet.net", "scene.org", "zxart.ee", "zxtunes.com", "abrimaal.pro-e.pl", "khinsider.com", "vgmsite.com",
-    "vgmtreasurechest.com", "ocremix.org", "ocrmirror.org", "chiptune.app", "gifx.co"];
+    "vgmtreasurechest.com", "ocremix.org", "ocrmirror.org"];
 
 static PASTA: OnceLock<PathBuf> = OnceLock::new();
 static VEZ: Mutex<Option<HashMap<String, Arc<Mutex<()>>>>> = Mutex::new(None);
