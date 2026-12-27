@@ -131,6 +131,11 @@ ROD = r"""
     function todos(l){ return Promise.all(l.map(um)); }
     return todos(pede(buf)).then(function(){ return out; });
   }
+  // Amiga: a música e as amostras em arquivos separados (mdat.x + smpl.x)
+  function amiga(c){
+    var L=window.rgLibDe(nome(c)), dir=pasta(c);
+    return inv('listar_pasta',{caminho:dir}).then(function(r){ return Promise.all(r.arqs.filter(function(x){ return L.test(x.n); }).slice(0,60).map(function(x){ return bytes(junta(dir,x.n)).then(function(b){ return {name:x.n,buf:b}; }); })); }).catch(function(){ return []; });
+  }
   function abrir(caminhos){
     if(!caminhos||!caminhos.length||!window.rgTocarAvulso) return;
     var lista=[];
@@ -146,7 +151,7 @@ ROD = r"""
       grupos.forEach(function(g){ g.forEach(function(x){ lista.push(x); }); });
       var lidos={};
       return Promise.all(lista.map(function(x){
-        if(!lidos[x.arquivo]) lidos[x.arquivo]=bytes(x.arquivo).then(function(b){ return PSF.test(x.arquivo)?libs(x.arquivo,b).then(function(l){ return {buf:b,libs:l}; }):{buf:b,libs:[]}; });
+        if(!lidos[x.arquivo]) lidos[x.arquivo]=bytes(x.arquivo).then(function(b){ return PSF.test(x.arquivo)?libs(x.arquivo,b).then(function(l){ return {buf:b,libs:l}; }):window.rgLibDe&&window.rgLibDe(nome(x.arquivo))?amiga(x.arquivo).then(function(l){ return {buf:b,libs:l}; }):{buf:b,libs:[]}; });
         return lidos[x.arquivo];
       }));
     }).then(function(dados){

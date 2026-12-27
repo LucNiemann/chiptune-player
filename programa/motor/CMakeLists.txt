@@ -206,7 +206,7 @@ file(GLOB RXA ${RX}/adplug/*.cpp ${RX}/adplug/*.c)
 list(FILTER RXA EXCLUDE REGEX "(realopl|analopl)\\.cpp$")
 file(GLOB RXSRC ${RX}/binio/*.cpp ${RX}/atari/*.cpp ${RX}/atari/external/*.cpp ${RX}/atari/external/Musashi/*.cpp ${RX}/pxtone/*.cpp
   ${RX}/pmd/fmgen/*.cpp ${RX}/smaf/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c ${RX}/wsr/*.c ${RX}/wsr/nec/nec.c ${RX}/cbm/*.c ${RX}/z80/*.c ${RX}/sv/*.c)
-add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
+add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RX}/rgy.cpp ${RX}/rgy_tfmx.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
 target_include_directories(rg_rgx PRIVATE ${RX} ${RX}/adplug ${RX}/binio ${RX}/atari ${RX}/atari/external ${RX}/atari/external/Musashi ${RX}/pxtone
   ${RX}/pxtone/stb_vorbis ${RX}/pmd ${RX}/pmd/pmdwin ${RX}/pmd/fmgen ${RX}/klys/sdl ${RX}/klys/snd ${RX}/klys)
 target_compile_definitions(rg_rgx PRIVATE NDEBUG pxINCLUDE_OGGVORBIS pxINCLUDE_OGGVORBIS_STB NOSDL_MIXER)
@@ -235,7 +235,33 @@ target_compile_definitions(rg_kss PRIVATE EXCLUDE_DRIVER_ALL)
 # o Game Music Emu também traz o emu2413 (OPLL_*, outra versão): o do libkss ganha prefixo próprio para não colidir
 target_compile_definitions(rg_kss PRIVATE OPLL_RateConv_delete=kss_OPLL_RateConv_delete OPLL_RateConv_getData=kss_OPLL_RateConv_getData OPLL_RateConv_new=kss_OPLL_RateConv_new OPLL_RateConv_putData=kss_OPLL_RateConv_putData OPLL_RateConv_reset=kss_OPLL_RateConv_reset OPLL_calc=kss_OPLL_calc OPLL_calcStereo=kss_OPLL_calcStereo OPLL_copyPatch=kss_OPLL_copyPatch OPLL_delete=kss_OPLL_delete OPLL_dumpToPatch=kss_OPLL_dumpToPatch OPLL_forceRefresh=kss_OPLL_forceRefresh OPLL_getDefaultPatch=kss_OPLL_getDefaultPatch OPLL_new=kss_OPLL_new OPLL_patchToDump=kss_OPLL_patchToDump OPLL_reset=kss_OPLL_reset OPLL_resetPatch=kss_OPLL_resetPatch OPLL_setChipType=kss_OPLL_setChipType OPLL_setMask=kss_OPLL_setMask OPLL_setPan=kss_OPLL_setPan OPLL_setPanFine=kss_OPLL_setPanFine OPLL_setPatch=kss_OPLL_setPatch OPLL_setQuality=kss_OPLL_setQuality OPLL_setRate=kss_OPLL_setRate OPLL_toggleMask=kss_OPLL_toggleMask OPLL_writeIO=kss_OPLL_writeIO OPLL_writeReg=kss_OPLL_writeReg)
 target_link_libraries(rg_rgx PRIVATE rg_kss)
-target_compile_definitions(rg_rgx PRIVATE RGX_COM_KSS)
+target_compile_definitions(rg_rgx PRIVATE RGX_COM_KSS RGX_COM_RGY)
+
+# ── nuade (Daniel Collin, MIT): os formatos do Amiga que o UADE toca, um tocador em C para cada um. Os tocadores que entram
+# estão em nuade_players.c (nuade_lista.sh: os seis sem licença declarada ficam de fora) ──
+set(NU ${L}/nuade)
+file(STRINGS ${RX}/nuade_players.c NUL REGEX "&nuade_player_")
+file(GLOB NUSRC ${NU}/src/*.c)
+foreach(x IN LISTS NUL)
+  string(REGEX REPLACE ".*&nuade_player_([a-z0-9_]+),.*" "\\1" x "${x}")
+  file(GLOB NUP ${NU}/players/${x}/*.c)
+  list(APPEND NUSRC ${NUP})
+endforeach()
+add_library(rg_nuade STATIC ${NUSRC} ${RX}/nuade_players.c)
+target_include_directories(rg_nuade PUBLIC ${NU}/include ${NU}/src)
+set_target_properties(rg_nuade PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+if(MSVC)
+  target_compile_options(rg_nuade PRIVATE /utf-8)
+  target_compile_definitions(rg_nuade PRIVATE _CRT_SECURE_NO_WARNINGS)
+endif()
+
+# ── TFMX (Chris Huelsbeck, Jochen Hippel): libtfmxaudiodecoder (Michael Schwendt, GPL 2+) ──
+set(TF ${L}/tfmx/src)
+file(GLOB TFSRC ${TF}/*.cpp ${TF}/Chris/*.cpp ${TF}/Chris/DNS/*.cpp ${TF}/Jochen/*.cpp)
+add_library(rg_tfmx STATIC ${TFSRC})
+target_include_directories(rg_tfmx PUBLIC ${TF} PRIVATE ${TF}/Chris ${TF}/Chris/DNS ${TF}/Jochen)
+set_target_properties(rg_tfmx PROPERTIES CXX_STANDARD 17)
+target_link_libraries(rg_rgx PRIVATE rg_nuade rg_tfmx)
 
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
 add_library(rg_sap STATIC ${FO}/asap.c)
@@ -251,4 +277,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_kss rg_mpt rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_nuade rg_tfmx rg_kss rg_mpt rg_z gme_static xmp_static fluidlite-static)

@@ -238,6 +238,8 @@ impl Cls {
               | "mdl" | "ptm" | "umx" | "mt2" | "ice" | "st26" | "wow" | "j2b" | "stx" | "emod" | "rtm" | "abk" | "fnk" | "liq" | "mgt" | "coco" => Cls::Xmp,
             // o que só o libopenmpt abre: na mesma ligação, o libopenmpt entra quando o libxmp recusa
             "mo3" | "ams" | "c67" | "m15" | "mms" | "nst" | "plm" | "sfx" | "stp" => Cls::Xmp,
+            // raros: libopenmpt 0.8.11 e os MOD compactados que o libxmp desmonta (tools/formatos/listas.py)
+            "xmf" | "667" | "dsym" | "fmt" | "gtk" | "gt2" | "symmod" | "fst" | "itp" | "pt36" | "sfx2" | "stk" | "oxm" | "mdz" | "mdr" | "s3z" | "xmz" | "itz" | "mptmz" | "uax" | "cba" | "etx" | "gmc" | "puma" | "tcb" | "unic" | "p40" | "p41" | "p50" | "p61" | "pm10" | "pm18" | "arch" | "musx" | "ac1d" | "di" | "eu" | "fcm" | "fuzz" | "fuz" | "gv" | "hrt" | "kris" | "krs" | "ksm" | "np1" | "np2" | "np3" | "nru" | "ntp" | "p10" | "p18a" | "p20" | "p40a" | "p40b" | "p41a" | "p4x" | "p50a" | "p5x" | "p60" | "p60a" | "p61a" | "p6x" | "pha" | "pm10c" | "pm18a" | "pm20" | "pm40" | "pmz" | "polk" | "pp10" | "pp20" | "pp21" | "pp30" | "ppk" | "pr1" | "pr2" | "pru1" | "pru2" | "prun" | "prun1" | "prun2" | "pwr" | "pyg" | "pygmy" | "skyt" | "snt" | "star" | "stpk" | "stim" | "tdd" | "titanics" | "tp1" | "tp2" | "tp3" | "unic2" | "wn" | "xann" | "zen" | "crb" => Cls::Xmp,
             // os formatos do rgx (AdLib, AY/YM, SNDH, PMD, HVL/AHX, PxTone, Organya, klystrack)
             _ => { let c = CString::new(e.as_str()).unwrap_or_default(); if unsafe { rgx_kind(c.as_ptr()) } > 0 { Cls::Rgx } else { return None } }
         })

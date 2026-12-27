@@ -1,0 +1,88 @@
+diff --git a/src/Decoder.cpp b/src/Decoder.cpp
+index 14d73ff..b08e12d 100644
+--- a/src/Decoder.cpp
++++ b/src/Decoder.cpp
+@@ -90,7 +90,22 @@ void Decoder::bufferInputData(void *data, udword dataLen, udword excessLen) {
+     input.len = dataLen;
+ }
+ 
++// Registro Gamer: o arquivo das amostras vem da memória (o player o entrega), não do disco
++bool (*rg_tfmx_arquivo)(const std::string &nome, const unsigned char* &d, unsigned &n) = nullptr;
++
+ bool Decoder::appendSamplesFile(const std::string &pathSmpl) {
++    if (rg_tfmx_arquivo) {
++        const unsigned char* d; unsigned n;
++        if (!rg_tfmx_arquivo(pathSmpl, d, n)) return false;
++        udword total = input.bufLen + n;
++        ubyte* novo = new ubyte[total];
++        memcpy(novo, input.buf, input.bufLen);
++        memcpy(novo + input.len, d, n);
++        delete[] input.buf;
++        input.buf = novo; input.bufLen = total;
++        input.len += n; input.smplSize = n;
++        return true;
++    }
+     std::ifstream fIn( pathSmpl, std::ios::in|std::ios::binary|std::ios::ate );
+     if ( !fIn.is_open() ) {
+         return false;
+diff --git a/src/LamePaulaMixer.cpp b/src/LamePaulaMixer.cpp
+index 8184240..72e632c 100644
+--- a/src/LamePaulaMixer.cpp
++++ b/src/LamePaulaMixer.cpp
+@@ -296,6 +296,12 @@ void LamePaulaMixer::updatePeriods() {
+ }
+ 
+ // We copy Paula voice volume here and also support muting individual voices.
++// Registro Gamer: volume de cada voz no player (1 = normal, 0 = calada)
++float rg_tfmx_ganho[8] = { 1, 1, 1, 1, 1, 1, 1, 1 };
++
++// Registro Gamer: o estado de cada voz a cada passo da música, para a importação (nova, ligada, amostra, repetição, período, volume)
++void (*rg_tfmx_voz)(int v, bool nova, bool ligada, const unsigned char* a, unsigned na, const unsigned char* r, unsigned nr, int periodo, int volume) = nullptr;
++
+ void LamePaulaMixer::updateVoiceVolume() {
+     for (ubyte v=0; v<voices; v++) {
+         LamePaulaVoice *pv = pVoice[v];
+@@ -309,6 +315,7 @@ void LamePaulaMixer::updateVoiceVolume() {
+                 vol = PaulaVoice::VOLUME_MAX;
+             }
+         }
++        if (v < 8 && rg_tfmx_ganho[v] != 1.0f) { float x = vol * rg_tfmx_ganho[v]; vol = x > 64 ? 64 : (ubyte)(x + 0.5f); }
+         voiceVol[v] = vol;
+     }
+ }
+@@ -339,6 +346,11 @@ void LamePaulaMixer::fillBuffer(void* buffer, udword bufferLen, Decoder *pDecode
+         }
+         if ( toFill == 0 ) {
+             pDecoder->run();
++            if (rg_tfmx_voz) for (ubyte v=0; v<voices; v++) {
++                LamePaulaVoice *pv = pVoice[v];
++                rg_tfmx_voz(v, pv->rgNovo, pv->isOn, pv->start, pv->length, pv->repeatStart, pv->repeatLength, pv->paula.period, pv->paula.volume);
++                pv->rgNovo = false;
++            }
+             updatePeriods();
+             updateVoiceVolume();
+             
+diff --git a/src/LamePaulaVoice.cpp b/src/LamePaulaVoice.cpp
+index 5e035a8..07c5de5 100644
+--- a/src/LamePaulaVoice.cpp
++++ b/src/LamePaulaVoice.cpp
+@@ -25,6 +25,7 @@ void LamePaulaVoice::off() {
+ }
+ 
+ void LamePaulaVoice::on() {
++    rgNovo = true;   // Registro Gamer: nota nova (importação)
+     takeNextBuf();
+     isOn = true;
+ }
+diff --git a/src/LamePaulaVoice.h b/src/LamePaulaVoice.h
+index 71a497e..9d51bac 100644
+--- a/src/LamePaulaVoice.h
++++ b/src/LamePaulaVoice.h
+@@ -31,6 +31,7 @@ class LamePaulaVoice : public PaulaVoice
+     friend class LamePaulaMixer;
+ 
+  protected:
++    bool rgNovo = false;   // Registro Gamer
+     bool isOn;
+     bool looping;  // whether to loop sample buffer continously (PAULA emu)
+     

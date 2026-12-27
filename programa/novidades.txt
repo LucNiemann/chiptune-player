@@ -1,5 +1,9 @@
-- PlayStation 1: as músicas PSF tocam com a OpenBIOS, uma BIOS livre feita do zero, no lugar da original.
-- Editor de tags, DOWNLOAD em qualquer formato, pacotes por partes no Online Archive e conserto de .dmf/.fur corrompidos (0.1.73).
+- Mais de 130 formatos novos, a maior parte do Amiga: TFMX, Art Of Noise, MusicLine, SidMon, Sonic Arranger, Rob Hubbard, David Whittaker, Ben Daglish e muitos outros.
+- Trackers do ZX Spectrum, do Amstrad CPC e do Sam Coupé: ASC, FTC, GTR, PSC, PT1, PT2, SQT, STC, STP, TFC, TFD, COP e outros.
+- Músicas em dois arquivos (mdat + smpl, por exemplo): o segundo é achado sozinho na mesma pasta.
+- OctaMED com instrumentos sintetizados agora toca direito (antes saía mudo).
 ---
-- PlayStation 1: PSF tunes now play with OpenBIOS, a free BIOS written from scratch, instead of the original one.
-- Tag editor, DOWNLOAD in any format, partial pack downloads in the Online Archive and repair of damaged .dmf/.fur files (0.1.73).
+- Over 130 new formats, most of them from the Amiga: TFMX, Art Of Noise, MusicLine, SidMon, Sonic Arranger, Rob Hubbard, David Whittaker, Ben Daglish and many more.
+- ZX Spectrum, Amstrad CPC and Sam Coupé trackers: ASC, FTC, GTR, PSC, PT1, PT2, SQT, STC, STP, TFC, TFD, COP and others.
+- Tunes split in two files (mdat + smpl, for example): the second one is found by itself in the same folder.
+- OctaMED tunes with synthesized instruments now play properly (they used to be silent).

@@ -1,0 +1,23 @@
+diff --git a/src/nuade_mixer.c b/src/nuade_mixer.c
+index 154aacc..f9c4c9f 100644
+--- a/src/nuade_mixer.c
++++ b/src/nuade_mixer.c
+@@ -374,6 +374,9 @@ static f32 read_sample(const NuadeSample* s, u32 position) {
+     return (f32)((const i8*)s->data)[position] / 128.0f;
+ }
+ 
++// Registro Gamer: volume de cada voz no player (1 = normal, 0 = calada)
++float rg_nuade_ganho[32] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
++
+ void nuade_mixer_mix(NuadeVoices* mixer, float* stereo, float* const* voice_out, u32 offset, u32 frames) {
+     for (u32 i = 0; i < frames; i++) {
+         f32 left = 0.0f;
+@@ -386,7 +389,7 @@ void nuade_mixer_mix(NuadeVoices* mixer, float* stereo, float* const* voice_out,
+             if (v->playing && settle(mixer, n, v)) {
+                 const f32 pan = (v->pan < -1.0f ? -1.0f : (v->pan > 1.0f ? 1.0f : v->pan)) * mixer->separation;
+ 
+-                const f32 s = read_sample(&v->current, (u32)v->position) * v->volume;
++                const f32 s = read_sample(&v->current, (u32)v->position) * v->volume * (n < 32 ? rg_nuade_ganho[n] : 1.0f);
+                 const f32 l = s * (NUADE_HEADROOM * 0.5f * (1.0f - pan));
+                 const f32 r = s * (NUADE_HEADROOM * 0.5f * (1.0f + pan));
+                 if (!is_muted(mixer, n, v)) {
