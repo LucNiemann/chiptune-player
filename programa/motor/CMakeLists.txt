@@ -261,6 +261,10 @@ file(GLOB TFSRC ${TF}/*.cpp ${TF}/Chris/*.cpp ${TF}/Chris/DNS/*.cpp ${TF}/Jochen
 add_library(rg_tfmx STATIC ${TFSRC})
 target_include_directories(rg_tfmx PUBLIC ${TF} PRIVATE ${TF}/Chris ${TF}/Chris/DNS ${TF}/Jochen)
 set_target_properties(rg_tfmx PROPERTIES CXX_STANDARD 17)
+if(MSVC)   # o código usa and/or/not, que o MSVC só aceita no modo padrão
+  target_compile_options(rg_tfmx PRIVATE /permissive- /utf-8 /FIiso646.h)
+  target_compile_definitions(rg_tfmx PRIVATE NOMINMAX _CRT_SECURE_NO_WARNINGS)
+endif()
 target_link_libraries(rg_rgx PRIVATE rg_nuade rg_tfmx)
 
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
