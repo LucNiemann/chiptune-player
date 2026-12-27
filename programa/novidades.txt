@@ -1,9 +1,9 @@
 - Mais de 130 formatos novos, a maior parte do Amiga: TFMX, Art Of Noise, MusicLine, SidMon, Sonic Arranger, Rob Hubbard, David Whittaker, Ben Daglish e muitos outros.
-- Trackers do ZX Spectrum, do Amstrad CPC e do Sam Coupé: ASC, FTC, GTR, PSC, PT1, PT2, SQT, STC, STP, TFC, TFD, COP e outros. E o GoatTracker (.sng), do Commodore 64.
+- Trackers do ZX Spectrum, do Amstrad CPC e do Sam Coupé: ASC, FTC, GTR, PSC, PT1, PT2, SQT, STC, STP, TFC, TFD, COP e outros. E mais: GoatTracker (.sng), do Commodore 64, e ProTrekkr (.ptk).
 - Músicas em dois arquivos (mdat + smpl, por exemplo): o segundo é achado sozinho na mesma pasta.
 - OctaMED com instrumentos sintetizados agora toca direito (antes saía mudo).
 ---
 - Over 130 new formats, most of them from the Amiga: TFMX, Art Of Noise, MusicLine, SidMon, Sonic Arranger, Rob Hubbard, David Whittaker, Ben Daglish and many more.
-- ZX Spectrum, Amstrad CPC and Sam Coupé trackers: ASC, FTC, GTR, PSC, PT1, PT2, SQT, STC, STP, TFC, TFD, COP and others. And GoatTracker (.sng), from the Commodore 64.
+- ZX Spectrum, Amstrad CPC and Sam Coupé trackers: ASC, FTC, GTR, PSC, PT1, PT2, SQT, STC, STP, TFC, TFD, COP and others. Also GoatTracker (.sng), from the Commodore 64, and ProTrekkr (.ptk).
 - Tunes split in two files (mdat + smpl, for example): the second one is found by itself in the same folder.
 - OctaMED tunes with synthesized instruments now play properly (they used to be silent).
