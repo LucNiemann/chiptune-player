@@ -1,3 +1,30 @@
+diff --git a/players/musicline/musicline_render.c b/players/musicline/musicline_render.c
+index db1c169..90fc2e4 100644
+--- a/players/musicline/musicline_render.c
++++ b/players/musicline/musicline_render.c
+@@ -61,6 +61,9 @@ void ml_inst_play_effects(MlPlayInst* pi, MlPlayer* player) {
+     pi->effect_modified_waveform = (pi->ws_rep_pointer != pi->ws_rep_ptr_org);
+ }
+ 
++// Registro Gamer: o que cada voz toca antes da mistura, para a importação (nova, onda, laço, período, volume 0-64)
++void (*rg_ml_voz)(int v, bool nova, const float* a, unsigned na, const float* r, unsigned nr, int periodo, float volume) = nullptr;
++
+ void ml_inst_play_dma_and_mix(MlPlayInst* pi, MlPlayer* player) {
+     ml_inst_sync_mix_chord(pi, player);
+ 
+@@ -70,6 +73,12 @@ void ml_inst_play_dma_and_mix(MlPlayInst* pi, MlPlayer* player) {
+ 
+         ml_inst_play_dma(pi, player);
+ 
++        if (rg_ml_voz != nullptr && player->channel_buf[player->channel_num]->inst_num == 0) {
++            const bool laco = pi->ws_rep_length > 1;
++            rg_ml_voz((int)player->channel_num, pi->play_bit0_was_set, pi->ws_pointer, (unsigned)pi->ws_length << 1, laco ? pi->ws_rep_pointer : nullptr,
++                      laco ? (unsigned)pi->ws_rep_length << 1 : 0, pi->vu_period, player->p_mix_chord[player->channel_num]->volume);
++        }
++
+         if (pi->effect_modified_waveform) {
+             pi->vu_ws_pointer = pi->ws_rep_pointer;
+             pi->vu_ws_rep_pointer = pi->ws_rep_pointer;
 diff --git a/src/nuade_mixer.c b/src/nuade_mixer.c
 index 154aacc..f9c4c9f 100644
 --- a/src/nuade_mixer.c

@@ -206,7 +206,7 @@ file(GLOB RXA ${RX}/adplug/*.cpp ${RX}/adplug/*.c)
 list(FILTER RXA EXCLUDE REGEX "(realopl|analopl)\\.cpp$")
 file(GLOB RXSRC ${RX}/binio/*.cpp ${RX}/atari/*.cpp ${RX}/atari/external/*.cpp ${RX}/atari/external/Musashi/*.cpp ${RX}/pxtone/*.cpp
   ${RX}/pmd/fmgen/*.cpp ${RX}/smaf/*.cpp ${RX}/pmd/pmdwin/*.cpp ${RX}/pt3/*.c ${RX}/klys/snd/*.c ${RX}/wsr/*.c ${RX}/wsr/nec/nec.c ${RX}/cbm/*.c ${RX}/z80/*.c ${RX}/sv/*.c)
-add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RX}/rgy.cpp ${RX}/rgy_tfmx.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
+add_library(rg_rgx STATIC ${RX}/rgx.cpp ${RX}/rgy.cpp ${RX}/rgy_tfmx.cpp ${RX}/rgn.cpp ${RXA} ${RXSRC} ${RX}/hvl/replay.c ${RX}/hvl/hvl_rg.c ${RX}/organya/organya.c ${RX}/pmd/pmdmini.c ${RX}/klys/lib/ksnd.c)
 target_include_directories(rg_rgx PRIVATE ${RX} ${RX}/adplug ${RX}/binio ${RX}/atari ${RX}/atari/external ${RX}/atari/external/Musashi ${RX}/pxtone
   ${RX}/pxtone/stb_vorbis ${RX}/pmd ${RX}/pmd/pmdwin ${RX}/pmd/fmgen ${RX}/klys/sdl ${RX}/klys/snd ${RX}/klys)
 target_compile_definitions(rg_rgx PRIVATE NDEBUG pxINCLUDE_OGGVORBIS pxINCLUDE_OGGVORBIS_STB NOSDL_MIXER)
@@ -267,6 +267,38 @@ if(MSVC)   # o código usa and/or/not, que o MSVC só aceita no modo padrão
 endif()
 target_link_libraries(rg_rgx PRIVATE rg_nuade rg_tfmx)
 
+# ── FMP (98fmplayer, BSD de 2 cláusulas) e PreTracker (Chris Hodges e Daniel Collin, MIT) ──
+set(RN ${RX}/rgn)
+file(GLOB RNSRC ${RN}/fmp/common/*.c ${RN}/fmp/fmdriver/*.c ${RN}/fmp/libopna/*.c ${RN}/prt/*.c)
+add_library(rg_rgn STATIC ${RNSRC})
+target_include_directories(rg_rgn PRIVATE ${RN} ${RN}/fmp ${RN}/prt)
+target_compile_definitions(rg_rgn PRIVATE NDEBUG pmd_init=fmp_pmd_init)   # (o pmdmini também tem um pmd_init)
+set_target_properties(rg_rgn PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+# ── SC68 (Atari ST e Amiga): sc68, de Benjamin Gerard (GPL 3 ou posterior) ──
+set(S8 ${RN}/sc68)
+file(GLOB S8SRC ${S8}/file68/src/*.c ${S8}/unice68/*.c ${S8}/libsc68/dial68/*.c ${S8}/libsc68/src/*.c)
+list(APPEND S8SRC ${RN}/sc68_mapa.c ${S8}/sc68-libc/basename.c)
+foreach(x emu68 error68 getea68 inst68 ioplug68 lines68 mem68)
+  list(APPEND S8SRC ${S8}/libsc68/emu68/${x}.c)
+endforeach()
+foreach(x io68 mfpemul mfp_io mwemul mw_io paulaemul paula_io shifter_io ymemul ym_blep ym_dump ym_envel ym_io ym_puls)
+  list(APPEND S8SRC ${S8}/libsc68/io68/${x}.c)
+endforeach()
+add_library(rg_sc68 STATIC ${S8SRC})
+target_include_directories(rg_sc68 PRIVATE ${S8} ${S8}/libsc68 ${S8}/file68 ${S8}/file68/sc68 ${S8}/unice68 ${S8}/sc68-libc ${S8}/libsc68/sc68 ${S8}/libsc68/emu68)
+target_compile_definitions(rg_sc68 PRIVATE NDEBUG INT68_BITS=64 HAVE_STDINT_H HAVE_CONFIG_H)
+set_target_properties(rg_sc68 PROPERTIES C_STANDARD 11)
+if(MSVC)
+  target_compile_options(rg_sc68 PRIVATE /FIstdint.h)
+  target_compile_definitions(rg_sc68 PRIVATE _CRT_SECURE_NO_WARNINGS _CRT_NONSTDC_NO_DEPRECATE)
+else()
+  target_compile_options(rg_sc68 PRIVATE -include stdint.h)
+endif()
+target_link_libraries(rg_rgx PRIVATE rg_rgn rg_sc68)
+set_source_files_properties(${RX}/rgn.cpp PROPERTIES INCLUDE_DIRECTORIES "${RN}/fmp;${S8}/libsc68;${S8}/file68")   # (só nele: o sc68 tem um config.h)
+target_include_directories(rg_rgx PRIVATE ${L}/libxmp/include)   # Magnetic Fields Packer: o libxmp
+target_compile_definitions(rg_rgx PRIVATE RGY_COM_XMP LIBXMP_STATIC)
+
 # ── SAP (Atari 8 bits, POKEY): ASAP, de Piotr Fusik (GPLv2+, fontes/asap.c gerado do asap.fu) ──
 add_library(rg_sap STATIC ${FO}/asap.c)
 target_include_directories(rg_sap PRIVATE ${FO})
@@ -281,4 +313,4 @@ target_include_directories(rgwav PRIVATE ${C})
 target_link_libraries(rgwav PRIVATE rgmotor)
 
 # alvo que compila todas as bibliotecas (o build.rs do programa liga os .a/.lib que saem daqui)
-add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_nuade rg_tfmx rg_kss rg_mpt rg_z gme_static xmp_static fluidlite-static)
+add_custom_target(rgmotor_todas ALL DEPENDS rg_vgm rg_gme rg_xmp rg_mdx rg_v2m rg_sid rg_midi rg_ssf rg_snsf rg_psx rg_sap rg_gsf rg_usf rg_ds rg_qsf rg_ncsf rg_rgx rg_nuade rg_tfmx rg_rgn rg_sc68 rg_kss rg_mpt rg_z gme_static xmp_static fluidlite-static)
