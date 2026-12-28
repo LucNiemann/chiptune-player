@@ -93,4 +93,10 @@ Classificação de conteúdo: tipo "Todos os outros tipos de app"; responda "nã
 Serviço em primeiro plano: tipo "Reprodução de mídia" (media playback).
   Texto: "Continua tocando a música que a pessoa iniciou quando ela apaga a tela ou troca de app, com anterior, pausar e próxima na notificação."
   O Google pede o link de um vídeo: grave a tela abrindo uma música, saindo do app e usando os botões da notificação, e suba no YouTube como "não listado".
-Notas da versão (teste): "Primeira versão de teste, com o Online Archive." / "First test version, with the Online Archive."
+Notas da versão (cole assim, com as marcas):
+<pt-BR>
+Primeira versão, com o Online Archive: músicas do Modland, VGMRips e outros acervos.
+</pt-BR>
+<en-US>
+First version, with the Online Archive: tunes from Modland, VGMRips and other archives.
+</en-US>
