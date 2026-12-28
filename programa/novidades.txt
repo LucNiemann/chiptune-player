@@ -1,7 +1,7 @@
-- Mais de 60 formatos novos no player: Starkos, Arkos Tracker 1, SoundTrakker 128, NerdTracker 2, Gameboy Tracker, Vortex Tracker II, VIC-TRACKER, MGSDRV, MoonBlaster, MuSICA, EdLib, MaxTrax, JayTrax, BeRoTracker, Buzz, Sound Club, Future Player, YMST e outros.
-- Boa parte deles também abre no Tracker e no Chiptune Studio.
-- S98 e DRO agora mostram a duração.
+- Tracker: amostras no Master System tocam sem precisar ligar nada, e há sistemas prontos (Master System e Game Gear com amostras).
+- Tracker: o VGM do Master System com amostras ficou cerca de 20 vezes menor.
+- Tracker: a onda da amostra volta a aparecer no editor.
 ---
-- Over 60 new formats in the player: Starkos, Arkos Tracker 1, SoundTrakker 128, NerdTracker 2, Gameboy Tracker, Vortex Tracker II, VIC-TRACKER, MGSDRV, MoonBlaster, MuSICA, EdLib, MaxTrax, JayTrax, BeRoTracker, Buzz, Sound Club, Future Player, YMST and more.
-- Many of them also open in Tracker and Chiptune Studio.
-- S98 and DRO now show their length.
+- Tracker: samples on the Master System play without enabling anything, and there are ready-made systems (Master System and Game Gear with samples).
+- Tracker: Master System VGM files with samples are about 20 times smaller.
+- Tracker: the waveform shows again in the sample editor.
