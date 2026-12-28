@@ -1,5 +1,7 @@
-- Projetos do SnoozeTracker (.tfm) tocam no player e abrem no Tracker e no Chiptune Studio.
-- Tracker: o chip do Master System (SN76489) toca amostras e wavetables nos 4 canais, e exporta em VGM.
+- Mais de 60 formatos novos no player: Starkos, Arkos Tracker 1, SoundTrakker 128, NerdTracker 2, Gameboy Tracker, Vortex Tracker II, VIC-TRACKER, MGSDRV, MoonBlaster, MuSICA, EdLib, MaxTrax, JayTrax, BeRoTracker, Buzz, Sound Club, Future Player, YMST e outros.
+- Boa parte deles também abre no Tracker e no Chiptune Studio.
+- S98 e DRO agora mostram a duração.
 ---
-- SnoozeTracker projects (.tfm) play in the player and open in Tracker and Chiptune Studio.
-- Tracker: the Master System chip (SN76489) plays samples and wavetables on all 4 channels, with VGM export.
+- Over 60 new formats in the player: Starkos, Arkos Tracker 1, SoundTrakker 128, NerdTracker 2, Gameboy Tracker, Vortex Tracker II, VIC-TRACKER, MGSDRV, MoonBlaster, MuSICA, EdLib, MaxTrax, JayTrax, BeRoTracker, Buzz, Sound Club, Future Player, YMST and more.
+- Many of them also open in Tracker and Chiptune Studio.
+- S98 and DRO now show their length.
