@@ -1,7 +1,9 @@
+- Android: as músicas do Online Archive (Modland, VGMRips e outros) agora tocam.
 - Tracker: amostras no Master System tocam sem precisar ligar nada, e há sistemas prontos (Master System e Game Gear com amostras).
 - Tracker: o VGM do Master System com amostras ficou cerca de 20 vezes menor.
 - Tracker: a onda da amostra volta a aparecer no editor.
 ---
+- Android: Online Archive songs (Modland, VGMRips and others) now play.
 - Tracker: samples on the Master System play without enabling anything, and there are ready-made systems (Master System and Game Gear with samples).
 - Tracker: Master System VGM files with samples are about 20 times smaller.
 - Tracker: the waveform shows again in the sample editor.
