@@ -1,7 +1,5 @@
-- Áudio dos consoles mais novos (GameCube, Wii, 3DS, PSP, PS2, PS3, Vita, Xbox e outros), com as pastas do Online Archive.
-- Mais trackers: Psycle, Renoise, Arkos Tracker 2 e 3, Skale, PlayerPRO, SBStudio, Beepola, MONOTONE, AY Amadeus, MikMod UNI, SoundSmith e NoiseTracker GS do Apple IIgs, e Delitracker Custom do Amiga.
-- Todos os trackers desta lista também importam no Tracker e no Chiptune Studio.
+- Projetos do SnoozeTracker (.tfm) tocam no player e abrem no Tracker e no Chiptune Studio.
+- Tracker: o chip do Master System (SN76489) toca amostras e wavetables nos 4 canais, e exporta em VGM.
 ---
-- Audio from newer consoles (GameCube, Wii, 3DS, PSP, PS2, PS3, Vita, Xbox and others), including the Online Archive folders.
-- More trackers: Psycle, Renoise, Arkos Tracker 2 and 3, Skale, PlayerPRO, SBStudio, Beepola, MONOTONE, AY Amadeus, MikMod UNI, Apple IIgs SoundSmith and NoiseTracker GS, and Amiga Delitracker Custom.
-- Every tracker on this list can also be imported into Tracker and Chiptune Studio.
+- SnoozeTracker projects (.tfm) play in the player and open in Tracker and Chiptune Studio.
+- Tracker: the Master System chip (SN76489) plays samples and wavetables on all 4 channels, with VGM export.

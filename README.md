@@ -8,7 +8,7 @@ Luc Niemann para o blog [Registro Gamer](https://lucniemanngames.blogspot.com), 
 - **Formatos de chip:** VGM/VGZ, GYM, XGM/XGC/XG2, NSF/NSFE, SPC, GBS, HES, KSS, AY, SAP, SID, MDX, PSF/PSF2, GSF, USF, 2SF,
   SNSF, SSF.
 - **Módulos de tracker:** MOD, S3M, XM, IT/MPTM, AHX, Furnace (.fur, .dmf), FamiTracker (.ftm, .0cc, .dnm),
-  TFM Music Maker, VGM Music Maker, BambooTracker e outros; **MIDI** com SoundFont.
+  TFM Music Maker, VGM Music Maker, BambooTracker, SnoozeTracker e outros; **MIDI** com SoundFont.
 - **Áudio gravado:** MP3, WAV, FLAC, OGG/Opus, M4A/AAC, WMA, APE e mais, abrindo arquivos e pastas do aparelho.
 - Acervo com milhares de músicas, playlists, visualizador, canais com mudo/solo, volume igualado por faixa
   (ganho medido antes) e controles de mídia do sistema.
@@ -42,7 +42,7 @@ Luc Niemann for the [Registro Gamer](https://lucniemanngames.blogspot.com) blog,
 
 - **Chip formats:** VGM/VGZ, GYM, XGM/XGC/XG2, NSF/NSFE, SPC, GBS, HES, KSS, AY, SAP, SID, MDX, PSF/PSF2, GSF, USF, 2SF, SNSF, SSF.
 - **Tracker modules:** MOD, S3M, XM, IT/MPTM, AHX, Furnace (.fur, .dmf), FamiTracker (.ftm, .0cc, .dnm), TFM Music
-  Maker, VGM Music Maker, BambooTracker and more; **MIDI** with a SoundFont.
+  Maker, VGM Music Maker, BambooTracker, SnoozeTracker and more; **MIDI** with a SoundFont.
 - **Recorded audio:** MP3, WAV, FLAC, OGG/Opus, M4A/AAC, WMA, APE and more, from files and folders on your device.
 - A library of thousands of songs, playlists, visualizer, per-channel mute/solo, per-track loudness matching and
   system media controls.
