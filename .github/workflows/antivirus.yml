@@ -1,0 +1,38 @@
+# Passa o Windows Defender nos arquivos de Windows ja publicados e mostra o nome do que ele acusar
+name: Antivirus
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  defender:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar e examinar
+        shell: pwsh
+        env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
+        run: |
+          $ErrorActionPreference = 'Continue'
+          Set-MpPreference -MAPSReporting Advanced -SubmitSamplesConsent NeverSend
+          (Get-MpPreference).ExclusionPath | Where-Object { $_ } | ForEach-Object { Remove-MpPreference -ExclusionPath $_ }
+          Set-MpPreference -DisableArchiveScanning $false
+          $mp = "$env:ProgramFiles\Windows Defender\MpCmdRun.exe"
+          & $mp -SignatureUpdate
+          Get-MpComputerStatus | Select-Object AMServiceEnabled, AMRunningMode, RealTimeProtectionEnabled, AntivirusSignatureVersion, AntivirusSignatureLastUpdated | Format-List
+          New-Item -ItemType Directory C:\exame | Out-Null; Set-Location C:\exame
+          # prova de que o exame acusa mesmo: arquivo de teste padrao dos antivirus (EICAR, inofensivo)
+          [IO.File]::WriteAllText('C:\exame\eicar.txt', ('X5O!P%@AP[4\PZX54(P^)7CC)7}$' + 'EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'))
+          & $mp -Scan -ScanType 3 -File C:\exame\eicar.txt -DisableRemediation; Write-Host "RESULTADO eicar: $LASTEXITCODE"
+          $as = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/teste" | ConvertFrom-Json
+          foreach ($a in $as.assets) {
+            if ($a.name -notmatch 'Porta(til|ble)-Windows.*\.zip$|\.(exe|msi)$') { continue }
+            curl.exe -sSL -o $a.name $a.browser_download_url
+            $f = Join-Path C:\exame $a.name
+            Write-Host "== $($a.name) $((Get-FileHash $f).Hash)"
+            & $mp -Scan -ScanType 3 -File $f -DisableRemediation; Write-Host "RESULTADO $($a.name): $LASTEXITCODE"
+            if ($a.name -match '\.zip$') {
+              $d = $f -replace '\.zip$', ''; Expand-Archive $f $d
+              Get-ChildItem $d -Recurse -File -Include *.exe, *.dll | ForEach-Object { & $mp -Scan -ScanType 3 -File $_.FullName -DisableRemediation; Write-Host "RESULTADO $($_.Name): $LASTEXITCODE" }
+            }
+          }
+          Get-MpThreat | Format-List ThreatName, SeverityID, Resources
+          exit 0
