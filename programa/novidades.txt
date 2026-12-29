@@ -1,5 +1,5 @@
-- Android: as músicas do Online Archive (Modland, VGMRips e outros) agora tocam.
+- Tracker: no Mega Drive, o volume do PSG agora é o mesmo do console, também na importação e no VGM exportado.
 - Tracker: amostras e wavetables no PSG também no Mega Drive, com canal 3 expandido, CSM, DualPCM, XGM, XGM2 e Mega CD.
 ---
-- Android: Online Archive songs (Modland, VGMRips and others) now play.
+- Tracker: on the Mega Drive, the PSG volume now matches the console, also when importing and in exported VGM.
 - Tracker: samples and wavetables on the PSG for the Mega Drive too, with extended channel 3, CSM, DualPCM, XGM, XGM2 and Mega CD.
