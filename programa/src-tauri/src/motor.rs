@@ -415,7 +415,7 @@ impl Motor {
                 Cls::Midi => {
                     if !MIDI_PRONTO {
                         if rgm_midi_init(sr as c_int) != 0 { return Err("Sintetizador de MIDI não iniciou".into()); }
-                        let sf = (*std::ptr::addr_of!(MIDI_SF)).clone().ok_or("Banco de sons do MIDI não encontrado")?;
+                        let sf = (*std::ptr::addr_of!(MIDI_SF)).clone().or_else(|| std::env::var("RG_RECURSOS").ok().map(|r| PathBuf::from(r).join("soundfonts/gmgsx-plus.sf2"))).ok_or("Banco de sons do MIDI não encontrado")?;
                         let c = CString::new(sf.to_string_lossy().to_string()).unwrap();
                         if rgm_midi_soundfont(c.as_ptr()) != 0 || rgm_midi_has_soundfont() == 0 { return Err("Banco de sons do MIDI não abriu".into()); }
                         MIDI_PRONTO = true;

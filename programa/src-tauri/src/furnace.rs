@@ -38,6 +38,8 @@ fn abrir() -> Result<Fur, String> {
     let mut tentativas: Vec<PathBuf> = vec![];
     if let Ok(p) = std::env::var("RG_FURNACE_LIB") { tentativas.push(p.into()); }
     if let Some(ps) = PASTAS.get() { for p in ps { tentativas.push(p.join(nome())); } }
+    // os ajudantes (--rg-volume, --rg-onda, --rg-canais) não passam pela janela: o programa avisa a pasta por aqui
+    if let Ok(r) = std::env::var("RG_RECURSOS") { let r = PathBuf::from(r); tentativas.push(r.join("rgfurnace").join(nome())); tentativas.push(r.join(nome())); }
     if let Ok(e) = std::env::current_exe() { if let Some(d) = e.parent() { tentativas.push(d.join(nome())); } }
     tentativas.push(nome().into());   // Android: vem dentro do APK (jniLibs), o sistema acha pelo nome
     let mut erro = String::new();

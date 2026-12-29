@@ -1,7 +1,7 @@
-- Tracker: no Mega Drive, o volume do PSG agora é o mesmo do console, também na importação e no VGM exportado.
-- Tracker: amostras e wavetables no PSG também no Mega Drive, com canal 3 expandido, CSM, DualPCM, XGM, XGM2 e Mega CD.
-- Projetos .fur e .dmf: o canal que está mudo continua mudo depois de pular na música.
+- Projetos .fur, .dmf e MIDI no programa: o volume automático agora acerta com a música inteira (antes media só o começo e o refrão podia estourar). A forma de onda e o osciloscópio de cada canal também voltam a aparecer neles.
+- Arquivo novo com o mesmo nome do anterior não herda mais o volume medido do antigo.
+- Tracker: o VGM exportado do Mega Drive sai no mesmo volume do projeto.
 ---
-- Tracker: on the Mega Drive, the PSG volume now matches the console, also when importing and in exported VGM.
-- Tracker: samples and wavetables on the PSG for the Mega Drive too, with extended channel 3, CSM, DualPCM, XGM, XGM2 and Mega CD.
-- .fur and .dmf projects: a muted channel stays muted after seeking.
+- .fur, .dmf and MIDI in the program: auto volume now measures the whole song (it used to measure only the beginning, so choruses could clip). The waveform and per-channel oscilloscopes also work for them again.
+- A new file with the same name as an older one no longer inherits its measured volume.
+- Tracker: exported Mega Drive VGM now matches the project's volume.

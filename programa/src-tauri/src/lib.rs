@@ -561,7 +561,7 @@ pub fn run() {
             if std::env::var("HOME").map(|h| h.is_empty() || h == "/").unwrap_or(true) { std::env::set_var("HOME", &pasta); }
             // motor do Furnace (biblioteca à parte, junto do programa)
             let mut ps = vec![];
-            if let Ok(r) = app.path().resource_dir() { ps.push(r.join("rgfurnace")); ps.push(r); }
+            if let Ok(r) = app.path().resource_dir() { std::env::set_var("RG_RECURSOS", &r); ps.push(r.join("rgfurnace")); ps.push(r); }
             let _ = furnace::PASTAS.set(ps);
             // banco de sons do MIDI (vai junto do programa)
             if let Ok(r) = app.path().resolve("soundfonts/gmgsx-plus.sf2", tauri::path::BaseDirectory::Resource) {
