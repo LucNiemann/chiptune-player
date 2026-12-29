@@ -1,11 +1,3 @@
-- Projetos .fur, .dmf e outros de tracker: osciloscópio e barra de VU de cada canal.
-- Auto volume só no acervo do Registro Gamer. Arquivos locais e as outras bibliotecas online tocam no volume original da música.
-- Projetos .fur, .dmf e MIDI: a forma de onda volta a aparecer.
-- VU: a barra de cada canal mostra o volume que se ouve (as do PSG apareciam mais altas do que soam).
-- Tracker: o VGM exportado do Mega Drive sai no mesmo volume do projeto.
+- VGM (e VGZ, XGM, GYM, S98, DRO) aberto do aparelho ou das outras bibliotecas online toca no volume original: saía pela metade, mais baixo que o projeto .fur de onde veio.
 ---
-- .fur, .dmf and other tracker projects: per-channel oscilloscope and VU bars.
-- Auto volume only for the Registro Gamer library. Local files and the other online libraries play at the song's original volume.
-- .fur, .dmf and MIDI: the waveform shows up again.
-- VU: each channel's bar now shows the level you actually hear (PSG bars looked louder than they sound).
-- Tracker: exported Mega Drive VGM now matches the project's volume.
+- VGM (and VGZ, XGM, GYM, S98, DRO) opened from the device or the other online libraries plays at its original volume: it came out at half level, quieter than the .fur project it was exported from.
