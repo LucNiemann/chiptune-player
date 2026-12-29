@@ -1,5 +1,7 @@
 - Tracker: no Mega Drive, o volume do PSG agora é o mesmo do console, também na importação e no VGM exportado.
 - Tracker: amostras e wavetables no PSG também no Mega Drive, com canal 3 expandido, CSM, DualPCM, XGM, XGM2 e Mega CD.
+- Projetos .fur e .dmf: o canal que está mudo continua mudo depois de pular na música.
 ---
 - Tracker: on the Mega Drive, the PSG volume now matches the console, also when importing and in exported VGM.
 - Tracker: samples and wavetables on the PSG for the Mega Drive too, with extended channel 3, CSM, DualPCM, XGM, XGM2 and Mega CD.
+- .fur and .dmf projects: a muted channel stays muted after seeking.
