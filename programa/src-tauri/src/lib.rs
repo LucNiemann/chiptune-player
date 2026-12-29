@@ -418,14 +418,14 @@ pub(crate) fn atualizar_agora(app: &tauri::AppHandle, manual: bool, deixada: &st
         }
     };
     if !manual && nova.version == deixada { return None; }
-    // versão portátil: não tem instalador; abre a página para baixar o .zip novo
-    let portatil = cfg!(windows) && std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.join("portatil").exists() || d.join("portatil.txt").exists())).unwrap_or(false);
+    // versão portable: não tem instalador; abre a página para baixar o .zip novo
+    let portatil = cfg!(windows) && std::env::current_exe().ok().and_then(|e| e.parent().map(|d| eh_portable(d))).unwrap_or(false);
     // o que mudou: português antes da linha "---", inglês depois
     let nt = nova.body.clone().unwrap_or_default(); let mut ps = nt.split("\n---\n"); let (a, b) = (ps.next().unwrap_or(""), ps.next());
     let novidades = if pt { a } else { b.unwrap_or("") }.trim().to_string();
     let novidades = if novidades.is_empty() { novidades } else { format!("\n\n{}", novidades) };
     let fim = match (portatil, pt) {
-        (true, true) => "Esta é a versão portátil: abrir a página para baixar a nova?", (true, false) => "This is the portable version: open the page to download the new one?",
+        (true, true) => "Esta é a versão portable: abrir a página para baixar a nova?", (true, false) => "This is the portable version: open the page to download the new one?",
         (_, true) => "Atualizar agora? O programa fecha, instala e abre de novo.", _ => "Update now? The program will close, install and reopen.",
     };
     let msg = if pt { format!("Tem uma versão nova do Chiptune Player: {} (você está com a {}).{}\n\n{}", nova.version, nova.current_version, novidades, fim) }
@@ -511,14 +511,19 @@ pub fn onda_cli(a: &[String]) {
     println!("[{}]", s.join(","));
 }
 
+/// versão portable: o arquivo "portable.txt" ao lado do programa ("portatil.txt" era o nome até o build 89 e continua valendo)
+fn eh_portable(pasta: &std::path::Path) -> bool {
+    ["portable.txt", "portable", "portatil.txt", "portatil"].iter().any(|n| pasta.join(n).exists())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    // versão portátil: com um arquivo "portatil" ao lado do programa, tudo que ele guarda (configurações, playlists,
+    // versão portable: com um arquivo "portable.txt" ao lado do programa, tudo que ele guarda (configurações, playlists,
     // pastas abertas) fica na pasta "dados" junto dele, e nada no AppData do Windows
     #[cfg(target_os = "windows")]
     if let Ok(e) = std::env::current_exe() {
         if let Some(d) = e.parent() {
-            if d.join("portatil").exists() || d.join("portatil.txt").exists() {
+            if eh_portable(d) {
                 std::env::set_var("WEBVIEW2_USER_DATA_FOLDER", d.join("dados"));
             }
         }

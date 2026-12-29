@@ -93,23 +93,23 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: if python3 -c "" 2>/dev/null; then python3 programa/publicar-versao.py; else python programa/publicar-versao.py; fi
 
-      - name: Versão portátil (Windows)
+      - name: Versão portable (Windows)
         if: runner.os == 'Windows'
         shell: bash
         env: { GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}' }
         run: |
-          # sem instalar: o programa, o motor do Furnace, o banco de sons do MIDI e o arquivo "portatil"
+          # sem instalar: o programa, o motor do Furnace, o banco de sons do MIDI e o arquivo "portable"
           # (com ele, configurações e playlists ficam na pasta "dados", ao lado do programa)
           P="Chiptune Player"; rm -rf "$P"; mkdir -p "$P/soundfonts" "$P/rgfurnace"
           cp programa/src-tauri/target/release/chiptune-player.exe "$P/Chiptune Player.exe"
           cp programa/ui/player/soundfonts/gmgsx-plus.sf2 "$P/soundfonts/"
           cp programa/src-tauri/rgfurnace/*.dll "$P/rgfurnace/" 2>/dev/null || true
-          printf 'Chiptune Player portatil: com este arquivo aqui, tudo o que o programa guarda fica na pasta "dados".\r\nApague este arquivo para o programa guardar no lugar de sempre (AppData).\r\n' > "$P/portatil.txt"
-          Z="Chiptune-Player-Portatil-Windows-${{ matrix.arq }}-build${{ github.run_number }}.zip"
+          printf 'Chiptune Player portable: com este arquivo aqui, tudo o que o programa guarda fica na pasta "dados".\r\nApague este arquivo para o programa guardar no lugar de sempre (AppData).\r\n' > "$P/portable.txt"
+          Z="Chiptune-Player-Portable-Windows-${{ matrix.arq }}-build${{ github.run_number }}.zip"
           7z a -tzip "$Z" "$P" >/dev/null
           R="${{ github.ref_type == 'tag' && github.ref_name || 'teste' }}"; REPO=${{ github.repository }}
           ID=""; for i in $(seq 1 20); do ID=$(gh api "repos/$REPO/releases?per_page=50" --jq ".[]|select(.tag_name==\"$R\")|.id" | head -1); [ -n "$ID" ] && break; sleep 15; done
-          for A in $(gh api "repos/$REPO/releases/$ID/assets" --jq '.[]|select(.name|startswith("Chiptune-Player-Portatil-Windows-${{ matrix.arq }}"))|.id'); do gh api -X DELETE "repos/$REPO/releases/assets/$A"; done
+          for A in $(gh api "repos/$REPO/releases/$ID/assets" --jq '.[]|select(.name|test("^Chiptune-Player-Porta(til|ble)-Windows-${{ matrix.arq }}-"))|.id'); do gh api -X DELETE "repos/$REPO/releases/assets/$A"; done
           curl -sS -f -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Content-Type: application/zip" --data-binary @"$Z" "https://uploads.github.com/repos/$REPO/releases/$ID/assets?name=$Z" >/dev/null
 
   android:
