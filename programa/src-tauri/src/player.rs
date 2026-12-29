@@ -65,6 +65,7 @@ pub struct Faixa {
     silencio_ms: f64,
     renderizado_ms: f64,
     dados: Option<Arc<Vec<u8>>>,  // o arquivo, para o osciloscópio por canal (canais.rs)
+    nome: Arc<String>,            // o nome dele (alguns formatos de tracker só se reconhecem pelo nome)
     serie: u32,                   // número da música (muda a cada abertura)
     epoca: u32,                   // muda a cada salto (abrir, buscar, trocar de subfaixa)
     origem_ms: f64,               // o ponto da música depois do salto
@@ -226,7 +227,7 @@ impl Player {
         let vel = if e.tempo.ativo { e.tempo.speed } else { 1.0 };
         let ag = e.faixa.as_ref().and_then(|f| f.dados.as_ref().map(|d| {
             let lag = (self.prontos.load(Ordering::Relaxed).saturating_sub(t)) as f64 * vel;
-            crate::canais::Agora { serie: f.serie, sub: f.motor.subfaixa(), epoca: f.epoca, origem_ms: f.origem_ms, q: (f.fonte_q as f64 - lag).max(0.0) as u64, cls: f.motor.cls.nome(), sr: e.sr, dados: d.clone() }
+            crate::canais::Agora { serie: f.serie, sub: f.motor.subfaixa(), epoca: f.epoca, origem_ms: f.origem_ms, q: (f.fonte_q as f64 - lag).max(0.0) as u64, cls: f.motor.cls.nome(), sr: e.sr, nome: f.nome.clone(), dados: d.clone() }
         }));
         (v, o, ag)
     }
@@ -273,7 +274,7 @@ impl Player {
         let ep = EPOCA.fetch_add(1, Ordering::Relaxed);
         let mut e = self.estado.lock().unwrap();
         e.faixa = Some(Faixa {
-            dados: copia, serie: ep, epoca: ep, origem_ms: 0.0, fonte_q: 0,
+            dados: copia, nome: Arc::new(nome.rsplit('/').next().unwrap_or("").to_string()), serie: ep, epoca: ep, origem_ms: 0.0, fonte_q: 0,
             motor, voltas: voltas.max(1), dur_ms: 0.0, proprio: false, report_ms: 0.0, fade_ms: FADE_MS,
             relogio_ms: 0.0, pos_render: 0.0, fading: false, fade_ini: 0.0, ouviu: false, silencio_ms: 0.0,
             renderizado_ms: 0.0, fim_quadro: None, fim_enviado: false,
@@ -290,7 +291,9 @@ impl Player {
         if let Some(f) = e.faixa.as_mut() {
             f.motor.seek(ms);
             f.fading = false; f.fim_quadro = None; f.fim_enviado = false; f.silencio_ms = 0.0; f.relogio_ms = ms; f.pos_render = ms;
-            f.epoca = EPOCA.fetch_add(1, Ordering::Relaxed); f.origem_ms = ms.max(0.0); f.fonte_q = 0;
+            f.epoca = EPOCA.fetch_add(1, Ordering::Relaxed); f.fonte_q = 0;
+            // o Furnace cai no começo do tique seguinte: os canais têm que sair do mesmo ponto
+            f.origem_ms = if f.motor.cls == Cls::Fur { f.motor.pos_ms() } else { ms.max(0.0) };
         }
     }
 

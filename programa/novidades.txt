@@ -1,9 +1,11 @@
-- Projetos .fur, .dmf e MIDI no programa: o volume automático agora acerta com a música inteira (antes media só o começo e o refrão podia estourar). A forma de onda e o osciloscópio de cada canal também voltam a aparecer neles.
-- Arquivo novo com o mesmo nome do anterior não herda mais o volume medido do antigo.
-- Tracker: o VGM exportado do Mega Drive sai no mesmo volume do projeto.
+- Projetos .fur, .dmf e outros de tracker: osciloscópio e barra de VU de cada canal.
+- Auto volume só no acervo do Registro Gamer. Arquivos locais e as outras bibliotecas online tocam no volume original da música.
+- Projetos .fur, .dmf e MIDI: a forma de onda volta a aparecer.
 - VU: a barra de cada canal mostra o volume que se ouve (as do PSG apareciam mais altas do que soam).
+- Tracker: o VGM exportado do Mega Drive sai no mesmo volume do projeto.
 ---
-- .fur, .dmf and MIDI in the program: auto volume now measures the whole song (it used to measure only the beginning, so choruses could clip). The waveform and per-channel oscilloscopes also work for them again.
-- A new file with the same name as an older one no longer inherits its measured volume.
-- Tracker: exported Mega Drive VGM now matches the project's volume.
+- .fur, .dmf and other tracker projects: per-channel oscilloscope and VU bars.
+- Auto volume only for the Registro Gamer library. Local files and the other online libraries play at the song's original volume.
+- .fur, .dmf and MIDI: the waveform shows up again.
 - VU: each channel's bar now shows the level you actually hear (PSG bars looked louder than they sound).
+- Tracker: exported Mega Drive VGM now matches the project's volume.

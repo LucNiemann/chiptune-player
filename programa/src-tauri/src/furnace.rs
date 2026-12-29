@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 
 pub struct Fur {
     _lib: Library,
+    /// onda de cada canal: (render, saída, salto). Não existe na biblioteca antiga
+    pub scope: Option<(unsafe extern "C" fn(c_int) -> c_int, unsafe extern "C" fn() -> *mut c_float, unsafe extern "C" fn(c_double))>,
     pub init: unsafe extern "C" fn(c_int) -> c_int,
     pub load: unsafe extern "C" fn(*const u8, c_int, *const c_char) -> c_int,
     pub error: unsafe extern "C" fn() -> *const c_char,
@@ -49,8 +51,10 @@ fn abrir() -> Result<Fur, String> {
             Ok(lib) => unsafe {
                 macro_rules! f { ($n:literal) => {{ let s: Symbol<_> = lib.get($n).map_err(|e| format!("{}: {}", String::from_utf8_lossy($n), e))?; *s }}; }
                 let gain: Option<unsafe extern "C" fn(c_int, c_float)> = lib.get::<unsafe extern "C" fn(c_int, c_float)>(b"rgf_gain").ok().map(|s| *s);
+                let scope = match (lib.get::<unsafe extern "C" fn(c_int) -> c_int>(b"rgf_scope_render"), lib.get::<unsafe extern "C" fn() -> *mut c_float>(b"rgf_scope_out"), lib.get::<unsafe extern "C" fn(c_double)>(b"rgf_scope_seek")) {
+                    (Ok(a), Ok(b), Ok(c)) => Some((*a, *b, *c)), _ => None };
                 let fur = Fur {
-                    gain,
+                    gain, scope,
                     init: f!(b"rgf_init"), load: f!(b"rgf_load"), error: f!(b"rgf_error"), subsongs: f!(b"rgf_subsongs"),
                     subsong: f!(b"rgf_subsong"), seek: f!(b"rgf_seek"), render: f!(b"rgf_render"), times: f!(b"rgf_times"),
                     info: f!(b"rgf_info"), channels: f!(b"rgf_channels"), channel_name: f!(b"rgf_channel_name"), mute: f!(b"rgf_mute"),

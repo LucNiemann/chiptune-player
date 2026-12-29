@@ -39,13 +39,13 @@ extern "C" {
 }
 
 /// motores que separam os canais
-pub fn separa(cls: &str) -> bool { matches!(cls, "vgm" | "gme" | "xmp" | "sid") }
+pub fn separa(cls: &str) -> bool { matches!(cls, "vgm" | "gme" | "xmp" | "sid" | "fur") }
 
 // ───────────── o processo à parte ─────────────
-struct Copias { cls: u8, dados: Vec<u8>, sub: i32, sr: u32, n: usize, zero: bool }
+struct Copias { cls: u8, dados: Vec<u8>, nome: String, sub: i32, sr: u32, n: usize, zero: bool, vazio: Vec<f32> }
 impl Copias {
-    fn abrir(cls: u8, dados: Vec<u8>, sub: i32, sr: u32) -> Copias {
-        let mut c = Copias { cls, dados, sub, sr, n: 0, zero: true };
+    fn abrir(cls: u8, dados: Vec<u8>, nome: String, sub: i32, sr: u32) -> Copias {
+        let mut c = Copias { cls, dados, nome, sub, sr, n: 0, zero: true, vazio: vec![] };
         c.n = c.abre();
         c
     }
@@ -58,6 +58,14 @@ impl Copias {
             b'x' => rgm_xmp_scope_open(p as _, l as c_long, sr as c_int, 30000),   // (as voltas do loop não acabam)
             b's' => if rgm_sid_open(p, l as c_uint, sr, self.sub as c_uint + 1) != 0 { 0 } else {
                 let n = rgm_sid_scope_open(p, l as c_uint, sr, self.sub as c_uint + 1); rgm_sid_close(); n },
+            // projeto de tracker: o Furnace entrega a onda de todos os canais numa passada só (não precisa de cópias)
+            b'f' => match crate::furnace::furnace(sr) {
+                Ok(f) if f.scope.is_some() => {
+                    let nm = crate::furnace::cstr(&self.nome);
+                    if (f.load)(p, l as c_int, nm.as_ptr()) == 0 { 0 } else { if self.sub > 0 && self.sub < (f.subsongs)() { (f.subsong)(self.sub); } (f.channels)() }
+                }
+                _ => 0,
+            },
             _ => 0,
         } };
         self.zero = true;
@@ -67,6 +75,7 @@ impl Copias {
         if ms <= 0.0 && self.zero { return; }
         unsafe { match self.cls {
             b'v' => rgm_vgm_scope_seek_ms(ms), b'g' => rgm_gme_scope_seek_ms(ms as c_int), b'x' => rgm_xmp_scope_seek_ms(ms as c_int),
+            b'f' => if let Some((_, _, vai)) = crate::furnace::furnace(self.sr).ok().and_then(|f| f.scope) { vai(ms.max(0.0)) },
             _ => { if !self.zero { rgm_sid_scope_close(); self.n = self.abre(); }   // o SID não volta: começa de novo e avança
                    if ms > 0.0 { rgm_sid_scope_skip((ms / 1000.0 * self.sr as f64) as c_uint); } }
         } }
@@ -77,25 +86,28 @@ impl Copias {
         unsafe {
             let p = match self.cls {
                 b'v' => { rgm_vgm_scope_render(B as c_uint); rgm_vgm_scope_out() } b'g' => { rgm_gme_scope_render(B as c_int); rgm_gme_scope_out() }
-                b'x' => { rgm_xmp_scope_render(B as c_int); rgm_xmp_scope_out() } _ => { rgm_sid_scope_render(B as c_uint); rgm_sid_scope_out() }
+                b'x' => { rgm_xmp_scope_render(B as c_int); rgm_xmp_scope_out() }
+                b'f' => match crate::furnace::furnace(self.sr).ok().and_then(|f| f.scope) { Some((r, o, _)) if r(B as c_int) as usize == self.n => o(), _ => { self.vazio.resize(self.n * B, 0.0); self.vazio.as_mut_ptr() } },
+                _ => { rgm_sid_scope_render(B as c_uint); rgm_sid_scope_out() }
             };
             std::slice::from_raw_parts(p, self.n * B)
         }
     }
 }
 impl Drop for Copias {
-    fn drop(&mut self) { unsafe { match self.cls { b'v' => { rgm_vgm_scope_close(); rgm_vgm_close(); } b'g' => rgm_gme_scope_close(), b'x' => rgm_xmp_scope_close(), _ => rgm_sid_scope_close() } } }
+    fn drop(&mut self) { unsafe { match self.cls { b'v' => { rgm_vgm_scope_close(); rgm_vgm_close(); } b'g' => rgm_gme_scope_close(), b'x' => rgm_xmp_scope_close(), b'f' => {}, _ => rgm_sid_scope_close() } } }
 }
 
-enum Ped { Abre { id: u32, cls: u8, sub: i32, sr: u32, dados: Vec<u8> }, Vai { ger: u32, ms: f64 }, Ate { ger: u32, q: u64 } }
+enum Ped { Abre { id: u32, cls: u8, sub: i32, sr: u32, nome: String, dados: Vec<u8> }, Vai { ger: u32, ms: f64 }, Ate { ger: u32, q: u64 } }
 fn le<const N: usize>(e: &mut impl Read) -> Option<[u8; N]> { let mut b = [0u8; N]; e.read_exact(&mut b).ok()?; Some(b) }
 fn le_pedido(e: &mut impl Read) -> Option<Ped> {
     let u = |b: [u8; 4]| u32::from_le_bytes(b);
     Some(match le::<1>(e)?[0] {
         b'O' => {
             let id = u(le(e)?); let cls = le::<1>(e)?[0]; let sub = u(le(e)?) as i32; let sr = u(le(e)?);
+            let mut nome = vec![0u8; u(le(e)?) as usize]; e.read_exact(&mut nome).ok()?; let nome = String::from_utf8_lossy(&nome).to_string();
             let mut dados = vec![0u8; u(le(e)?) as usize]; e.read_exact(&mut dados).ok()?;
-            Ped::Abre { id, cls, sub, sr, dados }
+            Ped::Abre { id, cls, sub, sr, nome, dados }
         }
         b'S' => Ped::Vai { ger: u(le(e)?), ms: f64::from_le_bytes(le(e)?) },
         b'A' => Ped::Ate { ger: u(le(e)?), q: u64::from_le_bytes(le(e)?) },
@@ -114,9 +126,9 @@ pub fn cli() {
         let p = if pode { match rx.try_recv() { Ok(p) => Some(p), Err(std::sync::mpsc::TryRecvError::Empty) => None, Err(_) => return } }
                 else { match rx.recv() { Ok(p) => Some(p), Err(_) => return } };
         match p {
-            Some(Ped::Abre { id, cls, sub, sr, dados }) => {
+            Some(Ped::Abre { id, cls, sub, sr, nome, dados }) => {
                 drop(c.take()); ger = 0;
-                let x = Copias::abrir(cls, dados, sub, sr);
+                let x = Copias::abrir(cls, dados, nome, sub, sr);
                 let mut b = vec![b'N']; b.extend(id.to_le_bytes()); b.extend((x.n as u32).to_le_bytes());
                 if s.write_all(&b).and_then(|_| s.flush()).is_err() { return; }
                 c = Some(x);
@@ -138,7 +150,7 @@ pub fn cli() {
 // ───────────── do lado do programa ─────────────
 /// o que está tocando agora (player.rs)
 #[derive(Clone)]
-pub struct Agora { pub serie: u32, pub sub: i32, pub epoca: u32, pub origem_ms: f64, pub q: u64, pub cls: &'static str, pub sr: u32, pub dados: std::sync::Arc<Vec<u8>> }
+pub struct Agora { pub serie: u32, pub sub: i32, pub epoca: u32, pub origem_ms: f64, pub q: u64, pub cls: &'static str, pub sr: u32, pub nome: std::sync::Arc<String>, pub dados: std::sync::Arc<Vec<u8>> }
 
 /// (canais, fração do gatilho de cada um, amostras W por canal). Canais: -1 = abrindo, 0 = este arquivo não separa
 pub struct Janela { pub n: i32, pub frac: Vec<f32>, pub dados: Vec<f32> }
@@ -217,6 +229,7 @@ mod pc {
             e.chave = (a.serie, a.sub); e.id += 1; e.n = None; e.epoca = 0; e.ger += 1; e.saltos = 0;
             e.cap = a.sr as usize / DEC * 3;
             let mut b = vec![b'O']; b.extend(e.id.to_le_bytes()); b.push(a.cls.as_bytes()[0]); b.extend(a.sub.to_le_bytes()); b.extend(a.sr.to_le_bytes());
+            b.extend((a.nome.len() as u32).to_le_bytes()); b.extend_from_slice(a.nome.as_bytes());
             b.extend((a.dados.len() as u32).to_le_bytes()); b.extend_from_slice(&a.dados);
             manda(e, &b);
         }
