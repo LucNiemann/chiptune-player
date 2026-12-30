@@ -47,7 +47,7 @@ jobs:
         with: { node-version: 22 }
       - name: Bibliotecas do Linux
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-alsa gstreamer1.0-pulseaudio
       - name: Bibliotecas de som (mesmas versões do player web)
         shell: bash
         run: sh programa/motor/baixar.sh

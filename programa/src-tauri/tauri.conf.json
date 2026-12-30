@@ -45,6 +45,11 @@
       "../ui/player/soundfonts/gmgsx-plus.sf2": "soundfonts/gmgsx-plus.sf2",
       "rgfurnace/*": "rgfurnace/"
     },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      }
+    },
     "windows": {
       "wix": {
         "language": {
