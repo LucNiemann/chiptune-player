@@ -1,10 +1,10 @@
 # Compila o programa para Linux ARM64 (a mesma arquitetura do Raspberry Pi 4 e 5), instala como no Batocera e usa com um
-# controle virtual. Não publica nada: as fotos da tela ficam no resultado da execução.
+# controle virtual. Não publica nada: as fotos da tela ficam no ramo joystick-fotos.
 name: Testar joystick (ARM64)
 on:
   workflow_dispatch:
   push: { branches: [joystick] }
-permissions: { contents: read }
+permissions: { contents: write }
 jobs:
   arm64:
     runs-on: ubuntu-22.04-arm
@@ -22,6 +22,8 @@ jobs:
       - run: sh programa/furnace/compilar.sh programa/src-tauri/rgfurnace
         continue-on-error: true
       - run: python3 programa/versao.py && python3 programa/gerar-ui.py
+      - name: Som de mentira (a máquina não tem placa)
+        run: printf 'pcm.!default { type null }\nctl.!default { type null }\n' > ~/.asoundrc
       - run: cd programa && npm install && npx tauri build --bundles appimage --config sem-atualizacao.json
       - name: Instalar como no Batocera
         run: |
@@ -30,11 +32,16 @@ jobs:
           ls -la /userdata/roms/ports /userdata/system/chiptune-player; grep -rn GDK_BACKEND /userdata/system/chiptune-player/apprun-hooks || true
       - name: Usar com o controle
         run: |
+          # no Batocera o programa roda como root, e no Raspberry Pi OS a pessoa já é do grupo input: aqui libera na mão
+          echo 'SUBSYSTEM=="input", MODE="0666"' | sudo tee /etc/udev/rules.d/99-joy.rules >/dev/null; sudo udevadm control --reload
           mkdir -p fotos; Xvfb :9 -screen 0 1280x720x24 & sleep 2; export DISPLAY=:9
           dbus-run-session -- "/userdata/roms/ports/Chiptune Player.sh" & sleep 25
           sudo DISPLAY=:9 python3 programa/teste/joystick-virtual.py fotos || true
           pgrep -a chiptune || echo "o programa fechou (Select + Start)"
           cp /tmp/chiptune-player.log fotos/ || true; cat /tmp/chiptune-player.log || true; sudo chown -R $USER fotos
-      - uses: actions/upload-artifact@v4
+      - name: Guardar as fotos
         if: always()
-        with: { name: fotos-joystick, path: fotos }
+        run: |
+          cd fotos && for f in *.png; do convert "$f" -quality 80 "${f%.png}.jpg" && rm "$f"; done; grep -v "ALSA lib" chiptune-player.log > l.txt; mv l.txt chiptune-player.log
+          git init -q -b joystick-fotos . && git add . && git -c user.name=LucNiemann -c user.email=109040743+LucNiemann@users.noreply.github.com commit -qm "Fotos do teste do joystick"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" joystick-fotos
