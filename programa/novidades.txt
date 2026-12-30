@@ -1,3 +1,7 @@
-- VGM (e VGZ, XGM, GYM, S98, DRO) aberto do aparelho ou das outras bibliotecas online toca no volume original: saía pela metade, mais baixo que o projeto .fur de onde veio.
+- Joystick: no PC, no Raspberry Pi e no Batocera, dá para usar o player inteiro com o controle. Direcional anda, A aperta, B volta, X ou Start toca e pausa, L1/R1 troca de música, L2/R2 volume, Y vai para a barra de tempo, Select+Start sai. Para a busca, aparece um teclado na tela.
+- Linux (AppImage): abre também em sistemas sem o GStreamer, onde parava em "Carregando".
+- Projetos .fur do Chiptune Studio com o sistema MegaSampleDK (5 FM + 8 PCM, com wavetable), com amostras no FM ou com os 3 canais do PSG somados agora tocam aqui.
 ---
-- VGM (and VGZ, XGM, GYM, S98, DRO) opened from the device or the other online libraries plays at its original volume: it came out at half level, quieter than the .fur project it was exported from.
+- Gamepad: on PC, Raspberry Pi and Batocera, the whole player can be used with a controller. D-pad moves, A presses, B goes back, X or Start plays and pauses, L1/R1 changes track, L2/R2 volume, Y jumps to the time bar, Select+Start quits. Searching brings up an on-screen keyboard.
+- Linux (AppImage): it now also opens on systems without GStreamer, where it used to stop at "Loading".
+- .fur projects from Chiptune Studio using the MegaSampleDK system (5 FM + 8 PCM, with wavetables), samples on FM channels or the 3 PSG channels joined now play here.

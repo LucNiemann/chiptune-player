@@ -45,3 +45,12 @@ lazyusf2, ASAP (Piotr Fusik), Furnace (tildearrow), AdPlug, AtariAudio (Arnaud C
 HivelyTracker, libpxtone, organya.h, klystron, in_wsr (versão do Kodi), libkss (Mitsutaka Okazaki / digital-sound-antiques: emu2149, emu2212, emu2413,
 emu8950, emu76489, kmz80 de Mamiya), som do VIC-20 e do TED (VICE), DAVE (ep128emu, Istvan Varga), D65010G031 e som do
 Supervision (do Furnace; núcleo do Potator), yamaha-smaf-player (SMAF) e libopenmpt (OpenMPT Devs, com minimp3 e stb_vorbis) (créditos completos em player/LICENCAS.txt). Programa feito com Tauri e cpal.
+
+## Batocera e RetroPie (Raspberry Pi 4 e 5, sistema de 64 bits)
+
+No terminal do aparelho (no Batocera, por SSH ou F4):
+
+    curl -L https://raw.githubusercontent.com/LucNiemann/chiptune-player/main/programa/batocera/instalar.sh | bash
+
+O programa aparece em **Ports**, em tela cheia e com o controle funcionando. Para atualizar, rode de novo. Testado num Linux ARM64 com um
+controle virtual (`.github/workflows/testar-joystick.yml`); ainda não foi testado num Raspberry Pi de verdade.
