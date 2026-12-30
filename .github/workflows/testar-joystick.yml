@@ -1,0 +1,40 @@
+# Compila o programa para Linux ARM64 (a mesma arquitetura do Raspberry Pi 4 e 5), instala como no Batocera e usa com um
+# controle virtual. Não publica nada: as fotos da tela ficam no resultado da execução.
+name: Testar joystick (ARM64)
+on:
+  workflow_dispatch:
+  push: { branches: [joystick] }
+permissions: { contents: read }
+jobs:
+  arm64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Controle virtual existe nesta máquina?
+        run: sudo modprobe uinput || (sudo apt-get update; sudo apt-get install -y linux-modules-extra-$(uname -r); sudo modprobe uinput) || true; ls -la /dev/uinput
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: programa/src-tauri }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev libayatana-appindicator3-dev librsvg2-dev libudev-dev patchelf xvfb openbox imagemagick python3-evdev dbus-x11 mesa-utils
+      - run: sh programa/motor/baixar.sh
+      - run: sh programa/furnace/compilar.sh programa/src-tauri/rgfurnace
+        continue-on-error: true
+      - run: python3 programa/versao.py && python3 programa/gerar-ui.py
+      - run: cd programa && npm install && npx tauri build --bundles appimage --config sem-atualizacao.json
+      - name: Instalar como no Batocera
+        run: |
+          sudo mkdir -p /userdata/roms /userdata/system /userdata/music; sudo chown -R $USER /userdata
+          bash programa/batocera/instalar.sh programa/src-tauri/target/release/bundle/appimage/*.AppImage
+          ls -la /userdata/roms/ports /userdata/system/chiptune-player; grep -rn GDK_BACKEND /userdata/system/chiptune-player/apprun-hooks || true
+      - name: Usar com o controle
+        run: |
+          mkdir -p fotos; Xvfb :9 -screen 0 1280x720x24 & sleep 2; export DISPLAY=:9
+          dbus-run-session -- "/userdata/roms/ports/Chiptune Player.sh" & sleep 25
+          sudo DISPLAY=:9 python3 programa/teste/joystick-virtual.py fotos || true
+          pgrep -a chiptune || echo "o programa fechou (Select + Start)"
+          cp /tmp/chiptune-player.log fotos/ || true; cat /tmp/chiptune-player.log || true; sudo chown -R $USER fotos
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: fotos-joystick, path: fotos }

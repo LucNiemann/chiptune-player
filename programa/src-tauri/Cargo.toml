@@ -46,6 +46,7 @@ tauri-plugin-single-instance = "2"
 souvlaki = { version = "0.9", default-features = false, features = ["use_zbus"] }
 discord-rich-presence = "1.1"
 tauri-plugin-global-shortcut = "2"
+gilrs = "0.11"   # joystick
 
 [target.'cfg(windows)'.dependencies]
 # botões na miniatura da barra de tarefas (ITaskbarList3); a mesma versão que o Tauri já usa

@@ -127,15 +127,17 @@
   // ── escolher (PC: janela do sistema; celular: lista aqui) ──
   function dialogo(op) { return inv('plugin:dialog|open', { options: op }); }
   function aborta() { var e = new Error('cancelado'); e.name = 'AbortError'; return e; }
+  // com o joystick em uso (Batocera, Raspberry Pi): a lista daqui no lugar da janela do sistema
+  function joy() { return window.rgJoyEm && Date.now() - window.rgJoyEm < 3000; }
   window.showDirectoryPicker = function () {
-    if (!ANDROID) return dialogo({ directory: true, multiple: false, title: L('Pasta de músicas', 'Music folder') }).then(function (c) {
+    if (!ANDROID && !joy()) return dialogo({ directory: true, multiple: false, title: L('Pasta de músicas', 'Music folder') }).then(function (c) {
       if (!c) throw aborta(); return pasta(c, nomeDe(c));
     });
     if (SAF) return safPede(true).then(function (r) { return pasta(r[0].c, r[0].n); });
     return escolher(true).then(function (c) { return pasta(c, nomeDe(c)); });
   };
   window.showOpenFilePicker = function (o) {
-    if (!ANDROID) return dialogo({ multiple: !(o && o.multiple === false), directory: false, title: L('Músicas', 'Music') }).then(function (cs) {
+    if (!ANDROID && !joy()) return dialogo({ multiple: !(o && o.multiple === false), directory: false, title: L('Músicas', 'Music') }).then(function (cs) {
       if (!cs || (Array.isArray(cs) && !cs.length)) throw aborta();
       return (Array.isArray(cs) ? cs : [cs]).map(function (c) { return arq(c, nomeDe(c)); });
     });
@@ -148,7 +150,7 @@
   // lista de pastas do celular: toque numa pasta para entrar; "Usar esta pasta" (ou marque arquivos e "Abrir")
   function escolher(soPasta) {
     return new Promise(function (resolve, reject) {
-      var ov = document.createElement('div');
+      var ov = document.createElement('div'); ov.id = 'rg-escolher';
       ov.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:#050a05;color:#c8f5c8;display:flex;flex-direction:column;font:15px/1.3 sans-serif';
       ov.innerHTML = '<div style="display:flex;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #1f3a1f">' +
         '<button data-a="sobe" style="background:#0d1f0d;color:#9f9;border:1px solid #2a5a2a;border-radius:6px;padding:8px 12px">&#8593;</button>' +
@@ -161,7 +163,7 @@
       var bOk = ov.querySelector('[data-a=ok]');
       function rotulo() { var n = Object.keys(marcados).length; bOk.textContent = n ? L('Abrir ' + n + ' arquivo(s)', 'Open ' + n + ' file(s)') : !soPasta ? L('Escolha um arquivo', 'Choose a file') : cur ? L('Usar esta pasta', 'Use this folder') : L('Escolha uma pasta', 'Choose a folder'); bOk.disabled = !n && (!soPasta || !cur); bOk.style.opacity = bOk.disabled ? 0.5 : 1; }
       function item(txt, ico, fn, on) {
-        var d = document.createElement('div'); d.style.cssText = 'padding:14px 16px;border-bottom:1px solid #0f1f0f;display:flex;gap:10px;align-items:center' + (on ? ';background:#123012' : '');
+        var d = document.createElement('div'); d.style.cssText = 'padding:14px 16px;border-bottom:1px solid #0f1f0f;display:flex;gap:10px;align-items:center;cursor:pointer' + (on ? ';background:#123012' : '');
         d.innerHTML = '<span style="width:22px;text-align:center">' + ico + '</span><span style="flex:1;word-break:break-all"></span>'; d.lastChild.textContent = txt; d.onclick = fn; return d;
       }
       function abre(c) {
@@ -182,6 +184,7 @@
         }, function (e) {
           l.innerHTML = '';
           var m = document.createElement('div'); m.style.cssText = 'padding:16px;line-height:1.5';
+          if (!ANDROID) { m.textContent = L('Não deu para ler esta pasta: ', 'Could not read this folder: ') + e; l.appendChild(m); return; }
           m.textContent = L('O Android não deixou ler esta pasta. Toque em "Liberar acesso", ative "Permitir acesso para gerenciar todos os arquivos" para o Chiptune Player e volte aqui.',
             'Android did not allow reading this folder. Tap "Allow access", turn on "Allow access to manage all files" for Chiptune Player and come back.');
           var b = document.createElement('button'); b.textContent = L('Liberar acesso', 'Allow access');
@@ -248,8 +251,9 @@
   (↑↓ volume, ←→ avançar a música) e o controle da TV ficava preso no volume.
 */
 (function () {
-  if (window !== window.top || !/Android/i.test(navigator.userAgent)) return;
-  window.rgSetasNavegam = true;
+  var ANDROID = /Android/i.test(navigator.userAgent), PC = !ANDROID && window.__TAURI__ && window.__TAURI__.event;
+  if (window !== window.top || !(ANDROID || PC)) return;
+  if (ANDROID) window.rgSetasNavegam = true;   // no PC as setas do teclado seguem nos atalhos do player: quem anda é o joystick
   var st = document.createElement('style');
   st.textContent = '.rg-dpad{outline:2px solid #39ff14!important;outline-offset:2px;box-shadow:0 0 10px rgba(57,255,20,.65)!important;border-radius:3px}';
   (document.head || document.documentElement).appendChild(st);
@@ -296,7 +300,11 @@
     var lst = alvos(); if (!lst.length) return;
     var de = atual && document.contains(atual) ? atual : (document.activeElement && document.activeElement !== document.body ? document.activeElement : null);
     if (de && !lst.some(function (c) { return c.el === de; }) && lst.every(function (c) { return !document.querySelector('#rexp.open') || !document.querySelector('#rexp').contains(c.el); })) de = null;   // o menu acabou de abrir: começa no primeiro item
-    if (!de) { lst.sort(function (a, b) { return a.r.top - b.r.top || a.r.left - b.r.left; }); return marca(lst[0].el); }
+    if (!de) {
+      lst.sort(function (a, b) { return a.r.top - b.r.top || a.r.left - b.r.left; });
+      var lista = PC && lst.filter(function (c) { return c.el.closest('.rexp-lw,.rexp-panel') && c.r.left < innerWidth * 0.3 && c.el.tagName !== 'INPUT'; })[0];   // joystick: começa na lista de músicas
+      return marca((lista || lst[0]).el);
+    }
     var o = de.getBoundingClientRect(), ox = o.left + o.width / 2, oy = o.top + o.height / 2, melhor = null, nota = 1e12;
     lst.forEach(function (c) {
       if (c.el === de || de.contains(c.el) || c.el.contains(de)) return;
@@ -313,6 +321,7 @@
     else if (dir === 'b' || dir === 'c') { var pn = de.closest('.rexp-panel,.rexp-lw') || document.scrollingElement; if (pn) pn.scrollBy(0, dir === 'b' ? 160 : -160); }
   }
   var DIR = { ArrowRight: 'd', ArrowLeft: 'e', ArrowDown: 'b', ArrowUp: 'c' };
+  if (PC) return joystick();
   window.addEventListener('keydown', function (e) {
     var d = DIR[e.key];
     if (d) {
@@ -328,6 +337,63 @@
   }, true);
   // tocar na tela tira o destaque (volta quando usar as setas de novo)
   window.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse' && atual) { atual.classList.remove('rg-dpad'); atual = null; } }, true);
+
+  // ── joystick (PC, Raspberry Pi, Batocera): joystick.rs lê o controle e manda "rg-joy" ──
+  function joystick() {
+    function tecla(k) { (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, bubbles: true, cancelable: true })); }
+    function vivo() { return atual && document.contains(atual) && visivel(atual.getBoundingClientRect()); }
+    function barra() { return vivo() && /(^|\s)(rexp-bar|rbar)(\s|$)/.test(atual.className); }
+    function acao(a) { window.__TAURI__.event.emit('rg-atalho', a); }
+    function muda(el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+    function regua() { return vivo() && atual.tagName === 'INPUT' && atual.type === 'range'; }
+    window.__TAURI__.event.listen('rg-joy', function (ev) {
+      var a = String(ev.payload || ''), d = { c: 'c', b: 'b', e: 'e', d: 'd' }[a];
+      window.rgJoyEm = Date.now();   // "abrir pasta" usa a lista daqui, que o controle alcança (a janela do sistema não)
+      if (d) {
+        if ((d === 'd' || d === 'e') && barra()) return acao(d === 'd' ? 'fwd' : 'back');
+        if ((d === 'd' || d === 'e') && regua()) { if (d === 'd') atual.stepUp(); else atual.stepDown(); return muda(atual); }
+        if (atual && !vivo()) { atual.classList.remove('rg-dpad'); atual = null; try { document.activeElement.blur(); } catch (e) {} }
+        return anda(d);
+      }
+      if (a === 'ok') {
+        if (!vivo()) return anda('b');
+        if (atual.tagName === 'SELECT') { atual.selectedIndex = (atual.selectedIndex + 1) % atual.options.length; return muda(atual); }
+        if (texto(atual)) return letras(atual);
+        return atual.click();
+      }
+      if (a === 'volta') {
+        var jan = document.getElementById('rg-joy-tec') || document.getElementById('rg-escolher');
+        if (jan) return jan.querySelector('[data-a=x]').click();
+        return tecla('Escape');
+      }
+      if (a === 'tempo') { var b = document.querySelector('#rexp.open .rexp-bar') || document.querySelector('.rbar'); if (b) marca(b); return; }
+      acao(a);   // toggle, next, prev, volup, voldown
+    });
+    // mexeu no mouse: o destaque sai
+    window.addEventListener('mousedown', function (e) { if (e.isTrusted && atual) { atual.classList.remove('rg-dpad'); atual = null; } }, true);
+    // teclado na tela, para a busca
+    function letras(campo) {
+      var pt = !/^en/i.test((window.rgI18n && rgI18n.lang) || navigator.language || 'pt');
+      var ov = document.createElement('div'); ov.id = 'rg-joy-tec';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:2147483600;background:rgba(0,8,0,.93);display:flex;align-items:center;justify-content:center;font:18px sans-serif;color:#cfc';
+      var bt = 'min-width:52px;height:48px;background:#0d2a12;color:#d8ffd8;border:1px solid #2f8f3f;border-radius:8px;font:700 18px sans-serif;cursor:pointer';
+      var h = '<div style="display:flex;flex-direction:column;gap:8px;align-items:center"><div data-t style="min-width:420px;min-height:28px;padding:10px 14px;border:1px solid #39ff14;border-radius:8px;white-space:pre"></div>';
+      ['1234567890', 'qwertyuiop', 'asdfghjkl-', "zxcvbnm.'&"].forEach(function (l) { h += '<div style="display:flex;gap:6px">' + l.split('').map(function (c) { return '<button data-k="' + (c === '&' ? '&amp;' : c) + '" style="' + bt + '">' + (c === '&' ? '&amp;' : c.toUpperCase()) + '</button>'; }).join('') + '</div>'; });
+      h += '<div style="display:flex;gap:6px"><button data-a="x" style="' + bt + ';padding:0 14px">' + (pt ? 'Voltar' : 'Back') + '</button><button data-k=" " style="' + bt + ';width:190px">' + (pt ? 'Espaço' : 'Space') + '</button><button data-a="ap" style="' + bt + ';padding:0 14px">' + (pt ? 'Apagar' : 'Delete') + '</button><button data-a="ok" style="' + bt + ';padding:0 18px;background:#14521c">OK</button></div></div>';
+      ov.innerHTML = h; document.body.appendChild(ov);
+      var v = campo.value || '', vis = ov.querySelector('[data-t]');
+      function mostra() { vis.textContent = v + '_'; campo.value = v; campo.dispatchEvent(new Event('input', { bubbles: true })); }
+      function fecha() { ov.remove(); marca(campo); }
+      ov.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return; e.stopPropagation();
+        var k = b.getAttribute('data-k'), a = b.getAttribute('data-a');
+        if (k != null) v += k; else if (a === 'ap') v = v.slice(0, -1);
+        else { fecha(); if (a === 'ok') { campo.dispatchEvent(new Event('change', { bubbles: true })); campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true })); } return; }
+        mostra();
+      });
+      vis.textContent = v + '_'; marca(ov.querySelector('[data-k=g]'));
+    }
+  }
 })();
 
 /* Atualização: enquanto baixa a versão nova, uma faixa embaixo mostra quanto falta (o programa manda o aviso "rg-atualiza") */

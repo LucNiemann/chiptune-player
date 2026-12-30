@@ -13,6 +13,8 @@ pub mod motor;
 pub mod player;
 pub mod tempo;
 pub mod pc;
+#[cfg(desktop)]
+mod joystick;
 pub mod online;   // Online Archive: os acervos da internet
 #[cfg(windows)]
 mod miniatura;   // Windows: botões na miniatura da barra de tarefas
@@ -296,6 +298,13 @@ fn pastas_iniciais(app: tauri::AppHandle) -> Value {
     { for p in ["/storage/emulated/0/Music", "/storage/emulated/0/Download", "/storage/emulated/0"] { if std::path::Path::new(p).is_dir() { v.push(p.to_string()); } } }
     let pp = app.path();
     for p in [pp.audio_dir(), pp.download_dir(), pp.home_dir()] { if let Ok(p) = p { if p.is_dir() { let s = p.display().to_string(); if !v.contains(&s) { v.push(s); } } } }
+    // Batocera, RetroPie e pen drives: as pastas de lá primeiro
+    #[cfg(target_os = "linux")]
+    {
+        let casa = std::env::var("HOME").unwrap_or_default();
+        let mut mais: Vec<String> = ["/userdata/music", "/userdata/roms", &format!("{}/RetroPie/roms", casa), "/media", "/run/media"].iter().map(|s| s.to_string()).collect();
+        mais.retain(|p| std::path::Path::new(p).is_dir() && !v.contains(p)); mais.append(&mut v); v = mais;
+    }
     json!(v)
 }
 
@@ -373,6 +382,8 @@ const PAGINA: &str = "https://github.com/LucNiemann/chiptune-player/releases/lat
 
 #[cfg(desktop)]
 fn vigiar_atualizacao(app: tauri::AppHandle) {
+    // Batocera: quem atualiza é o instalador de lá (a janela de aviso do sistema não atende o joystick)
+    if std::env::var_os("RG_SEM_ATUALIZAR").is_some() { return; }
     std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_secs(6));
         let mut deixada = String::new();   // "Depois": não pergunta de novo a mesma versão até reabrir o programa
@@ -594,6 +605,8 @@ pub fn run() {
             // ícone na bandeja do sistema (PC)
             #[cfg(desktop)]
             pc::iniciar_bandeja(app);
+            #[cfg(desktop)]
+            joystick::iniciar(app.handle().clone());
             #[cfg(windows)]
             miniatura::iniciar(app);
             Ok(())
