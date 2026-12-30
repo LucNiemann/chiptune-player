@@ -1,0 +1,220 @@
+
+(chiptune-player:32410): dbind-WARNING **: 16:35:20.807: AT-SPI: Error retrieving accessibility bus address: org.freedesktop.DBus.Error.ServiceUnknown: The name org.a11y.Bus was not provided by any .service files
+saída de som aberta: 44100 Hz
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.337: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.342: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.346: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.351: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.355: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.360: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.365: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.369: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.374: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.378: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.383: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.388: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.393: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.397: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.401: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.407: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.411: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.415: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.420: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.425: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.432: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.439: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.444: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.450: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.455: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.460: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.465: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.473: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.478: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.483: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.488: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.494: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.499: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.504: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.509: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.514: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.518: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.523: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.529: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.534: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.539: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.544: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.549: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.555: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.560: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.565: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.571: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.577: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.582: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.589: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.595: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.600: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.605: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.610: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.615: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.620: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.625: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.631: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.636: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.643: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.648: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.654: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.659: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.665: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.670: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.676: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.681: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.687: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.693: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.698: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.703: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.709: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.715: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.720: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.726: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.731: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.737: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.742: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.748: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.754: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.760: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.766: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.772: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.777: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.783: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.789: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.795: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.800: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.806: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.812: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.818: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.823: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.830: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.836: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.844: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.851: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.857: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.864: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.871: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.877: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.883: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.890: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.897: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.903: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.910: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.916: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.922: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+
+(WebKitWebProcess:32468): GStreamer-WARNING **: 16:35:21.929: External plugin loader failed. This most likely means that the plugin loader helper binary was not found or could not be run. You might need to set the GST_PLUGIN_SCANNER environment variable if your setup is unusual. This should normally not be required though.
+joystick: Xbox 360 Controller
