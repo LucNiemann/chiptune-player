@@ -1,7 +1,5 @@
-- Joystick: no PC, no Raspberry Pi e no Batocera, dá para usar o player inteiro com o controle. Direcional anda, A aperta, B volta, X ou Start toca e pausa, L1/R1 troca de música, L2/R2 volume, Y vai para a barra de tempo, Select+Start sai. Para a busca, aparece um teclado na tela.
-- Linux (AppImage): abre também em sistemas sem o GStreamer, onde parava em "Carregando".
-- Projetos .fur do Chiptune Studio com o sistema MegaSampleDK (5 FM + 8 PCM, com wavetable), com amostras no FM ou com os 3 canais do PSG somados agora tocam aqui.
+- Formato novo: .msdk, as músicas do MegaSampleDK para Mega Drive feitas no Chiptune Studio. Os 8 canais de amostra ou wavetable aparecem separados: dá para ver, silenciar, deixar só um tocando e mudar o volume de cada um.
+- Projetos .fur do MegaSampleDK: as amostras tocam com mais qualidade (menos chiado e sem som metálico), e as versões com canal 3 expandido e CSM também tocam.
 ---
-- Gamepad: on PC, Raspberry Pi and Batocera, the whole player can be used with a controller. D-pad moves, A presses, B goes back, X or Start plays and pauses, L1/R1 changes track, L2/R2 volume, Y jumps to the time bar, Select+Start quits. Searching brings up an on-screen keyboard.
-- Linux (AppImage): it now also opens on systems without GStreamer, where it used to stop at "Loading".
-- .fur projects from Chiptune Studio using the MegaSampleDK system (5 FM + 8 PCM, with wavetables), samples on FM channels or the 3 PSG channels joined now play here.
+- New format: .msdk, MegaSampleDK songs for the Mega Drive made in Chiptune Studio. The 8 sample or wavetable channels are kept apart: you can see, mute and solo each one, and change its volume.
+- MegaSampleDK .fur projects: samples play with better quality (less hiss, no metallic sound), and the extended channel 3 and CSM versions now play too.
