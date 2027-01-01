@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!--
+  Chiptune Player — Copyright (C) 2027 Luc Niemann — https://github.com/LucNiemann/chiptune-player
+  SPDX-License-Identifier: GPL-3.0-or-later (com termos adicionais de crédito: ADDITIONAL-TERMS.md)
+  Busca por voz do programa de PC: o programa abre esta janelinha no Chrome ou no Edge, ela ouve pelo reconhecimento de voz do
+  navegador e devolve só o texto ao programa, no próprio computador (127.0.0.1). Nada é guardado nem mandado ao nosso site.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Chiptune Player</title>
+<style>
+:root{--f:#050a05;--t:#b8f0b8;--d:#7fb07f;--c:#39ff14;--b:#1e4a1e}
+html[data-skin=studio]{--f:#0b0814;--t:#e6dcff;--d:#a99fd0;--c:#c084fc;--b:#3d3363}
+html[data-skin=pistas]{--f:#d5dae8;--t:#1a2138;--d:#4e5876;--c:#1250dc;--b:#9aa4c0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--f);color:var(--t);font:16px/1.45 system-ui,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;gap:14px}
+#mic{width:84px;height:84px;border-radius:50%;border:2px solid var(--c);background:none;color:var(--c);cursor:pointer;display:flex;align-items:center;justify-content:center;flex:none}
+#mic svg{width:42px;height:42px;fill:currentColor}
+#mic.on{background:#c8321c;border-color:#c8321c;color:#fff;animation:p 1.1s infinite}
+@keyframes p{0%{box-shadow:0 0 0 0 rgba(200,50,28,.55)}100%{box-shadow:0 0 0 22px rgba(200,50,28,0)}}
+@media(prefers-reduced-motion:reduce){#mic.on{animation:none}}
+#txt{font-size:19px;min-height:54px;max-width:380px;display:flex;align-items:center;overflow-wrap:anywhere}
+#av{color:var(--d);font-size:14px;max-width:380px;margin:0}
+#li{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#li button{border:1px solid var(--b);background:none;color:var(--t);border-radius:99px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
+#li button.on{border-color:var(--c);color:var(--c)}
+button:focus-visible{outline:2px solid var(--c);outline-offset:3px}
+</style>
+</head>
+<body>
+<button id="mic" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3.5 3.5 0 0 0 3.5-3.5v-6a3.5 3.5 0 0 0-7 0v6A3.5 3.5 0 0 0 12 15zm6.500-3.500a1 1 0 0 0-2 0 4.500 4.500 0 0 1-9 0 1 1 0 0 0-2 0 6.500 6.500 0 0 0 5.500 6.420V21a1 1 0 0 0 2 0v-3.080a6.500 6.500 0 0 0 5.500-6.420z"/></svg></button>
+<div id="txt" role="status" aria-live="polite"></div>
+<div id="li"></div>
+<p id="av"></p>
+<script>
+(function () {
+  'use strict';
+  var P = {}; location.hash.slice(1).split('&').forEach(function (x) { var i = x.indexOf('='); if (i > 0) P[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1)); });
+  var pt = P.l ? P.l === 'pt' : /^pt/i.test(navigator.language || ''), porta = /^\d{2,5}$/.test(P.porta || '') ? +P.porta : 0, chave = /^[0-9a-f]{32}$/.test(P.chave || '') ? P.chave : '';
+  function t(a, b) { return pt ? a : b; }
+  function $(i) { return document.getElementById(i); }
+  document.documentElement.lang = pt ? 'pt-BR' : 'en'; if (P.skin) document.documentElement.setAttribute('data-skin', P.skin);
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition, lingua = P.lingua === 'pt-BR' ? 'pt-BR' : 'en-US', vivo = null;
+  try { if (window.outerWidth > 520) window.resizeTo(440, 420); } catch (e) {}
+  $('mic').setAttribute('aria-label', t('Ouvir', 'Listen'));
+  function diz(a, b) { $('txt').textContent = a || ''; $('av').textContent = b || ''; }
+  function botoes() {
+    $('li').textContent = '';
+    ['en-US', 'pt-BR'].forEach(function (l) { var b = document.createElement('button'); b.type = 'button'; b.textContent = l === 'en-US' ? t('falar em inglês', 'speak English') : t('falar em português', 'speak Portuguese'); b.className = l === lingua ? 'on' : ''; b.setAttribute('aria-pressed', l === lingua); b.onclick = function () { lingua = l; botoes(); ouvir(); }; $('li').appendChild(b); });
+  }
+  // entrega por navegação (e não por fetch): o navegador não precisa pedir licença para falar com o computador
+  function entrega(l) { diz('\u201c' + l[0] + '\u201d', t('Procurando no Chiptune Player…', 'Searching in Chiptune Player…')); location.replace('http://127.0.0.1:' + porta + '/' + chave + '?r=' + encodeURIComponent(JSON.stringify({ t: l.slice(0, 6), l: lingua }))); }
+  var ERR = {
+    'not-allowed': t('O microfone está bloqueado. Libere o microfone para este site e aperte o botão de novo.', 'The microphone is blocked. Allow it for this site and press the button again.'),
+    'service-not-allowed': t('Este navegador não deixa usar o reconhecimento de voz.', 'This browser does not allow speech recognition.'),
+    'audio-capture': t('Nenhum microfone encontrado.', 'No microphone found.'),
+    network: t('O reconhecimento de voz precisa de internet, e não respondeu.', 'Speech recognition needs the internet and did not answer.')
+  };
+  function ouvir() {
+    if (vivo) { var x = vivo; vivo = null; try { x.abort(); } catch (e) {} }
+    var R = new SR(), l = [], deu = null; vivo = R;
+    R.lang = lingua; R.interimResults = true; R.maxAlternatives = 6; R.continuous = false;
+    diz(t('Fale o nome do jogo ou da música…', 'Say the game or song name…')); $('mic').classList.add('on');
+    R.onresult = function (e) {
+      if (vivo !== R) return; var f = '', u = e.results[e.results.length - 1], i; for (i = 0; i < e.results.length; i++) f += e.results[i][0].transcript;
+      l = [f.trim()]; $('txt').textContent = '\u201c' + l[0] + '\u201d'; if (u.isFinal && e.results.length === 1) for (i = 1; i < u.length; i++) l.push(u[i].transcript.trim());
+    };
+    R.onerror = function (e) { deu = e.error; };
+    R.onend = function () { if (vivo !== R) return; vivo = null; $('mic').classList.remove('on'); l = l.filter(Boolean); if (l.length) entrega(l); else diz(ERR[deu] || t('Não ouvi nada. Aperte o microfone e fale de novo.', 'I heard nothing. Press the microphone and try again.')); };
+    // o navegador anterior ainda pode estar soltando o microfone: tenta de novo logo depois
+    try { R.start(); } catch (e) { setTimeout(function () { if (vivo === R) try { R.start(); } catch (x) { R.onend(); } }, 300); }
+  }
+  $('mic').onclick = function () { if (vivo) { vivo.stop(); } else if (SR && porta) ouvir(); };
+  if (!porta || !chave) { diz(t('Esta janelinha é da busca por voz do Chiptune Player.', 'This little window belongs to Chiptune Player voice search.'), t('Abra pelo botão de microfone do programa.', 'Open it with the microphone button in the program.')); $('mic').style.display = 'none'; return; }
+  if (!SR) { diz(t('Este navegador não tem reconhecimento de voz.', 'This browser has no speech recognition.'), t('Instale o Chrome ou o Edge e aperte o microfone do programa de novo.', 'Install Chrome or Edge and press the microphone in the program again.')); $('mic').style.display = 'none'; return; }
+  botoes(); ouvir();
+})();
+</script>
+</body>
+</html>

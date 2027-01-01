@@ -15,6 +15,8 @@ pub mod tempo;
 pub mod pc;
 #[cfg(desktop)]
 mod joystick;
+#[cfg(desktop)]
+mod voz;   // busca por voz (PC)
 pub mod online;   // Online Archive: os acervos da internet
 #[cfg(windows)]
 mod miniatura;   // Windows: botões na miniatura da barra de tarefas
@@ -611,7 +613,7 @@ pub fn run() {
             miniatura::iniciar(app);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_volume, nativo_quadro, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais, online::online_texto, online::online_ler, online::online_pacote, online::online_lista, online::online_buscar, online::online_guardado])
+        .invoke_handler(tauri::generate_handler![nativo_dados, nativo_suporta, nativo_abrir, nativo_medir, nativo_volume, nativo_quadro, nativo_cmd, nativo_amostras, nativo_niveis, arquivos_iniciais, ler_arquivo, rg_log, salvar_arquivo, pasta_salvar, listar_pasta, pastas_iniciais, midia_info, diario, saidas_audio, saida_audio, atualizar, #[cfg(desktop)] voz::voz_ouvir, #[cfg(desktop)] voz::voz_parar, pc::janela_opcoes, pc::janela_mini, pc::discord, pc::nativo_onda, pc::atalhos_globais, online::online_texto, online::online_ler, online::online_pacote, online::online_lista, online::online_buscar, online::online_guardado])
         .on_window_event(|w, ev| {
             // o tamanho da janela é uma preferência: guardado ao fechar (se não estiver maximizada nem minimizada)
             #[cfg(desktop)]

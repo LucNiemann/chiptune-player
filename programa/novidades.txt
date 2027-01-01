@@ -1,7 +1,5 @@
-- Skin nova, Voicebit (MAIS > Skin): painéis claros sobre azul, com uma cor por canal. Nas NOTAS, cada canal ganha a sua pista, com as notas passando pela linha do agora.
-- Formato novo: .msdk, as músicas do MegaSampleDK para Mega Drive feitas no Chiptune Studio. Os 8 canais de amostra ou wavetable aparecem separados: dá para ver, silenciar, deixar só um tocando e mudar o volume de cada um.
-- Projetos .fur do MegaSampleDK: as amostras tocam com mais qualidade (menos chiado e sem som metálico), e as versões com canal 3 expandido e CSM também tocam.
+- Busca por voz: aperte o microfone ao lado da "Busca avançada" e fale o nome do jogo ou da música, em inglês ou português. Se o nome for ouvido errado, o player corrige pelo som ("tooth tails" vira DuckTales).
+- No PC, quem ouve é uma janelinha do Chrome ou do Edge, que abre e fecha sozinha. No Android, é a janela de voz do próprio celular. Precisa de internet.
 ---
-- New skin, Voicebit (MORE > Skin): light panels on blue, one color per channel. In NOTES, every channel gets its own lane, with the notes crossing the "now" line.
-- New format: .msdk, MegaSampleDK songs for the Mega Drive made in Chiptune Studio. The 8 sample or wavetable channels are kept apart: you can see, mute and solo each one, and change its volume.
-- MegaSampleDK .fur projects: samples play with better quality (less hiss, no metallic sound), and the extended channel 3 and CSM versions now play too.
+- Voice search: press the microphone next to "Advanced search" and say the game or song name, in English or Portuguese. If a name is misheard, the player fixes it by sound ("tooth tails" becomes DuckTales).
+- On PC, a small Chrome or Edge window does the listening and closes by itself. On Android, it is the phone's own voice window. Needs internet.

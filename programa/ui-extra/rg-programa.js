@@ -413,3 +413,26 @@
     d.lastChild.firstChild.style.width = p + '%';
   });
 })();
+
+/*
+  Busca por voz no PC (voz.rs): abre uma janelinha do Chrome ou do Edge que ouve e devolve o texto. O rg-voz.js usa esta
+  ponte do mesmo jeito que usa a do Android; quem corrige os nomes é ele, aqui dentro.
+*/
+(function () {
+  if (window !== window.top || /Android/i.test(navigator.userAgent)) return;
+  var T = window.__TAURI__; if (!T || !T.core || !T.event) return;
+  var vale = 0, saiu = false, sai = null;
+  function pronto(r, l) { vale = 0; clearTimeout(sai); if (window.rgVozResultado) window.rgVozResultado(r, l); }
+  T.event.listen('rg-voz', function (ev) { var p = ev.payload || {}; if (!vale || p.id !== vale) return; pronto(p.t && p.t.length ? p.t : null, p.l); });
+  // fechou a janelinha sem falar e voltou para o programa: para de esperar (a folga é para o texto que estiver chegando)
+  window.addEventListener('blur', function () { saiu = true; clearTimeout(sai); });
+  window.addEventListener('focus', function () { if (!vale || !saiu) return; clearTimeout(sai); sai = setTimeout(function () { if (vale) { T.core.invoke('voz_parar'); pronto(null); } }, 2500); });
+  window.RgVozPC = {
+    ouvir: function (lingua) {
+      saiu = false; vale = -1;
+      var skin = document.documentElement.getAttribute('data-rgskin') || 'player', pt = !/^en/i.test((window.rgI18n && rgI18n.lang) || navigator.language || 'pt');
+      T.core.invoke('voz_ouvir', { lingua: lingua, pt: pt, skin: skin }).then(function (id) { if (vale === -1) vale = id; else T.core.invoke('voz_parar'); }, function () { pronto('sem'); });
+    },
+    parar: function () { vale = 0; clearTimeout(sai); T.core.invoke('voz_parar'); }
+  };
+})();
