@@ -11,12 +11,15 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.view.View
 import android.view.ViewGroup
+import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : TauriActivity() {
@@ -34,11 +37,36 @@ class MainActivity : TauriActivity() {
   private val arquivos = Arquivos(this)
   private val pedePasta = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u -> arquivos.escolheuPasta(u) }
   private val pedeArquivos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { l -> arquivos.escolheuArquivos(l) }
+  // busca por voz: a janela de voz do próprio Android (quem ouve é o serviço de voz do aparelho, normalmente o do Google).
+  // O programa não pede nem usa a permissão de microfone. As dicas são os nomes dos jogos do acervo.
+  private val pedeVoz = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+    val l = if (r.resultCode == RESULT_OK) r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS) else null
+    vozPronta(if (l == null) "null" else JSONArray(l).toString())
+  }
+  private fun vozPronta(js: String) { web()?.evaluateJavascript("window.rgVozResultado&&window.rgVozResultado($js)", null) }
+  inner class Voz {
+    @JavascriptInterface fun ouvir(lingua: String, dicas: String) {
+      runOnUiThread {
+        val outra = if (lingua.startsWith("pt")) "en-US" else "pt-BR"
+        val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH)
+          .putExtra(RecognizerIntent.EXTRA_LANGUAGE, lingua)
+          .putExtra("android.speech.extra.EXTRA_ADDITIONAL_LANGUAGES", arrayOf(outra))
+          .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 8)
+        if (Build.VERSION.SDK_INT >= 33) try {
+          val a = JSONArray(dicas); val l = ArrayList<String>(); for (k in 0 until a.length()) l.add(a.getString(k))
+          i.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, l)
+        } catch (e: Exception) { }
+        try { pedeVoz.launch(i) } catch (e: Exception) { vozPronta("'sem'") }
+      }
+    }
+  }
   fun abrePasta() { runOnUiThread { try { pedePasta.launch(null) } catch (e: Exception) { arquivos.nada() } } }
   fun abreArquivos() { runOnUiThread { try { pedeArquivos.launch(arrayOf("*/*")) } catch (e: Exception) { arquivos.semSeletor() } } }
   override fun onWebViewCreate(webView: WebView) {
     super.onWebViewCreate(webView)
     webView.addJavascriptInterface(arquivos, "RgSaf")   // antes de a página carregar
+    webView.addJavascriptInterface(Voz(), "RgVozAndroid")
   }
   private fun declara(p: String): Boolean = try {
     packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions?.contains(p) == true
