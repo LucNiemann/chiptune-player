@@ -1,5 +1,7 @@
+- Skin nova, Pistas (MAIS > Skin): painéis claros sobre azul, com uma cor por canal. Nas NOTAS, cada canal ganha a sua pista, com as notas passando pela linha do agora.
 - Formato novo: .msdk, as músicas do MegaSampleDK para Mega Drive feitas no Chiptune Studio. Os 8 canais de amostra ou wavetable aparecem separados: dá para ver, silenciar, deixar só um tocando e mudar o volume de cada um.
 - Projetos .fur do MegaSampleDK: as amostras tocam com mais qualidade (menos chiado e sem som metálico), e as versões com canal 3 expandido e CSM também tocam.
 ---
+- New skin, Pistas (MORE > Skin): light panels on blue, one color per channel. In NOTES, every channel gets its own lane, with the notes crossing the "now" line.
 - New format: .msdk, MegaSampleDK songs for the Mega Drive made in Chiptune Studio. The 8 sample or wavetable channels are kept apart: you can see, mute and solo each one, and change its volume.
 - MegaSampleDK .fur projects: samples play with better quality (less hiss, no metallic sound), and the extended channel 3 and CSM versions now play too.
