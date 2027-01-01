@@ -415,7 +415,7 @@
 })();
 
 /*
-  Busca por voz no PC (voz.rs): abre uma janelinha do Chrome ou do Edge que ouve e devolve o texto. O rg-voz.js usa esta
+  Busca por voz no PC (voz.rs): abre uma janelinha do Chrome ou do Edge que ouve e devolve o texto. O rg-busca-voz.js usa esta
   ponte do mesmo jeito que usa a do Android; quem corrige os nomes é ele, aqui dentro.
 */
 (function () {

@@ -1,5 +1,3 @@
-- Busca por voz: aperte o microfone ao lado da "Busca avançada" e fale o nome do jogo ou da música, em inglês ou português. Se o nome for ouvido errado, o player corrige pelo som ("tooth tails" vira DuckTales).
-- No PC, quem ouve é uma janelinha do Chrome ou do Edge, que abre e fecha sozinha. No Android, é a janela de voz do próprio celular. Precisa de internet.
+- MegaSampleDK no formato novo: 5 canais de amostra no DAC do Mega Drive e 3 no PSG, com mais agudo e mais volume. Abre os .msdk e .fur novos; os antigos continuam iguais.
 ---
-- Voice search: press the microphone next to "Advanced search" and say the game or song name, in English or Portuguese. If a name is misheard, the player fixes it by sound ("tooth tails" becomes DuckTales).
-- On PC, a small Chrome or Edge window does the listening and closes by itself. On Android, it is the phone's own voice window. Needs internet.
+- MegaSampleDK in the new layout: 5 sample channels on the Mega Drive's DAC and 3 on the PSG, with more treble and volume. Opens the new .msdk and .fur files; the old ones sound the same.
