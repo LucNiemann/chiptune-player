@@ -1,3 +1,5 @@
-- MegaSampleDK no formato novo: 5 canais de amostra no DAC do Mega Drive e 3 no PSG, com mais agudo e mais volume. Abre os .msdk e .fur novos; os antigos continuam iguais.
+- MegaSampleDK no formato novo: 5 canais de amostra no DAC do Mega Drive e 3 no PSG, em 26,6 kHz. Os arquivos .fur, .msdk e .vgm da mesma música agora soam iguais; os antigos continuam abrindo.
+- Os .fur de Mega Drive e Master System ganharam o agudo que faltava.
 ---
-- MegaSampleDK in the new layout: 5 sample channels on the Mega Drive's DAC and 3 on the PSG, with more treble and volume. Opens the new .msdk and .fur files; the old ones sound the same.
+- MegaSampleDK in the new layout: 5 sample channels on the Mega Drive's DAC and 3 on the PSG, at 26.6 kHz. The .fur, .msdk and .vgm files of the same song now sound alike; old ones still open.
+- Mega Drive and Master System .fur files got back the treble they were missing.
